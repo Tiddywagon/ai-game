@@ -9,6 +9,7 @@
 | Working title | *TBD* |
 | Genre | Survival extraction looter shooter |
 | Camera | Top-down 3D (angled, fixed-rotation; mouse aim) |
+| Feel | Twin-stick bullet-hell gunplay on that top-down 3D camera: snappy 8-way / analog movement with aim fully independent of it, a dodge roll with i-frames, and every bullet a bright, readable projectile you can see coming and roll through, while the extraction-looter systems (loot, weight, armor, body parts, injuries, stamina) stay as they are (Section 13). Original content only |
 | Platform | PC (Windows/Linux), mouse + keyboard |
 | Engine / Language | Godot 4.x / GDScript |
 | Inspiration | Escape from Tarkov |
@@ -657,88 +658,88 @@ The starter arsenal: **25 guns** in seven classes, **10 calibers with 4–6 roun
 
 **Guns** *(tune: `data/weapons/<gun>.tres`; items in `data/items/weapons/`)*. Every gun trains its class's skill: Pistols, SMGs, Shotguns, Assault rifles, Marksman rifles, Bolt-action rifles or Machine guns (Section 12.3). Pistols go in the Pistol slot. Climb / side is the recoil per shot with the parts each gun comes with. Every gun can also turn up as loot (weapon boxes, loose loot), loaded with its caliber's everyday round. The two Common guns are Scav junk: no parts fit them (no mod slots) and no trader sells them.
 
-| Gun | Class | Inspired by | Caliber | Fire | Magazine | Ergonomics | Climb / side | Rarity | Where |
-|---|---|---|---|---|---|---|---|---|---|
-| Drover revolver | Pistol | Worn double-action revolver loaded by hand | .45 ACP | 180 rpm double action | 6 (cylinder) | 64 | 1.5° / 0.6° | Common | Scavs, loot |
-| PM pistol | Pistol | Soviet service pistol | 9x18 | 450 rpm semi | 8 | 70 | 1.0° / 0.55° | Uncommon | Bulat |
-| Vektor P9 | Pistol | Polymer-frame striker pistol | 9x19 | 450 rpm semi | 17 | 76 | 0.85° / 0.45° | Uncommon | The Broker |
-| Bastion 45 | Pistol | All-steel .45 single-action | .45 ACP | 400 rpm semi | 8 | 68 | 1.25° / 0.55° | Rare | The Broker |
-| Strelka MP | Pistol | Select-fire machine pistol with a holster stock | 9x18 | 750 rpm auto | 20 | 62 | 0.6° / 0.5° | Rare | Bulat |
-| Hornet SMG | SMG | Roller-delayed SMG | 9x19 | 800 rpm auto | 30 | 66 | 0.32° / 0.26° | Rare | The Broker |
-| Brigand 45 | SMG | Polymer .45 SMG | .45 ACP | 600 rpm auto | 25 | 63 | 0.45° / 0.3° | Rare | Bulat |
-| Wasp PDW | SMG | Short-stroke piston PDW | 9x19 | 850 rpm auto | 30 | 70 | 0.3° / 0.27° | Ultra Rare | The Broker |
-| Kolkhoz sawn-off | Shotgun | Single-barrel break-action shotgun, cut down | 12ga | 60 rpm break action | 1 | 58 | 2.4° / 0.8° | Common | Scavs, loot |
-| Warden 870 | Shotgun | Pump-action tube shotgun | 12ga | 70 rpm pump | 6 (tube) | 50 | 1.9° / 0.6° | Uncommon | Bulat |
-| Tempest S12 | Shotgun | Semi-auto box-fed shotgun on an AK receiver | 12ga | 300 rpm semi | 5 | 46 | 1.6° / 0.55° | Rare | Bulat |
-| AK-74N | Assault rifle | 5.45 Kalashnikov | 5.45x39 | 650 rpm auto | 30 | 50 | 0.55° / 0.35° | Rare | Bulat |
-| Tundra 47 | Assault rifle | 7.62x39 stamped Kalashnikov | 7.62x39 | 600 rpm auto | 30 | 46 | 0.72° / 0.42° | Rare | Bulat |
-| Kestrel AR | Assault rifle | Budget carbine built on a commercial lower | 5.56x45 | 750 rpm auto | 30 | 50 | 0.52° / 0.33° | Uncommon | USEC starter kit, AI USEC, loot |
-| Sentinel AR | Assault rifle | Direct-impingement carbine | 5.56x45 | 800 rpm auto | 30 | 56 | 0.45° / 0.28° | Ultra Rare | The Broker |
-| Halcyon B5 | Assault rifle | Bullpup rifle | 5.56x45 | 700 rpm auto | 30 | 58 | 0.4° / 0.3° | Epic | Loot |
-| Partisan | DMR | Semi-auto carbine with a fixed 10-round magazine | 7.62x39 | 350 rpm semi | 10 (fixed) | 45 | 1.0° / 0.35° | Uncommon | Bulat |
-| SVD marksman rifle | DMR | Soviet marksman rifle | 7.62x54R | 300 rpm semi | 10 | 40 | 1.4° / 0.4° | Rare | Bulat |
-| Longbow DMR | DMR | Big-frame AR marksman rifle | 7.62x51 | 400 rpm semi | 20 | 42 | 1.15° / 0.38° | Epic | Loot (barter: The Broker) |
-| Mosin rifle | Bolt-action | Soviet infantry rifle | 7.62x54R | 50 rpm bolt | 5 | 35 | 2.4° / 0.5° | Uncommon | Bulat |
-| Huntsman 700 | Bolt-action | Hunting / police sniper rifle | 7.62x51 | 45 rpm bolt | 5 | 38 | 2.2° / 0.45° | Ultra Rare | Bulat, The Broker |
-| Leviathan .338 | Bolt-action | Magnum chassis sniper rifle | .338 Lapua | 40 rpm bolt | 5 | 30 | 3.0° / 0.6° | Legendary | Loot (barter: Tinker, The Broker) |
-| Grizzly 74 | LMG | Kalashnikov squad automatic | 5.45x39 | 600 rpm auto | 45 | 36 | 0.46° / 0.32° | Rare | Bulat |
-| Bulwark 249 | LMG | Belt-fed squad automatic | 5.56x45 | 750 rpm auto | 100 (box) | 28 | 0.42° / 0.34° | Epic | Loot |
-| Anvil PK | LMG | General-purpose machine gun | 7.62x54R | 650 rpm auto | 100 (box) | 22 | 0.7° / 0.45° | Epic | Loot |
+| Gun | Class | Inspired by | Caliber | Fire | Magazine | Ergonomics | Climb / side | Rarity | Where | Projectile (yours) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Drover revolver | Pistol | Worn double-action revolver loaded by hand | .45 ACP | 180 rpm double action | 6 (cylinder) | 64 | 1.5° / 0.6° | Common | Scavs, loot | 30 m/s · 0.085 m · cone |
+| PM pistol | Pistol | Soviet service pistol | 9x18 | 450 rpm semi | 8 | 70 | 1.0° / 0.55° | Uncommon | Bulat | 30 m/s · 0.085 m · cone |
+| Vektor P9 | Pistol | Polymer-frame striker pistol | 9x19 | 450 rpm semi | 17 | 76 | 0.85° / 0.45° | Uncommon | The Broker | 30 m/s · 0.085 m · cone |
+| Bastion 45 | Pistol | All-steel .45 single-action | .45 ACP | 400 rpm semi | 8 | 68 | 1.25° / 0.55° | Rare | The Broker | 30 m/s · 0.085 m · cone |
+| Strelka MP | Pistol | Select-fire machine pistol with a holster stock | 9x18 | 750 rpm auto | 20 | 62 | 0.6° / 0.5° | Rare | Bulat | 30 m/s · 0.085 m · cone |
+| Hornet SMG | SMG | Roller-delayed SMG | 9x19 | 800 rpm auto | 30 | 66 | 0.32° / 0.26° | Rare | The Broker | 32 m/s · 0.075 m · cone |
+| Brigand 45 | SMG | Polymer .45 SMG | .45 ACP | 600 rpm auto | 25 | 63 | 0.45° / 0.3° | Rare | Bulat | 32 m/s · 0.075 m · cone |
+| Wasp PDW | SMG | Short-stroke piston PDW | 9x19 | 850 rpm auto | 30 | 70 | 0.3° / 0.27° | Ultra Rare | The Broker | 32 m/s · 0.075 m · cone |
+| Kolkhoz sawn-off | Shotgun | Single-barrel break-action shotgun, cut down | 12ga | 60 rpm break action | 1 | 58 | 2.4° / 0.8° | Common | Scavs, loot | 26 m/s · 0.065 m · fan |
+| Warden 870 | Shotgun | Pump-action tube shotgun | 12ga | 70 rpm pump | 6 (tube) | 50 | 1.9° / 0.6° | Uncommon | Bulat | 26 m/s · 0.065 m · fan |
+| Tempest S12 | Shotgun | Semi-auto box-fed shotgun on an AK receiver | 12ga | 300 rpm semi | 5 | 46 | 1.6° / 0.55° | Rare | Bulat | 26 m/s · 0.065 m · fan |
+| AK-74N | Assault rifle | 5.45 Kalashnikov | 5.45x39 | 650 rpm auto | 30 | 50 | 0.55° / 0.35° | Rare | Bulat | 38 m/s · 0.085 m · cone |
+| Tundra 47 | Assault rifle | 7.62x39 stamped Kalashnikov | 7.62x39 | 600 rpm auto | 30 | 46 | 0.72° / 0.42° | Rare | Bulat | 38 m/s · 0.085 m · cone |
+| Kestrel AR | Assault rifle | Budget carbine built on a commercial lower | 5.56x45 | 750 rpm auto | 30 | 50 | 0.52° / 0.33° | Uncommon | USEC starter kit, AI USEC, loot | 38 m/s · 0.085 m · cone |
+| Sentinel AR | Assault rifle | Direct-impingement carbine | 5.56x45 | 800 rpm auto | 30 | 56 | 0.45° / 0.28° | Ultra Rare | The Broker | 38 m/s · 0.085 m · cone |
+| Halcyon B5 | Assault rifle | Bullpup rifle | 5.56x45 | 700 rpm 3-round burst | 30 | 58 | 0.4° / 0.3° | Epic | Loot | 38 m/s · 0.085 m · cone |
+| Partisan | DMR | Semi-auto carbine with a fixed 10-round magazine | 7.62x39 | 350 rpm semi | 10 (fixed) | 45 | 1.0° / 0.35° | Uncommon | Bulat | 31 m/s · 0.135 m · cone |
+| SVD marksman rifle | DMR | Soviet marksman rifle | 7.62x54R | 300 rpm semi | 10 | 40 | 1.4° / 0.4° | Rare | Bulat | 31 m/s · 0.135 m · cone |
+| Longbow DMR | DMR | Big-frame AR marksman rifle | 7.62x51 | 400 rpm semi | 20 | 42 | 1.15° / 0.38° | Epic | Loot (barter: The Broker) | 31 m/s · 0.135 m · cone |
+| Mosin rifle | Bolt-action | Soviet infantry rifle | 7.62x54R | 50 rpm bolt | 5 | 35 | 2.4° / 0.5° | Uncommon | Bulat | 27 m/s · 0.165 m · cone |
+| Huntsman 700 | Bolt-action | Hunting / police sniper rifle | 7.62x51 | 45 rpm bolt | 5 | 38 | 2.2° / 0.45° | Ultra Rare | Bulat, The Broker | 27 m/s · 0.165 m · cone |
+| Leviathan .338 | Bolt-action | Magnum chassis sniper rifle | .338 Lapua | 40 rpm bolt | 5 | 30 | 3.0° / 0.6° | Legendary | Loot (barter: Tinker, The Broker) | 27 m/s · 0.165 m · cone |
+| Grizzly 74 | LMG | Kalashnikov squad automatic | 5.45x39 | 600 rpm auto | 45 | 36 | 0.46° / 0.32° | Rare | Bulat | 34 m/s · 0.105 m · cone |
+| Bulwark 249 | LMG | Belt-fed squad automatic | 5.56x45 | 750 rpm auto | 100 (box) | 28 | 0.42° / 0.34° | Epic | Loot | 34 m/s · 0.105 m · cone |
+| Anvil PK | LMG | General-purpose machine gun | 7.62x54R | 650 rpm auto | 100 (box) | 22 | 0.7° / 0.45° | Epic | Loot | 34 m/s · 0.105 m · cone |
 
 **Ammo** *(tune: every round in `data/items/ammo/<caliber>.json`; the rules in `data/config/combat.tres`, "Rounds and armor")*. Every gun takes every round of its caliber, and every caliber has at least 4 (50 rounds; 6 tracers). In each caliber the cheapest round is Common and the best armor-piercing one Epic or Legendary. **Soft rounds** (hollow and soft points) hit the unarmored hardest, fragment and bleed; **AP rounds** get through armor but do less flesh damage and rarely fragment; ball rounds sit between. So the round you load is a choice about who you expect to fight.
 
-| Caliber | Round | Rarity | Damage | Pen | Armor dmg | Frag | Velocity | Recoil | Accuracy | Ricochet | Bleed L / H | Where (trader LL, Workbench level) |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 9x18 | PM P | C | 46 | 5 | 20% | 25% | 300 m/s | — | −5% | 15% | 35% / 12% | Bulat 1 |
-| 9x18 | PM PSt | C | 50 | 12 | 28% | 15% | 302 m/s | — | — | 25% | 30% / 10% | Bulat 1, Auntie Zoya 1 |
-| 9x18 | PM HP | U | 66 | 3 | 15% | 55% | 310 m/s | — | −5% | 5% | 55% / 30% | Bulat 2 |
-| 9x18 | PM PBM | E | 40 | 28 | 55% | 5% | 519 m/s | +10% | +5% | 40% | 20% / 5% | Bulat 4 |
-| 9x19 | FMJ | C | 54 | 18 | 30% | 20% | 380 m/s | — | — | 25% | 35% / 12% | Bulat 1, The Broker 1 |
-| 9x19 | HP | U | 70 | 6 | 15% | 55% | 370 m/s | — | −5% | 5% | 55% / 30% | Bulat 1 |
-| 9x19 | Green Tracer | U | 58 | 14 | 33% | 15% | 365 m/s | — | −5% | 25% | 35% / 12% | Bulat 2, The Broker 2 |
-| 9x19 | AP | R | 49 | 30 | 55% | 5% | 392 m/s | +5% | — | 40% | 20% / 6% | The Broker 3 |
-| 9x19 | PBP | E | 52 | 39 | 65% | 3% | 560 m/s | +15% | +5% | 45% | 20% / 5% | Bulat 4, Workbench 2 |
-| .45 ACP | FMJ | C | 66 | 19 | 35% | 15% | 260 m/s | — | — | 20% | 40% / 15% | Bulat 1, Mole 1, The Broker 1 |
-| .45 ACP | HP | U | 82 | 8 | 20% | 50% | 300 m/s | +5% | −5% | 5% | 60% / 35% | Bulat 1 |
-| .45 ACP | Match | R | 70 | 25 | 40% | 10% | 255 m/s | — | +20% | 25% | 40% / 15% | The Broker 3 |
-| .45 ACP | AP | E | 64 | 38 | 60% | 3% | 300 m/s | +10% | — | 45% | 25% / 8% | The Broker 4 |
-| 12ga | 7mm buckshot | C | 37 × 8 | 3 | 20% | 0% | 415 m/s | — | — | 30% | 15% / 4% | Bulat 1, Mole 1 |
-| 12ga | magnum buckshot | U | 50 × 8 | 2 | 22% | 0% | 400 m/s | +15% | −5% | 30% | 20% / 6% | Bulat 2 |
-| 12ga | slug | U | 167 | 15 | 45% | 15% | 410 m/s | +10% | +15% | 10% | 55% / 35% | Bulat 2 |
-| 12ga | flechette | R | 25 × 8 | 31 | 33% | 0% | 450 m/s | −5% | +10% | 35% | 30% / 10% | Bulat 3 |
-| 12ga | AP-20 slug | E | 164 | 37 | 65% | 5% | 510 m/s | +15% | +10% | 35% | 45% / 25% | Bulat 4, Workbench 2 |
-| 5.45x39 | PS | C | 50 | 28 | 40% | 20% | 890 m/s | — | — | 25% | 35% / 12% | Bulat 1 |
-| 5.45x39 | HP | U | 62 | 9 | 15% | 55% | 884 m/s | — | −5% | 5% | 55% / 30% | Bulat 2 |
-| 5.45x39 | BT (red tracer) | R | 48 | 37 | 50% | 12% | 880 m/s | — | — | 35% | 30% / 10% | Bulat 3, Workbench 2 |
-| 5.45x39 | BS | E | 40 | 45 | 80% | 3% | 830 m/s | +5% | — | 45% | 20% / 6% | Bulat 4, Workbench 1 |
-| 5.45x39 | PPBS "Needle" | L | 37 | 62 | 90% | 2% | 905 m/s | +5% | +5% | 50% | 15% / 5% | Bulat 4, Workbench 3 |
-| 5.56x45 | FMJ | C | 54 | 23 | 33% | 35% | 957 m/s | — | — | 25% | 40% / 15% | Bulat 1, The Broker 1 |
-| 5.56x45 | HP | U | 68 | 9 | 16% | 60% | 936 m/s | — | −5% | 5% | 60% / 30% | Bulat 2, The Broker 2 |
-| 5.56x45 | M856 tracer | U | 54 | 20 | 35% | 30% | 874 m/s | — | −5% | 25% | 35% / 12% | Bulat 2, The Broker 2 |
-| 5.56x45 | EPR | R | 49 | 44 | 52% | 15% | 945 m/s | +5% | +5% | 35% | 30% / 10% | The Broker 3 |
-| 5.56x45 | AP | E | 42 | 53 | 58% | 4% | 1013 m/s | +10% | — | 45% | 20% / 6% | The Broker 4 |
-| 5.56x45 | SSA AP | L | 38 | 57 | 60% | 2% | 990 m/s | +5% | +10% | 50% | 15% / 5% | The Broker 4, Workbench 3 |
-| 7.62x39 | PS | C | 57 | 35 | 52% | 15% | 718 m/s | — | — | 30% | 35% / 15% | Bulat 1 |
-| 7.62x39 | HP | U | 80 | 15 | 20% | 50% | 754 m/s | — | −5% | 5% | 60% / 35% | Bulat 2 |
-| 7.62x39 | US (subsonic) | U | 56 | 29 | 35% | 12% | 301 m/s | −15% | −10% | 25% | 30% / 10% | Bulat 2 |
-| 7.62x39 | T-45M tracer | U | 64 | 30 | 49% | 15% | 720 m/s | — | −5% | 30% | 35% / 15% | Bulat 2 |
-| 7.62x39 | BP | E | 58 | 47 | 63% | 4% | 730 m/s | +5% | — | 45% | 25% / 8% | Bulat 4, Workbench 2 |
-| 7.62x39 | MAI AP | L | 53 | 58 | 70% | 3% | 730 m/s | +5% | +5% | 50% | 20% / 6% | Bulat 4, Workbench 3 |
-| 7.62x51 | FMJ | C | 80 | 29 | 45% | 20% | 833 m/s | — | — | 30% | 40% / 18% | Bulat 1, The Broker 1 |
-| 7.62x51 | SP | U | 102 | 18 | 30% | 45% | 822 m/s | — | — | 5% | 60% / 40% | Bulat 2, The Broker 2 |
-| 7.62x51 | M80 | R | 80 | 41 | 66% | 15% | 833 m/s | — | +5% | 35% | 35% / 15% | The Broker 3 |
-| 7.62x51 | M62 tracer | R | 79 | 44 | 75% | 12% | 838 m/s | — | −5% | 35% | 35% / 15% | The Broker 3 |
-| 7.62x51 | M61 | E | 70 | 64 | 83% | 4% | 849 m/s | +5% | — | 45% | 25% / 10% | The Broker 4 |
-| 7.62x51 | M993 | L | 67 | 70 | 85% | 3% | 910 m/s | +5% | +10% | 50% | 20% / 8% | Workbench 3 |
-| 7.62x54R | LPS | C | 81 | 41 | 66% | 15% | 865 m/s | — | — | 35% | 35% / 15% | Bulat 1, Mole 1 |
-| 7.62x54R | SP | U | 92 | 27 | 32% | 45% | 830 m/s | — | — | 5% | 60% / 40% | Bulat 2 |
-| 7.62x54R | T-46M tracer | U | 82 | 39 | 83% | 15% | 800 m/s | — | −5% | 35% | 35% / 15% | Bulat 2 |
-| 7.62x54R | SNB | E | 75 | 62 | 88% | 4% | 875 m/s | +5% | +10% | 45% | 25% / 10% | Bulat 4 |
-| 7.62x54R | BS | L | 72 | 70 | 88% | 3% | 785 m/s | +10% | +5% | 50% | 20% / 8% | Bulat 4, The Broker 4, Workbench 3 |
-| .338 Lapua | FMJ | C | 122 | 47 | 83% | 15% | 890 m/s | — | — | 35% | 50% / 30% | Bulat 1 |
-| .338 Lapua | UCW | U | 142 | 32 | 70% | 30% | 849 m/s | — | — | 15% | 60% / 40% | Bulat 2 |
-| .338 Lapua | TAC-X | R | 196 | 18 | 55% | 50% | 880 m/s | — | +5% | 5% | 70% / 50% | Bulat 3 |
-| .338 Lapua | AP | L | 115 | 79 | 89% | 3% | 849 m/s | +10% | +5% | 50% | 35% / 15% | Tinker 4, The Broker 4, Workbench 3 |
+| Caliber | Round | Type | Rarity | Damage | Pen | Armor dmg | Frag | Velocity | Recoil | Accuracy | Ricochet | Bleed L / H | Where (trader LL, Workbench level) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 9x18 | PM P | Ball | C | 46 | 5 | 20% | 25% | 300 m/s | — | −5% | 15% | 35% / 12% | Bulat 1 |
+| 9x18 | PM PSt | Ball | C | 50 | 12 | 28% | 15% | 302 m/s | — | — | 25% | 30% / 10% | Bulat 1, Auntie Zoya 1 |
+| 9x18 | PM HP | Soft | U | 66 | 3 | 15% | 55% | 310 m/s | — | −5% | 5% | 55% / 30% | Bulat 2 |
+| 9x18 | PM PBM | AP | E | 40 | 28 | 55% | 5% | 519 m/s | +10% | +5% | 40% | 20% / 5% | Bulat 4 |
+| 9x19 | FMJ | Ball | C | 54 | 18 | 30% | 20% | 380 m/s | — | — | 25% | 35% / 12% | Bulat 1, The Broker 1 |
+| 9x19 | HP | Soft | U | 70 | 6 | 15% | 55% | 370 m/s | — | −5% | 5% | 55% / 30% | Bulat 1 |
+| 9x19 | Green Tracer | Ball | U | 58 | 14 | 33% | 15% | 365 m/s | — | −5% | 25% | 35% / 12% | Bulat 2, The Broker 2 |
+| 9x19 | AP | AP | R | 49 | 30 | 55% | 5% | 392 m/s | +5% | — | 40% | 20% / 6% | The Broker 3 |
+| 9x19 | PBP | AP | E | 52 | 39 | 65% | 3% | 560 m/s | +15% | +5% | 45% | 20% / 5% | Bulat 4, Workbench 2 |
+| .45 ACP | FMJ | Ball | C | 66 | 19 | 35% | 15% | 260 m/s | — | — | 20% | 40% / 15% | Bulat 1, Mole 1, The Broker 1 |
+| .45 ACP | HP | Soft | U | 82 | 8 | 20% | 50% | 300 m/s | +5% | −5% | 5% | 60% / 35% | Bulat 1 |
+| .45 ACP | Match | Ball | R | 70 | 25 | 40% | 10% | 255 m/s | — | +20% | 25% | 40% / 15% | The Broker 3 |
+| .45 ACP | AP | AP | E | 64 | 38 | 60% | 3% | 300 m/s | +10% | — | 45% | 25% / 8% | The Broker 4 |
+| 12ga | 7mm buckshot | Ball | C | 37 × 8 | 3 | 20% | 0% | 415 m/s | — | — | 30% | 15% / 4% | Bulat 1, Mole 1 |
+| 12ga | magnum buckshot | Ball | U | 50 × 8 | 2 | 22% | 0% | 400 m/s | +15% | −5% | 30% | 20% / 6% | Bulat 2 |
+| 12ga | slug | Soft | U | 167 | 15 | 45% | 15% | 410 m/s | +10% | +15% | 10% | 55% / 35% | Bulat 2 |
+| 12ga | flechette | AP | R | 25 × 8 | 31 | 33% | 0% | 450 m/s | −5% | +10% | 35% | 30% / 10% | Bulat 3 |
+| 12ga | AP-20 slug | AP | E | 164 | 37 | 65% | 5% | 510 m/s | +15% | +10% | 35% | 45% / 25% | Bulat 4, Workbench 2 |
+| 5.45x39 | PS | Ball | C | 50 | 28 | 40% | 20% | 890 m/s | — | — | 25% | 35% / 12% | Bulat 1 |
+| 5.45x39 | HP | Soft | U | 62 | 9 | 15% | 55% | 884 m/s | — | −5% | 5% | 55% / 30% | Bulat 2 |
+| 5.45x39 | BT (red tracer) | Ball | R | 48 | 37 | 50% | 12% | 880 m/s | — | — | 35% | 30% / 10% | Bulat 3, Workbench 2 |
+| 5.45x39 | BS | AP | E | 40 | 45 | 80% | 3% | 830 m/s | +5% | — | 45% | 20% / 6% | Bulat 4, Workbench 1 |
+| 5.45x39 | PPBS "Needle" | AP | L | 37 | 62 | 90% | 2% | 905 m/s | +5% | +5% | 50% | 15% / 5% | Bulat 4, Workbench 3 |
+| 5.56x45 | FMJ | Ball | C | 54 | 23 | 33% | 35% | 957 m/s | — | — | 25% | 40% / 15% | Bulat 1, The Broker 1 |
+| 5.56x45 | HP | Soft | U | 68 | 9 | 16% | 60% | 936 m/s | — | −5% | 5% | 60% / 30% | Bulat 2, The Broker 2 |
+| 5.56x45 | M856 tracer | Ball | U | 54 | 20 | 35% | 30% | 874 m/s | — | −5% | 25% | 35% / 12% | Bulat 2, The Broker 2 |
+| 5.56x45 | EPR | Ball | R | 49 | 44 | 52% | 15% | 945 m/s | +5% | +5% | 35% | 30% / 10% | The Broker 3 |
+| 5.56x45 | AP | AP | E | 42 | 53 | 58% | 4% | 1013 m/s | +10% | — | 45% | 20% / 6% | The Broker 4 |
+| 5.56x45 | SSA AP | AP | L | 38 | 57 | 60% | 2% | 990 m/s | +5% | +10% | 50% | 15% / 5% | The Broker 4, Workbench 3 |
+| 7.62x39 | PS | Ball | C | 57 | 35 | 52% | 15% | 718 m/s | — | — | 30% | 35% / 15% | Bulat 1 |
+| 7.62x39 | HP | Soft | U | 80 | 15 | 20% | 50% | 754 m/s | — | −5% | 5% | 60% / 35% | Bulat 2 |
+| 7.62x39 | US (subsonic) | Ball | U | 56 | 29 | 35% | 12% | 301 m/s | −15% | −10% | 25% | 30% / 10% | Bulat 2 |
+| 7.62x39 | T-45M tracer | Ball | U | 64 | 30 | 49% | 15% | 720 m/s | — | −5% | 30% | 35% / 15% | Bulat 2 |
+| 7.62x39 | BP | AP | E | 58 | 47 | 63% | 4% | 730 m/s | +5% | — | 45% | 25% / 8% | Bulat 4, Workbench 2 |
+| 7.62x39 | MAI AP | AP | L | 53 | 58 | 70% | 3% | 730 m/s | +5% | +5% | 50% | 20% / 6% | Bulat 4, Workbench 3 |
+| 7.62x51 | FMJ | Ball | C | 80 | 29 | 45% | 20% | 833 m/s | — | — | 30% | 40% / 18% | Bulat 1, The Broker 1 |
+| 7.62x51 | SP | Soft | U | 102 | 18 | 30% | 45% | 822 m/s | — | — | 5% | 60% / 40% | Bulat 2, The Broker 2 |
+| 7.62x51 | M80 | Ball | R | 80 | 41 | 66% | 15% | 833 m/s | — | +5% | 35% | 35% / 15% | The Broker 3 |
+| 7.62x51 | M62 tracer | Ball | R | 79 | 44 | 75% | 12% | 838 m/s | — | −5% | 35% | 35% / 15% | The Broker 3 |
+| 7.62x51 | M61 | AP | E | 70 | 64 | 83% | 4% | 849 m/s | +5% | — | 45% | 25% / 10% | The Broker 4 |
+| 7.62x51 | M993 | AP | L | 67 | 70 | 85% | 3% | 910 m/s | +5% | +10% | 50% | 20% / 8% | Workbench 3 |
+| 7.62x54R | LPS | Ball | C | 81 | 41 | 66% | 15% | 865 m/s | — | — | 35% | 35% / 15% | Bulat 1, Mole 1 |
+| 7.62x54R | SP | Soft | U | 92 | 27 | 32% | 45% | 830 m/s | — | — | 5% | 60% / 40% | Bulat 2 |
+| 7.62x54R | T-46M tracer | Ball | U | 82 | 39 | 83% | 15% | 800 m/s | — | −5% | 35% | 35% / 15% | Bulat 2 |
+| 7.62x54R | SNB | AP | E | 75 | 62 | 88% | 4% | 875 m/s | +5% | +10% | 45% | 25% / 10% | Bulat 4 |
+| 7.62x54R | BS | AP | L | 72 | 70 | 88% | 3% | 785 m/s | +10% | +5% | 50% | 20% / 8% | Bulat 4, The Broker 4, Workbench 3 |
+| .338 Lapua | FMJ | Ball | C | 122 | 47 | 83% | 15% | 890 m/s | — | — | 35% | 50% / 30% | Bulat 1 |
+| .338 Lapua | UCW | Soft | U | 142 | 32 | 70% | 30% | 849 m/s | — | — | 15% | 60% / 40% | Bulat 2 |
+| .338 Lapua | TAC-X | Soft | R | 196 | 18 | 55% | 50% | 880 m/s | — | +5% | 5% | 70% / 50% | Bulat 3 |
+| .338 Lapua | AP | AP | L | 115 | 79 | 89% | 3% | 849 m/s | +10% | +5% | 50% | 35% / 15% | Tinker 4, The Broker 4, Workbench 3 |
 
 Where: the trader and the loyalty level you need with them (Section 10; buy offers and barters), and the Workbench level that crafts it (Section 9). Legendary rounds aren't sold: they're found in raid, made at the Workbench or bartered at LL4 for Legendary valuables (Bulat's for the Drillmaster's whistle, Tinker's and The Broker's .338 AP, The Broker's SSA AP and 7.62x54R BS; Section 10, Barters).
 
@@ -2378,34 +2379,41 @@ The table is worked out from `skills.json` (`Skills.design_table()`; `tests/skil
 | Energy / Hydration | 0–100 each; drain in a raid (hydration twice as fast; more sprinting, rolling, overweight, injured or on hot maps, less crouched or still), carried between raids, refilled in the hideout; below 30 slows stamina recovery, 0 drains HP from every part, shakes the aim and blurs vision (Section 13.7) |
 | Stamina | Sprint, aim stability |
 
-### 13.1 Movement *(tune)*
+### 13.1 Movement *(tune: `data/config/combat.tres`, "Movement" and "Sprint burst")*
+
+The feel target is twin-stick bullet-hell movement: you go where you push the moment you push, stop the moment you let go, and aim anywhere while you move. Weight, injuries, stamina and noise sit on top of that, capping how fast you go but never how quickly you respond.
 
 | Move | Speed | Noise radius | Notes |
 |---|---|---|---|
-| Walk | 3.5 m/s | 10 m | Default |
-| Sprint (Shift) | 6.0 m/s | 20 m | Costs 15 stamina/s; standing still with Shift held costs nothing; sprinting while crouched stands you up |
-| Crouch (C, toggle) | 1.6 m/s | 4 m | Body 1.1 m tall instead of 1.8 m |
+| Walk | 4.2 m/s | 10 m | Default. The left stick walks slower with less tilt |
+| Sprint (Shift) | 6.6 m/s | 20 m | A **burst**: at most 1.2 s per press, then walking pace until you let go of Shift and 0.6 s have passed (counted from when the burst ran out or you let go). Costs 18 stamina/s (a full burst about 22); standing still with Shift held costs nothing; sprinting while crouched stands you up; a toggled sprint ends with its burst. The stick needs 70% tilt to sprint |
+| Crouch (C, toggle) | 1.8 m/s | 4 m | Body 1.1 m tall instead of 1.8 m |
 | Standing still | 0 | 0 | — |
 
-- **Stamina:** 100 max (up to 130 with Endurance, Section 12.3). Recovers 12/s (up to 30% faster with Endurance), starting 1 s after you stop sprinting. If it hits 0 you're **exhausted**: sprint stays locked until stamina is back to 25.
-- **Acceleration:** 25 m/s², so there's a short ramp-up and slow-down.
-- **Turning:** the body turns toward the cursor at up to 720°/s.
+- **Acceleration:** near-instant. Any speed is reached within 0.05 s (`accel_time`: sprint speed / 0.05 s, 132 m/s²) and a stop takes 0.04 s (`stop_time`, 165 m/s²); turning back on yourself brakes at the stopping rate first. No sliding. The same rates for everyone (AI too), and they don't change when weight or an injury lowers your top speed.
+- **8 directions and analog:** keys give 8 directions, diagonals as fast as one key; the left stick has a radial dead zone (`stick_deadzone` 0.18), then speed grows with tilt from 0 to full at the rim, in the stick's exact direction.
+- **Aim apart from movement (twin-stick):** move with WASD or the left stick, aim with the mouse or the right stick; movement never turns you and aiming never moves you. The body turns to the aim at 2400°/s (`turn_speed`: a turn right round in 4 ticks), and shots wait until it faces within 25° of the aim. AI turn at 720°/s.
+- **Weight and injuries cap the top speed only:** from 25 kg the top speed falls to ×0.8 at 40 kg (overweight: no sprint or roll) and ×0.55 at 65 kg (Section 7); a fractured or blacked leg ×0.7 and no sprinting. Acceleration and braking stay as snappy.
+- **Stamina:** 100 max (up to 130 with Endurance, Section 12.3). Recovers 12/s (up to 30% faster with Endurance), starting 1 s after you stop sprinting or roll. If it hits 0 you're **exhausted**: sprint and roll stay locked until stamina is back to 25.
+- **AI** walk and sprint at their profile's speeds (Scav 3.0 / 5.0 m/s, PMC 3.5 / 6.0) without the sprint burst, with the same snappy acceleration; E17b retunes enemy movement with their bullet patterns.
 - **Noise radius:** how far away AI can hear your footsteps (Section 4).
 
-### 13.2 Combat Roll (Space) *(tune)*
+### 13.2 Dodge Roll (Space) *(tune: `data/config/combat.tres`, "Dodge roll")*
 
 | Rule | Value |
 |---|---|
-| Direction | The way you're moving; toward the cursor if standing still |
-| Distance / time | 3 m in 0.5 s, fast at the start and slowing to a stop. Walls stop it |
-| Stamina | Costs 20; can't roll with less, or while exhausted |
-| Cooldown | 1 s after a roll ends |
-| Blocked by | Overweight (>40 kg), a fractured or blacked leg. The HUD says why |
-| Harder to hit | For the first 0.3 s the hitbox shrinks to 0.8 m tall, 0.25 m radius (standing: 1.8 m, 0.35 m). Not invincible: low shots still hit |
+| Direction | The way you're moving; toward the reticle if standing still |
+| Distance / time | 3.5 m in 0.6 s (`roll_distance`, `roll_duration`), fast at the start and slowing into the recovery. Walls stop it |
+| I-frames | For the first **0.3 s** (`roll_iframe_time`; up to 0.36 s with the Dodge skill, Section 12.3) projectiles pass straight through you: you can roll through bullets. The last 0.3 s is a **vulnerable recovery**; the hitbox stays standing height for the whole roll, so the roll protects with its i-frames only |
+| No shooting or reloading | Not for the whole roll. A reload (or jam clearing) in progress pauses and carries on after the roll; R pressed mid-roll starts one that waits for the roll to end. A burst in progress stops |
+| Stamina | Costs 12; can't roll with less, or while exhausted |
+| Cooldown | None beyond the roll itself: the next can start the tick it ends. Stamina is the limit |
+| Blocked by | Overweight (40 kg or more), a fractured or blacked leg. The HUD says why ("Can't roll: leg fracture") |
+| Vault | Rolling into cover no taller than 1.0 m (`roll_vault_height`) vaults it, if the roll can land clear of its far side within its 3.5 m plus 0.6 m (`roll_vault_extra`: the roll stretches to land clear) and there's room to land. Reached too late to clear, the roll stops against it (and snaps into it, below). The maps have no gaps to roll over yet; the same rule will apply to one |
+| Into cover | A roll toward cover that ends within 1 m of it snaps into that cover (Section 13.3) |
+| Afterimage and whoosh | A ghost of the body every 0.05 s along the roll, fading over 0.22 s (pale blue, additive, 40% at the start); a short synthesized whoosh (filtered noise swept bright to dull, 0.32 s, `CombatFx.make_whoosh()`). For the player and for AI you can see |
 | Noise | 25 m, louder than sprinting, so nearby AI hears it |
-| Into cover | A roll toward cover that ends within 1 m of it snaps into that cover |
-
-All of these values live in `data/config/combat.tres`.
+| AI | Same rules and i-frames when AI roll (to cover, or sideways when shot at: Section 4); E17b gives PMCs and bosses dodge rolls against your projectiles |
 
 ### 13.3 Cover
 
@@ -2424,34 +2432,35 @@ All of these values live in `data/config/combat.tres`.
 
 | Rule | Detail |
 |---|---|
-| Model | Hitscan rays from the body's centre line at gun height (1.3 m standing); a short tracer shows each shot |
+| Model | Every shot is a visible **projectile** (Section 13.4.3) leaving the body's centre line at gun height (1.3 m standing): a glowing core with a trail, flying at a speed you can see and dodge. Player and AI fire the same way; there is no hitscan left for guns (grenades are unchanged) |
 | Aim | At whoever is under the cursor, otherwise level with the gun toward the cursor |
 | Wood | Stops rounds with penetration below 30. Rounds with 30+ go through, keeping 60% damage and losing 15 penetration |
-| Concrete, metal | Stop every round |
+| Concrete, metal | Stop every round. Walls and cover added while the game runs (E17b's flipped tables) stop rounds the moment they exist: every round is tested against the world each tick |
 | Noise | Every shot is a 60 m noise, × the gun's noise from its parts (a suppressed AK: 18 m) × the round's (subsonic 7.62x39 US: 60%) |
 | Range | 150 m for rounds at 800 m/s or faster, less for slower ones (pistols about 55–70 m); damage falls off over the last 60% of the range to 75% (Section 6.4) |
 | Armor | Helmets and body armor may stop a round on the parts they cover, by its penetration against their class (Section 6.4) |
-| Health | Body parts for everyone, player and AI (Section 13.5). A round damages the part it lands on |
+| Health | Body parts for everyone, player and AI (Section 13.5). A round damages the part it lands on: the height where the projectile meets the hitbox (aim at the chest, recoil climb carries rounds up toward the head) and how far to the side of the centre line (arms), as before |
+| Damage | Every bullet deals **30%** of its round's damage stat (`bullet_damage_scale`), a shot shell's pellets 60% of that again (`pellet_damage_scale`), so a few hits don't kill; armor, penetration and body parts work on the scaled damage (Section 13.4.4) |
 | Guns | 25 guns in seven classes (Section 6.4). Each gun's handling is a `WeaponData` file (Section 15), changed by its parts (Section 12.1). Damage and penetration always come from the ammo |
-| Shot shells | Buckshot and flechettes fire 8 pellets per shot, each a round of its own, spread around the aim by the shell's pellet spread × the gun's (chokes); slugs fire one (Section 6.4) |
+| Shot shells | Buckshot and flechettes fire 8 pellets per shot, each a projectile of its own, in a **fan** across 4 × the shell's pellet spread (buckshot 14°) × the gun's choke, evenly spaced with a little jitter; slugs fire one (Section 6.4). One shell from the magazine either way |
 | Durability and jams | Each shot wears the gun; worn guns jam. A jammed gun won't fire or reload until R clears it (1.6 s; the stuck round is lost). A gun missing a barrel, dust cover or magazine can't fire (Section 12.1) |
-| Fire rate | Rounds per minute. Automatic guns fire while the trigger is held; semi-auto guns fire once per click |
+| Fire rate | Rounds per minute. Each gun has a fire pattern: **auto** fires while the trigger is held, **single** once per click, **burst** a burst per click (the Halcyon B5: 3 rounds 0.07 s apart, then the fire rate; the burst finishes even if you let go) |
 | Magazine | Each shot uses a round; the magazine fitted sets how many it holds. Can't fire while reloading |
-| Reload (R) | Tactical reload (rounds left) or a slower empty reload (a round has to be chambered). Tops the magazine up from spare rounds of the gun's round type; with none left it switches to another round of the same caliber you carry. Drag rounds onto a gun to load a different type (Section 6.4). You can move, roll and use cover while reloading |
+| Reload (R) | Tactical reload (rounds left) or a slower empty reload (a round has to be chambered). Tops the magazine up from spare rounds of the gun's round type; with none left it switches to another round of the same caliber you carry. Drag rounds onto a gun to load a different type (Section 6.4). You can move and use cover while reloading; a roll pauses the reload, which goes on after it (Section 13.2) |
 | Spare ammo | In a raid: the pocket rounds matching the loaded ammo. Rounds used aren't taken out of your profile yet |
 | Auto-reload | On by default (Settings > Gameplay): pulling the trigger on an empty magazine reloads. Off: the HUD says "Magazine empty: press R to reload". No spare rounds: "Out of ammo" |
 | Recoil | Each shot kicks the aim. **Vertical recoil** is muzzle climb: the aim moves out along the aim direction and rounds fly higher, so a long burst at range ends up over the target's head. **Horizontal recoil** kicks left or right at random. **Recoil recovery** pulls the aim back after each shot (it starts a moment after the shot, so full-auto keeps climbing until recovery and kick balance out). You can counter the side kick by moving the mouse; the reticle shows where the next shot goes. AI fight off part of the kick (Scav 30%, PMC 60%) |
-| Spread (bloom) | Each shot lands at random inside a cone: **base spread** + wear + **bloom** + the shooter's aim error (AI only). Bloom grows with every shot (**bloom per shot**, up to **max bloom**), while moving (full at sprint speed), sprinting, rolling, and when **hip-firing** (until the sight is up: aim time decides how fast it goes). It shrinks at the gun's **bloom recovery** once you stop shooting (a short pause after the last shot) or stop moving. AI always fire aimed |
+| Spread (bloom) | Recoil and bloom are spread on the projectiles: each shot leaves at random inside a cone: **base spread** + wear + **bloom** + the shooter's aim error (AI only). Bloom grows with every shot (**bloom per shot**, up to **max bloom**), while moving (full at sprint speed), sprinting, rolling, and when **hip-firing** (until the sight is up: aim time decides how fast it goes). It shrinks at the gun's **bloom recovery** once you stop shooting (a short pause after the last shot) or stop moving. AI always fire aimed |
 | Sway | The aim drifts slowly side to side: the gun's own sway (heavier builds more, less with the sight up) plus injuries (Section 13.5) |
-| Feedback | Muzzle flash with a brief light, a small kick of the gun model and camera shake (scaled with vertical recoil). A burst of particles where a round hits: grey dust (concrete), sparks (metal), splinters (wood), red (a body). The **bloom reticle** is a circle the size of the real spread cone at the aim point, growing and shrinking live; it sits where the next shot goes (the cursor moved by recoil and sway), with a faint dot on the cursor itself while they move it. A ring fills around it while reloading or clearing a jam |
+| Feedback | Punchy, all of it pooled and each part switchable in `combat.tres` ("Feedback"): muzzle flash with a brief light and a small kick of the gun model; **screen shake** on firing (the gun's camera kick, scaled with its recoil), on taking a hit (0.2 + 0.02 a point of damage, at most 0.6) and from explosions (0.8 at the blast, nothing past 20 m); a **hit-stop** on big hits (the game slows to 5% for 60 ms on your kill, 45 ms on your headshot, 50 ms when a hit of 18 or more lands on you; counted in frames, not real time, and never again within 0.25 s, so raid timers, saves and tests are untouched); **shell casings** thrown out to the right of every shot (brass, red shells for shotguns), bouncing and fading within 1.4 s (at most 96 at once); **impact bursts** where a projectile hits: warm sparks and dust off concrete, bright sparks off metal, splinters off wood, red off a body; and a **white flash** on anyone hit (0.09 s; the player's softer, 40% against 85%). Settings > Accessibility turns screen shake and hit-stop off (Section 17). The **bloom reticle** is a circle the size of the real spread cone at the aim point, growing and shrinking live; it sits where the next shot goes (the cursor moved by recoil and sway), with a faint dot on the cursor itself while they move it. A ring fills around it while reloading or clearing a jam |
 | HUD | Bottom right: gun name, rounds in the magazine (amber at a third or less, red when empty), magazine size, spare rounds, the round in the chamber and its penetration (and pellets), auto/semi, and a reload bar. In red instead of the ammo line: "JAMMED · R to clear", "CLEARING JAM", or a missing part ("NO MAGAZINE") |
 
-| Ammo (examples; every round is in Section 6.4) | Damage | Penetration | Wood |
+| Ammo (examples; every round is in Section 6.4) | Damage stat (a hit after the 30% scale) | Penetration | Wood |
 |---|---|---|---|
-| 5.45x39 PS | 50 | 28 | Stopped |
-| 5.45x39 BS | 40 | 45 | Goes through (24 damage after) |
-| 7.62x54R LPS | 81 | 41 | Goes through (49 damage after) |
-| 12ga 7mm buckshot | 37 × 8 pellets | 3 | Stopped |
+| 5.45x39 PS | 50 (15) | 28 | Stopped |
+| 5.45x39 BS | 40 (12) | 45 | Goes through (7.2 damage after) |
+| 7.62x54R LPS | 81 (24.3) | 41 | Goes through (14.6 damage after) |
+| 12ga 7mm buckshot | 37 × 8 pellets (6.7 each) | 3 | Stopped |
 
 | Gun *(tune, `data/weapons/`)* | Fire rate | Mode | Magazine | Reload / empty | Climb / side kick / recovery | Base spread | Bloom per shot / max / recovery | Hip-fire | Moving / sprint / roll | Sway |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -2481,10 +2490,48 @@ A risk / reward move for bolt-action rifles and DMRs (`WeaponData.weapon_class` 
 | Rule | Detail |
 |---|---|
 | Melee | Tap `melee` (V, RB, the Melee touch button): a swing with the melee slot's weapon (hatchet 40, from its `damage` stat) or a fist (12) at the nearest actor in front within reach (1.3 m fists, the weapon's `reach` or 1.7 m) and a 60° arc. 0.75 s between swings; no armor stops it; it makes noise (6 m). A rumble or buzz on a hit |
-| Parry stance | Hold `melee` for 0.25 s: half speed, no firing or sprinting. A swing at you from within 100° of where you face is parried: no damage, the attacker is staggered for 1.2 s (can't move, shoot or swing). Letting go after holding doesn't swing |
+| Parry stance | Hold `melee` for 0.25 s: half speed, no firing or sprinting. A swing at you from within 100° of where you face is parried: no damage, the attacker is staggered for 1.2 s (can't move, shoot or swing). Letting go after holding doesn't swing. The parry is for melee only: there is no projectile parry (projectiles are rolled through instead, Section 13.2) |
 | AI | Scavs (profile `melee_range` 1.4 m) swing their hatchet or fists instead of shooting when you're that close. The death screen says "melee" with the weapon |
 | Grenades | Hotkeys or the hotkey wheel throw one at the reticle (at most 20 m, in an arc; 0.8 s between throws). The F-1 frag goes off after 3 s: 140 damage at the centre falling to 0 at 7 m, to everyone not behind something solid, no armor stops it; the Zarya flashbang after 1.6 s: a Flashbang (Section 13.6). Both are loud (70 m). In crates and weapon boxes; Bulat sells them (frag at LL2). A new stash has one of each |
 | Hotkeys | Hotkeys 1–5 hold an item kind each (default: bandage, painkillers, AI-2 medkit, frag, flashbang): pressing one uses the first you carry (meds, stims, food and drink start their use; grenades are thrown; the signal flare fires in a flare extract). Set them in the inventory: press 1–5 over an item, or the hotkey picker in the examine panel. Saved with the profile |
+
+### 13.4.3 Projectiles *(tune: `data/config/projectiles.json`; each gun's `WeaponData`, "Projectiles")*
+
+Every gunshot, the player's and every AI's, is a projectile in the `Projectiles` autoload: pooled data (no node per bullet) moved each physics tick, with a ray swept from where it was to where it is against walls, cover and hitboxes; drawn in two batches (MultiMeshes) as a bright core inside a soft additive halo, with a fading trail behind.
+
+| Rule | Detail |
+|---|---|
+| Speed and size by class *(your rounds)* | Pistol 30 m/s, 0.085 m core · SMG 32 m/s, 0.075 m · Shotgun pellets 26 m/s, 0.065 m · Assault rifle 38 m/s, 0.085 m · LMG 34 m/s, 0.105 m (heavy) · DMR 31 m/s, 0.135 m · Bolt-action 27 m/s, 0.165 m (slow and heavy). A gun's `projectile_speed` / `projectile_size` override its class's (none do yet) |
+| Enemy rounds | Every AI's rounds fly at 60% of those speeds (an AI's AK round 22.8 m/s), so you can read and roll through them; E17b adds per-pattern speed scales |
+| Ammo | A round's type (`round_type` in its data, Section 6.4) changes its projectile: **AP** ×1.12 speed and ×0.85 size, **soft** (hollow and soft points, soft slugs) ×0.9 and ×1.2, **ball** unchanged; a round's own `projectile_speed` / `projectile_size` stat overrides its type's |
+| Spread patterns | **Cone** (each round at random inside the spread cone: base spread, bloom, recoil, the AI's aim error), **fan** (shotguns: pellets evenly over the arc, Section 13.4), **line** (a shot's rounds one behind the other, each 6% slower; no gun uses it yet). Class defaults in the file, overridable per gun |
+| Fire patterns | **Single** (pistols, shotguns, DMRs, bolt-actions), **auto** (SMGs spraying, assault rifles, LMGs, the Strelka MP machine pistol), **burst** (the Halcyon B5) |
+| Lifetime | A projectile flies until it has covered its range (150 m at 800 m/s or faster, less for slower rounds: Section 6.4), so it lives range ÷ speed (an AK round 3.9 s yours, 6.6 s an AI's), or until it stops in something |
+| What it hits | The first wall, cover or body its swept ray meets: concrete and metal stop it, wood lets 30+ penetration through (Section 13.4), a body takes the hit where it lands (armor, body part: Sections 6.4, 13.5). A round that passes beside the head flies on. A corpse doesn't stop it. A rolling actor in i-frames lets it through (Section 13.2) and is counted as having dodged it |
+| One round each | Every projectile is one round out of the magazine, as hitscan shots were (a shot shell's 8 pellets are one shell). Jams, wear and durability per shot as before |
+| Trick shots | A 360 trick shot's first projectile carries the bonus (and the trick flag its hit reports to the HUD, raid and quests, Section 13.4.1) |
+| Colours | Yours warm gold (1.0, 0.8, 0.28), rounds from anyone hostile to you hot pink-red (1.0, 0.24, 0.46), anyone else's (AI against AI, a friendly Scav's) pale cyan; tracer rounds trail 3 m in their tracer colour instead of 1.4 m |
+| Under fire | When a round is fired, everyone within 2 m of its line to the first wall (6 m for tracers) is told they're under fire (AI react at once, as before), and a hostile round's path glows through the fog where it will pass you (Section 13.6). The shot is heard as before |
+| Fog of war | Projectiles are drawn in the world like everything else: bright where you can see, dimmed by the dark elsewhere, plus the incoming-fire glow |
+| Budget | 400 projectiles alive at once (`budget.live`; one more drops the oldest). The update must average under 3 ms a tick at 400 (`budget.update_ms`; `tests/combat_test.gd` measures it: 0.75-1.4 ms on the test machine, with 8 cover boxes in the arena) |
+
+### 13.4.4 Damage and Time to Kill *(tune: `data/config/combat.tres`, "Damage scale")*
+
+The request: lower bullet damage so a few hits don't kill instantly, keep armor and body-part damage. Designed here as one global scale rather than reworked ammo: every round keeps its damage stat (so the ammo tables, charts and comparisons between rounds still read right), and a bullet deals **30%** of it; shot shell pellets 60% of that (each pellet is a projectile, and a fan rarely lands them all). Melee and grenades aren't scaled.
+
+**The no-one-shot rule** (`CombatBalance.problems()`, checked when the items load and by the combat suite): no single round (or pellet) kills from full health, even fragmenting (+40%), except a **heavy round** (damage stat 85 or more: .338 Lapua, 7.62x51 and 7.62x54R soft points, 12ga slugs) to an unprotected head. A 360 trick shot's +50% is the one bonus on top. At the old full damage, 49 of the 50 rounds broke this rule; a shot shell landing every pellet point blank still can (a whole shell, not one round).
+
+The table is worked out from the data (`CombatBalance.design_table()`, seeded, the median of 41 runs; `tests/combat_test.gd` checks it is this one): hits to kill an unarmored target in the thorax or head, and in the thorax through a fresh 6B23-1 (class 4) vest, with each class's everyday round at close range; shotguns count whole shells with every pellet landing. Time to kill is the unarmored thorax at the gun's fire rate.
+
+| Gun (class) | Everyday round | Damage a hit | Projectile | Hits to kill: thorax / head | Thorax through 6B23-1 body armor (class 4) | Time to kill (thorax, unarmored) |
+|---|---|---|---|---|---|---|
+| PM pistol (Pistol) | 9x18 PM P | 13.8 | 30 m/s | 6 / 3 hits | 84 hits | 0.67 s |
+| Hornet SMG (Submachine gun) | 9x19 FMJ | 16.2 | 32 m/s | 5 / 2 hits | 25 hits | 0.30 s |
+| Warden 870 (Shotgun) | 12ga 7mm buckshot | 6.7 × 8 pellets | 26 m/s | 2 / 1 shells | 22 shells | 0.86 s |
+| AK-74N (Assault rifle) | 5.45x39 PS | 15.0 | 38 m/s | 6 / 2 hits | 12 hits | 0.46 s |
+| Grizzly 74 (Light machine gun) | 5.45x39 PS | 15.0 | 34 m/s | 6 / 2 hits | 12 hits | 0.50 s |
+| SVD marksman rifle (Marksman rifle) | 7.62x54R LPS | 24.3 | 31 m/s | 4 / 2 hits | 5 hits | 0.60 s |
+| Mosin rifle (Bolt-action rifle) | 7.62x54R LPS | 24.3 | 27 m/s | 4 / 2 hits | 5 hits | 3.60 s |
 
 ### 13.5 Health & Status Effects *(tune)*
 

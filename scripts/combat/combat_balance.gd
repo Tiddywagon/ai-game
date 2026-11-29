@@ -1,0 +1,134 @@
+class_name CombatBalance
+extends RefCounted
+## The damage rebalance (DESIGN.md §13.4): every bullet's damage × CombatConfig.bullet_damage_scale (and
+## pellets × pellet_damage_scale), so a few hits don't kill, while armor, penetration and body parts
+## still decide fights. problems() holds every round to the rule: no single round (one pellet of a shot
+## shell) kills from full health, fragmenting at its worst, except a heavy round (damage stat at least
+## heavy_round_damage) to an unprotected head; 360 trick shots' bonus is the one exception on top.
+## ttk_table() works out the hits to kill for one gun of each class with its everyday round, from the
+## data (seeded, so the same every run), and design_table() writes it as DESIGN.md's table; the combat
+## suite checks DESIGN has it as the data gives it.
+
+const CONFIG: CombatConfig = preload("res://data/config/combat.tres")
+const HEALTH: HealthConfig = preload("res://data/config/health.tres")
+## One gun per class for the table, with its caliber's everyday (Common) round.
+const TABLE_GUNS := [["pm_pistol", "pistol"], ["hornet_smg", "smg"], ["warden_870", "shotgun"], ["ak_74n", "assault_rifle"],
+	["grizzly_74", "lmg"], ["svd", "dmr"], ["mosin_rifle", "bolt_action"]]
+## The armored target: a fresh class 4 vest over the thorax.
+const ARMOR_ID := "armor_6b23"
+## Seeded trials per armored row (its median is the table's number).
+const TRIALS := 41
+
+
+## The damage one round of `ammo` leaves the muzzle with: its damage stat × `multiplier` (a trick shot) ×
+## CombatConfig.bullet_damage_scale, and × pellet_damage_scale for each pellet of a shot shell.
+static func round_damage(ammo: ItemData, multiplier := 1.0, config: CombatConfig = CONFIG) -> float:
+	var damage := float(ammo.stats.get("damage", 40)) * multiplier * config.bullet_damage_scale
+	if Weapon.pellet_count(ammo) > 1:
+		damage *= config.pellet_damage_scale
+	return damage
+
+
+## The most one round of `ammo` can take off one body part from the muzzle: its scaled damage (per
+## pellet), fragmenting if it can (no trick-shot bonus).
+static func worst_hit(ammo: ItemData, config: CombatConfig = CONFIG) -> float:
+	var damage := round_damage(ammo, 1.0, config)
+	if float(ammo.stats.get("fragmentation", 0.0)) > 0.0:
+		damage *= 1.0 + config.fragmentation_damage_bonus
+	return damage
+
+
+## True if `ammo` is a heavy round (may one-shot an unprotected head).
+static func is_heavy(ammo: ItemData, config: CombatConfig = CONFIG) -> bool:
+	return float(ammo.stats.get("damage", 0.0)) >= config.heavy_round_damage
+
+
+## Rounds that break the no-one-shot rule with `config`'s damage scale, and rounds without a known
+## round type.
+static func problems(config: CombatConfig = CONFIG) -> Array[String]:
+	var found: Array[String] = []
+	var head := HEALTH.max_hp(BodyHealth.Part.HEAD)
+	var thorax := HEALTH.max_hp(BodyHealth.Part.THORAX)
+	for item: ItemData in ItemDB.all_items():
+		if item.category != ItemData.Category.AMMO or not item.stats.has("damage"):
+			continue
+		var worst := worst_hit(item, config)
+		if worst >= thorax:
+			found.append("%s: one round can take %.0f off the thorax (%.0f HP)" % [item.id, worst, thorax])
+		if worst >= head and not is_heavy(item, config):
+			found.append("%s: one round can kill from the head (%.0f of %.0f HP) but it isn't a heavy round" % [item.id, worst, head])
+		if not str(item.stats.get("round_type", "")) in ProjectileTable.ROUND_TYPES:
+			found.append("%s: round_type must be one of %s" % [item.id, ProjectileTable.ROUND_TYPES])
+	return found
+
+
+## The everyday round of `caliber`: its Common one (the first if none is).
+static func everyday_round(caliber: String) -> ItemData:
+	var first: ItemData = null
+	for item: ItemData in ItemDB.all_items():
+		if item.category == ItemData.Category.AMMO and str(item.stats.get("caliber", "")) == caliber:
+			if item.rarity == ItemData.Rarity.COMMON:
+				return item
+			if first == null:
+				first = item
+	return first
+
+
+## Shots (whole shells for shotguns, every pellet landing) of `ammo` to take `hp` off one part: without
+## armor (fragmentation rolled, seeded), or through a fresh piece of `armor_id` on the thorax. The
+## median of TRIALS seeded runs.
+static func shots_to_kill(ammo: ItemData, hp: float, part: int, armor_id := "") -> int:
+	var counts: Array[int] = []
+	var shot := ArmorRules.shot(ammo, float(ammo.stats.get("penetration", 0)))
+	for trial in TRIALS:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4000 + trial
+		var gear: Inventory = null
+		if armor_id != "":
+			gear = Inventory.new()
+			gear.equipment["armor"] = ItemInstance.create(armor_id)
+		var left := hp
+		var shots := 0
+		while left > 0.0 and shots < 200:
+			shots += 1
+			for pellet in Weapon.pellet_count(ammo):
+				left -= float(ArmorRules.resolve(round_damage(ammo), shot, gear, part, rng).damage)
+		counts.append(shots)
+	counts.sort()
+	return counts[counts.size() / 2]
+
+
+## One row per class: {"gun", "class", "round", "damage" (per round or pellet), "pellets", "thorax",
+## "head", "armored" (shots to kill), "ttk" (seconds to kill an unarmored thorax at the fire rate)}.
+static func ttk_table() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for pair in TABLE_GUNS:
+		var gun := ItemDB.get_item(pair[0])
+		if gun == null or gun.weapon == null:
+			continue
+		var ammo := everyday_round(gun.weapon.caliber)
+		if ammo == null:
+			continue
+		var thorax := shots_to_kill(ammo, HEALTH.max_hp(BodyHealth.Part.THORAX), BodyHealth.Part.THORAX)
+		var interval := gun.weapon.shot_interval()
+		rows.append({"gun": gun.display_name, "class": gun.weapon.class_title(), "round": ammo.display_name,
+			"damage": round_damage(ammo), "pellets": Weapon.pellet_count(ammo), "thorax": thorax,
+			"head": shots_to_kill(ammo, HEALTH.max_hp(BodyHealth.Part.HEAD), BodyHealth.Part.HEAD),
+			"armored": shots_to_kill(ammo, HEALTH.max_hp(BodyHealth.Part.THORAX), BodyHealth.Part.THORAX, ARMOR_ID),
+			"ttk": (thorax - 1) * interval, "speed": ProjectileTable.speed(gun.weapon, ammo, true)})
+	return rows
+
+
+## DESIGN.md §13.4's time-to-kill table, worked out from the data.
+static func design_table() -> String:
+	var armor := ItemDB.get_item(ARMOR_ID)
+	var lines: Array[String] = [
+		"| Gun (class) | Everyday round | Damage a hit | Projectile | Hits to kill: thorax / head | Thorax through %s (class %d) | Time to kill (thorax, unarmored) |" % [
+			armor.display_name if armor else ARMOR_ID, int(armor.stats.get("class", 0)) if armor else 0],
+		"|---|---|---|---|---|---|---|"]
+	for row in ttk_table():
+		var damage := "%.1f" % row.damage if row.pellets <= 1 else "%.1f × %d pellets" % [row.damage, row.pellets]
+		var unit := "shells" if row.pellets > 1 else "hits"
+		lines.append("| %s (%s) | %s | %s | %.0f m/s | %d / %d %s | %d %s | %.2f s |" % [row.gun, row.class, row.round, damage,
+			row.speed, row.thorax, row.head, unit, row.armored, unit, row.ttk])
+	return "\n".join(lines)

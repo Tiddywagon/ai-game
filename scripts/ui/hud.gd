@@ -907,7 +907,7 @@ func _weapon_state_text() -> String:
 		return "NO %s" % weapon.data.missing_part.to_upper()
 	if weapon.is_reloading:
 		return "RELOADING"
-	return "%s  ·  %s" % [player.ammo_label(), "auto" if weapon.data.automatic else "semi"]
+	return "%s  ·  %s" % [player.ammo_label(), weapon.data.fire_mode_text()]
 
 
 func _move_text() -> String:

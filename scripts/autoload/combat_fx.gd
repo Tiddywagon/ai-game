@@ -4,10 +4,13 @@ extends Node3D
 ## that bounce and fade (one MultiMesh), the white flash on an actor that's hit (Actor.flash_white()
 ## asks for its overlay mesh here), screen shake and hit-stop. Every effect has an on/off in
 ## data/config/combat.tres ("Feedback"); Settings > Accessibility turns screen shake and hit-stop off.
-## Hit-stop slows the game (Engine.time_scale) for a few frames counted unscaled, so it lasts the same
-## number of frames at any frame rate and always ends; it is undone if the scene changes.
+## Hit-stop slows the game (Engine.time_scale) for a number of frames (its seconds at 60 frames a
+## second), counted frame by frame rather than in scaled or real time, so it always ends, the same in
+## tests as in play; it is undone if the scene changes.
 
-const CONFIG: CombatConfig = preload("res://data/config/combat.tres")
+## A var, not a const: GDScript folds a const resource's properties when it compiles, and the toggles
+## must be read as they are now.
+var config: CombatConfig = preload("res://data/config/combat.tres")
 ## Afterimages alive at once (a roll leaves about 12), and whoosh players.
 const GHOSTS := 48
 const WHOOSH_PLAYERS := 4
@@ -41,9 +44,14 @@ void fragment() {
 }
 """
 
-## Hit-stops so far, and screen shake asked for (amounts added up): the combat suite reads them.
+## Hit-stops so far, frames spent in them, and screen shake asked for (amounts added up): the combat
+## suite reads them.
 var hit_stops := 0
+var stopped_frames := 0
+## The time scale the last hit-stop set.
+var last_time_scale := 1.0
 var shake_total := 0.0
+var casings_thrown := 0
 
 var _flash_material: ShaderMaterial
 var _ghost_material: ShaderMaterial
@@ -57,9 +65,9 @@ var _whoosh_next := 0
 var _casings: MultiMeshInstance3D
 ## Live casings: position, velocity, spin axis and angle, age, floor height, shell (bigger, red).
 var _casing_data: Array[Dictionary] = []
-## Hit-stop: unscaled seconds left (0: none) and since the last one; the scene it started in.
-var _stop_left := 0.0
-var _since_stop := 10.0
+## Hit-stop: frames left (0: none) and since the last one ended; the scene it started in.
+var _stop_left := 0
+var _since_stop := 1000
 var _stop_scene: Node
 
 
@@ -111,15 +119,14 @@ func _ready() -> void:
 	casing_material.roughness = 0.35
 	box.material = casing_material
 	multimesh.mesh = box
-	multimesh.instance_count = maxi(CONFIG.casing_max, 1)
+	multimesh.instance_count = maxi(config.casing_max, 1)
 	multimesh.visible_instance_count = 0
 	_casings.multimesh = multimesh
 	add_child(_casings)
 
 
 func _process(delta: float) -> void:
-	var unscaled := delta / maxf(Engine.time_scale, 0.001)
-	_update_hit_stop(unscaled)
+	_update_hit_stop()
 	_update_ghosts(delta)
 	_update_casings(delta)
 
@@ -128,7 +135,7 @@ func _process(delta: float) -> void:
 
 ## Shakes the camera by `amount` (0-1, scaled by Settings: TopDownCamera.add_shake()).
 func shake(amount: float) -> void:
-	if not CONFIG.shake_enabled or amount <= 0.0:
+	if not config.shake_enabled or amount <= 0.0:
 		return
 	shake_total += amount
 	var camera := get_viewport().get_camera_3d()
@@ -140,42 +147,50 @@ func shake(amount: float) -> void:
 ## is off (config or Settings), one ended less than hit_stop_cooldown ago, or something else has the
 ## time scale changed. Returns true if it started.
 func hit_stop(seconds: float) -> bool:
-	if not hit_stop_allowed() or seconds <= 0.0 or _stop_left > 0.0 or _since_stop < CONFIG.hit_stop_cooldown:
+	if not hit_stop_allowed() or seconds <= 0.0 or _stop_left > 0 or _since_stop < _frames(config.hit_stop_cooldown):
 		return false
 	if not is_equal_approx(Engine.time_scale, 1.0):
 		return false
 	hit_stops += 1
-	_stop_left = seconds
+	_stop_left = maxi(_frames(seconds), 1)
 	_stop_scene = get_tree().current_scene
-	Engine.time_scale = CONFIG.hit_stop_time_scale
+	Engine.time_scale = config.hit_stop_time_scale
+	last_time_scale = Engine.time_scale
 	return true
 
 
 ## True if hit-stop can happen: on in the config and not turned off in Settings.
 func hit_stop_allowed() -> bool:
-	return CONFIG.hit_stop_enabled and not bool(Settings.get_value("accessibility", "hit_stop_off"))
+	return config.hit_stop_enabled and not bool(Settings.get_value("accessibility", "hit_stop_off"))
 
 
 ## True while a hit-stop has the game slowed.
 func is_stopped() -> bool:
-	return _stop_left > 0.0
+	return _stop_left > 0
 
 
 ## Ends a hit-stop now (scene changes, tests).
 func end_hit_stop() -> void:
-	if _stop_left > 0.0:
-		_stop_left = 0.0
-		_since_stop = 0.0
+	if _stop_left > 0:
+		_stop_left = 0
+		_since_stop = 0
 		Engine.time_scale = 1.0
 
 
-func _update_hit_stop(unscaled: float) -> void:
-	if _stop_left <= 0.0:
-		_since_stop += unscaled
+## `seconds` as frames at 60 a second.
+static func _frames(seconds: float) -> int:
+	return roundi(seconds * 60.0)
+
+
+func _update_hit_stop() -> void:
+	if _stop_left <= 0:
+		_since_stop += 1
 		return
-	_stop_left -= unscaled
-	if _stop_left <= 0.0 or get_tree().current_scene != _stop_scene:
+	stopped_frames += 1
+	if _stop_left == 1 or get_tree().current_scene != _stop_scene:
 		end_hit_stop()
+	else:
+		_stop_left -= 1
 
 
 # --- The roll: afterimages and the whoosh --------------------------------------------------------
@@ -186,7 +201,7 @@ func afterimage(actor: Node3D, color := Color(0.6, 0.85, 1.0)) -> void:
 	_ghost_age[_ghost_next] = 0.0
 	_ghost_next = (_ghost_next + 1) % GHOSTS
 	ghost.global_transform = Transform3D(actor.global_basis, actor.global_position + Vector3.UP * 0.55)
-	ghost.set_instance_shader_parameter("tint", Color(color, CONFIG.roll_afterimage_alpha))
+	ghost.set_instance_shader_parameter("tint", Color(color, config.roll_afterimage_alpha))
 	ghost.visible = true
 
 
@@ -200,7 +215,7 @@ func afterimages_showing() -> int:
 
 
 func _update_ghosts(delta: float) -> void:
-	var life := maxf(CONFIG.roll_afterimage_time, 0.01)
+	var life := maxf(config.roll_afterimage_time, 0.01)
 	for i in GHOSTS:
 		if _ghost_age[i] < 0.0:
 			continue
@@ -211,7 +226,7 @@ func _update_ghosts(delta: float) -> void:
 			ghost.visible = false
 			continue
 		var tint: Color = ghost.get_instance_shader_parameter("tint")
-		tint.a = CONFIG.roll_afterimage_alpha * (1.0 - _ghost_age[i] / life)
+		tint.a = config.roll_afterimage_alpha * (1.0 - _ghost_age[i] / life)
 		ghost.set_instance_shader_parameter("tint", tint)
 
 
@@ -220,7 +235,7 @@ func whoosh(at: Vector3) -> void:
 	var player := _whoosh_players[_whoosh_next]
 	_whoosh_next = (_whoosh_next + 1) % WHOOSH_PLAYERS
 	player.global_position = at
-	player.volume_db = CONFIG.roll_whoosh_db
+	player.volume_db = config.roll_whoosh_db
 	player.pitch_scale = randf_range(0.92, 1.08)
 	player.play()
 
@@ -279,9 +294,10 @@ func make_flash_mesh(body: Node3D) -> MeshInstance3D:
 
 ## Throws a casing out of a gun at `at`, to the right of `aim` (a shot shell's is bigger and red).
 func casing(at: Vector3, aim: Vector3, floor_y: float, shell := false) -> void:
-	if not CONFIG.casings_enabled or CONFIG.casing_max <= 0:
+	if not config.casings_enabled or config.casing_max <= 0:
 		return
-	if _casing_data.size() >= CONFIG.casing_max:
+	casings_thrown += 1
+	if _casing_data.size() >= config.casing_max:
 		_casing_data.pop_front()
 	var right := aim.cross(Vector3.UP).normalized()
 	if right.is_zero_approx():
@@ -301,7 +317,7 @@ func _update_casings(delta: float) -> void:
 	var kept: Array[Dictionary] = []
 	for entry in _casing_data:
 		entry.age += delta
-		if entry.age >= CONFIG.casing_time:
+		if entry.age >= config.casing_time:
 			continue
 		var velocity: Vector3 = entry.velocity
 		velocity.y -= 9.8 * delta
@@ -318,7 +334,7 @@ func _update_casings(delta: float) -> void:
 	var count := mini(kept.size(), multimesh.instance_count)
 	for i in count:
 		var entry := kept[i]
-		var fade := clampf((CONFIG.casing_time - entry.age) / 0.3, 0.0, 1.0)
+		var fade := clampf((config.casing_time - entry.age) / 0.3, 0.0, 1.0)
 		var size: Vector3 = (CASING_SHELL_SIZE if entry.shell else CASING_SIZE) * fade
 		var basis := Basis(entry.axis, entry.angle) * Basis.from_scale(size)
 		multimesh.set_instance_transform(i, Transform3D(basis, entry.position))

@@ -9,7 +9,8 @@ extends Node
 ## the quick-buy cards (QuickBuyTable.problems()), the flea market's rules (FleaTable.problems()), the
 ## quests (QuestLog.problems()), the collectible figures (FigureTable.problems()), the skills (Skills.problems():
 ## every gun trains a weapon class skill), the cosmetic skins and slot machine (SkinTable.problems()) and
-## the lottery tickets' prize tables (LotteryTable.problems()).
+## the lottery tickets' prize tables (LotteryTable.problems()), and the projectiles and damage rules
+## (ProjectileTable.problems(), CombatBalance.problems(): every round's type, the no-one-shot rule).
 ## Usage: ItemDB.get_item("bandage").display_name
 
 const ITEMS_DIR := "res://data/items"
@@ -49,6 +50,8 @@ func _ready() -> void:
 		push_warning("SkinTable: " + problem)
 	for problem in LotteryTable.problems():
 		push_warning("LotteryTable: " + problem)
+	for problem in ProjectileTable.problems() + CombatBalance.problems():
+		push_warning("Projectiles: " + problem)
 
 
 ## Returns the definition for `id`, or null (with a warning) if no item has that id.

@@ -14,14 +14,29 @@ const COVER_BOX := "res://scripts/world/cover_box.gd"
 var config: Resource
 var arena: Node3D
 var actor_script: GDScript
+## A plain Actor that wears `gear` (armor tests).
+var geared_script: GDScript
+var projectiles: Node
+var table: GDScript
 
 
 func run() -> void:
 	config = load("res://data/config/combat.tres")
 	actor_script = load(ACTOR)
+	geared_script = GDScript.new()
+	geared_script.source_code = "extends \"%s\"\nvar gear: Inventory\nfunc worn_gear() -> Inventory:\n\treturn gear\n" % ACTOR
+	geared_script.reload()
+	projectiles = root.get_node("Projectiles")
+	table = load("res://scripts/data/projectile_table.gd")
 	_build_arena()
 	await _movement()
 	await _roll()
+	await _projectiles()
+	await _iframes()
+	await _guns()
+	await _budget()
+	await _feedback()
+	_balance()
 
 
 # --- The arena ------------------------------------------------------------------------------------
@@ -42,10 +57,10 @@ func _build_arena() -> void:
 	current_scene = arena
 
 
-## A plain Actor (no AI: its inputs stay as set) standing at `at`.
-func dummy(at: Vector3, side := 0) -> Node:
+## A plain Actor (no AI: its inputs stay as set) standing at `at`; `geared`: one that wears `gear`.
+func dummy(at: Vector3, side := 0, geared := false) -> Node:
 	var actor: Node = load(BOT_SCENE).instantiate()
-	actor.set_script(actor_script)
+	actor.set_script(geared_script if geared else actor_script)
 	actor.side = side
 	actor.position = at
 	arena.add_child(actor)
@@ -353,3 +368,424 @@ func _roll() -> void:
 	probe.queue_free()
 	lvl0.queue_free()
 	await physics_frame
+
+
+# --- Projectiles ----------------------------------------------------------------------------------
+
+## Fires one round from `shooter` along `direction` (flat, at gun height) with `ammo_id` from `gun_id`'s
+## stats, and waits until it ends (at most `seconds`). Returns the round.
+func shoot(shooter: Node, direction: Vector3, ammo_id: String, gun_id := "ak_74n", height := 1.3, seconds := 6.0) -> RefCounted:
+	var origin: Vector3 = shooter.global_position + Vector3.UP * height
+	var shot: RefCounted = projectiles.fire(shooter, origin, direction.normalized(), db.get_item(ammo_id), origin, db.get_item(gun_id).weapon)
+	for i in int(seconds * 60.0):
+		if shot.ended:
+			break
+		await physics_frame
+	return shot
+
+
+func _projectiles() -> void:
+	await clear_arena()
+	section("Projectiles fly at their speeds and live for range ÷ speed")
+	check(table.problems().is_empty(), "projectiles.json has no problems (%s)" % str(table.problems()))
+	var shooter: Node = dummy(Vector3(0.0, 0.0, 0.0))
+	await physics_frame
+	var ak: Resource = db.get_item("ak_74n").weapon
+	var ps: Resource = db.get_item("ammo_545_ps")
+	var origin := Vector3(0.0, 1.3, 0.0)
+	var shot: RefCounted = projectiles.fire(shooter, origin, Vector3.RIGHT, ps, origin, ak)
+	var expected: float = table.speed(ak, ps, false)
+	for i in 30:
+		await physics_frame
+	var flown: float = shot.position.x
+	check(absf(flown - expected * 0.5) < expected / 60.0 + 0.01, "an AI's AK round: %.1f m in 0.5 s (%.1f m/s)" % [flown, expected])
+	check(is_equal_approx(expected, table.gun_speed(ak) * table.side_speed(false)) and table.side_speed(false) < table.side_speed(true),
+		"AI rounds fly at %.0f%% of the player's" % (table.side_speed(false) * 100.0))
+	var reach: float = shot.reach
+	var ticks := 30
+	while not shot.ended and ticks < 1200:
+		await physics_frame
+		ticks += 1
+	check(shot.hit == null and absf(ticks / 60.0 - reach / expected) <= 2.0 / 60.0, "with nothing in the way it lives %.2f s: its %.0f m range ÷ its speed (%.2f s)" % [ticks / 60.0, reach, reach / expected])
+	var pm_round: Resource = db.get_item("ammo_9x18_p")
+	var pistol: RefCounted = projectiles.fire(shooter, origin, Vector3.RIGHT, pm_round, origin, db.get_item("pm_pistol").weapon)
+	check(pistol.reach < reach * 0.5, "a slow pistol round reaches %.0f m (the AK round %.0f m)" % [pistol.reach, reach])
+	projectiles.clear()
+
+	section("Walls and cover stop them; wood lets strong rounds through, weaker")
+	var wall: Node = cover(Vector3(6.0, 0.0, 0.0), Vector3(0.4, 2.5, 4.0), 1)
+	var plank: Node = cover(Vector3(6.0, 0.0, 10.0), Vector3(0.2, 2.0, 3.0), 0)
+	var behind_plank: Node = dummy(Vector3(10.0, 0.0, 10.0))
+	var behind_wall: Node = dummy(Vector3(10.0, 0.0, 0.0))
+	await physics_frame
+	await physics_frame
+	var impacts: int = load("res://scripts/combat/impact_effects.gd").shown
+	var stopped: RefCounted = await shoot(shooter, Vector3.RIGHT, "ammo_545_bs")
+	check(stopped.hit == null and absf(stopped.position.x - 5.8) < 0.05, "concrete stops even an AP round (ended at x %.2f)" % stopped.position.x)
+	check(load("res://scripts/combat/impact_effects.gd").shown > impacts, "...with an impact burst where it hit")
+	check(behind_wall.health.total() == behind_wall.health.max_total(), "nobody behind the wall is hurt")
+	shooter.global_position = Vector3(0.0, 0.0, 10.0)
+	await physics_frame
+	var soft_round: RefCounted = await shoot(shooter, Vector3.RIGHT, "ammo_545_hp")
+	check(soft_round.hit == null and soft_round.passed_through == 0, "wood stops a %d-penetration round" % int(db.get_item("ammo_545_hp").stats.penetration))
+	var before: float = behind_plank.health.total()
+	var ap: RefCounted = await shoot(shooter, Vector3.RIGHT, "ammo_545_bs")
+	check(ap.hit == behind_plank and ap.passed_through == 1, "a %d-penetration round goes through the wood and hits the actor behind it" % int(db.get_item("ammo_545_bs").stats.penetration))
+	var full: float = load("res://scripts/combat/combat_balance.gd").round_damage(db.get_item("ammo_545_bs"))
+	check(ap.damage < full * config.wood_damage_kept + 0.01 and before > behind_plank.health.total(), "...keeping %.1f of %.1f damage (wood keeps %.0f%%)" % [ap.damage, full, config.wood_damage_kept * 100.0])
+	plank.queue_free()
+	await clear_arena()
+
+	section("Armor and body parts by where the projectile lands")
+	shooter = dummy(Vector3(0.0, 0.0, 0.0))
+	var target: Node = dummy(Vector3(8.0, 0.0, 0.0), 0, true)
+	target.rotation.y = PI / 2.0  # Facing the shooter.
+	await physics_frame
+	await physics_frame
+	var parts: Dictionary = load("res://scripts/actors/body_health.gd").Part
+	var hits := {}
+	for height in [1.65, 1.2, 0.95, 0.4]:
+		var at_height: RefCounted = await shoot(shooter, Vector3.RIGHT, "ammo_545_ps", "ak_74n", height)
+		hits[height] = int(at_height.outcome.get("part", -1))
+		target.health.heal_all()
+	check(hits[1.65] == parts.HEAD and hits[1.2] == parts.THORAX and hits[0.95] == parts.STOMACH and hits[0.4] in [parts.LEFT_LEG, parts.RIGHT_LEG],
+		"a round at 1.65 / 1.2 / 0.95 / 0.4 m hits the head, thorax, stomach and a leg (%s)" % str(hits.values()))
+	var side_origin := Vector3(0.0, 1.2, 0.3)
+	var offset: RefCounted = projectiles.fire(shooter, side_origin, Vector3.RIGHT, db.get_item("ammo_545_ps"), side_origin, db.get_item("ak_74n").weapon)
+	while not offset.ended:
+		await physics_frame
+	check(int(offset.outcome.get("part", -1)) in [parts.LEFT_ARM, parts.RIGHT_ARM], "a round 0.3 m to the side of the centre line hits an arm (%s)" % str(offset.outcome.get("part", -1)))
+	target.gear = load("res://scripts/inventory/inventory.gd").new()
+	target.gear.equipment["armor"] = item("armor_6b23")
+	var vest: RefCounted = target.gear.equipment["armor"]
+	var vest_before: float = vest.durability
+	var weak: RefCounted = await shoot(shooter, Vector3.RIGHT, "ammo_9x18_p", "pm_pistol", 1.2)
+	check(weak.outcome.get("armor") == vest and not weak.outcome.get("penetrated", true) and vest.durability < vest_before,
+		"a class 4 vest stops a pistol round on the thorax (blunt %.1f) and wears" % float(weak.outcome.get("damage", 0.0)))
+	target.health.heal_all()
+	var head_shot: RefCounted = await shoot(shooter, Vector3.RIGHT, "ammo_9x18_p", "pm_pistol", 1.65)
+	check(int(head_shot.outcome.get("part", -1)) == parts.HEAD and head_shot.outcome.get("armor") == null, "the vest doesn't cover the head")
+	check(target.flashes >= 2 and target.flash_amount() >= 0.0, "every hit flashes the target white (%d flashes)" % target.flashes)
+	await clear_arena()
+
+
+func _iframes() -> void:
+	section("I-frames: a projectile passes in the first half of a roll and hits in the recovery")
+	var shooter: Node = dummy(Vector3(0.0, 0.0, 0.0))
+	var roller: Node = dummy(Vector3(6.0, 0.0, -1.75))
+	await physics_frame
+	await physics_frame
+	var ps: Resource = db.get_item("ammo_545_ps")
+	var speed: float = table.speed(db.get_item("ak_74n").weapon, ps, false)
+	var origin := Vector3(0.0, 1.3, 0.0)
+	var flight := (6.0 - 0.35) / speed
+	# Rolling 3.5 m along +z from z = -1.75, the roller is on the line of fire (z = 0) about 0.18 s into
+	# the roll: fire first, then roll so the round arrives then.
+	var health_before: float = roller.health.total()
+	var early: RefCounted = projectiles.fire(shooter, origin, Vector3.RIGHT, ps, origin, db.get_item("ak_74n").weapon)
+	for i in maxi(roundi((flight - 0.18) * 60.0), 0):
+		await physics_frame
+	roller.try_roll(Vector3.BACK)
+	while not early.ended:
+		await physics_frame
+	check(early.hit == null and roller.dodges == 1 and roller.health.total() == health_before, "rolled through in the i-frames: no damage (%d dodged)" % roller.dodges)
+	while roller.is_rolling:
+		await physics_frame
+	# From z = -3.5 the roll ends on the line, so a round arriving 0.45 s in meets it in the recovery.
+	roller.global_position = Vector3(6.0, 0.0, -config.roll_distance)
+	await physics_frame
+	roller.try_roll(Vector3.BACK)
+	for i in maxi(roundi((0.45 - flight) * 60.0), 0):
+		await physics_frame
+	var late: RefCounted = projectiles.fire(shooter, origin, Vector3.RIGHT, ps, origin, db.get_item("ak_74n").weapon)
+	while not late.ended:
+		await physics_frame
+	check(late.hit == roller and roller.health.total() < health_before, "hit in the recovery (%.2f s into the roll)" % roller._roll_time)
+	await clear_arena()
+
+
+func _guns() -> void:
+	section("Every gun: projectile speed, size, spread and fire pattern, with class defaults")
+	var guns: Array = []
+	for data: Resource in db.all_items():
+		if data.weapon:
+			guns.append(data)
+	var broken: Array[String] = []
+	for gun: Resource in guns:
+		var w: Resource = gun.weapon
+		if table.gun_speed(w) <= 0.0 or table.gun_size(w) <= 0.0 or not table.spread_pattern(w) in table.PATTERNS or not w.fire_mode() in ["single", "burst", "auto"]:
+			broken.append(gun.id)
+	check(guns.size() == 25 and broken.is_empty(), "all %d guns have a speed, size, spread pattern and fire pattern (missing: %s)" % [guns.size(), str(broken)])
+	var by_class := {}
+	for gun: Resource in guns:
+		by_class[gun.weapon.weapon_class] = gun.weapon
+	var ar: Resource = by_class.assault_rifle
+	check(table.spread_pattern(by_class.shotgun) == "fan" and table.spread_pattern(ar) == "cone", "shotguns fire fans, the rest cones")
+	check(by_class.smg.fire_mode() == "auto" and by_class.lmg.fire_mode() == "auto" and db.get_item("pm_pistol").weapon.fire_mode() == "single",
+		"SMGs and LMGs spray full auto, pistols fire single shots")
+	check(db.get_item("halcyon_b5").weapon.fire_mode() == "burst" and db.get_item("ak_74n").weapon.fire_mode() == "auto", "assault rifles: auto, the Halcyon B5 3-round bursts")
+	for heavy in ["dmr", "bolt_action"]:
+		check(table.gun_speed(by_class[heavy]) < table.gun_speed(ar) and table.gun_size(by_class[heavy]) > table.gun_size(ar),
+			"%s rounds are slower and bigger than an assault rifle's (%.0f m/s, %.2f m vs %.0f m/s, %.2f m)" % [heavy, table.gun_speed(by_class[heavy]), table.gun_size(by_class[heavy]), table.gun_speed(ar), table.gun_size(ar)])
+	check(table.gun_size(by_class.lmg) > table.gun_size(ar), "LMG rounds are heavier (bigger) than an assault rifle's")
+	var speeds: Array[String] = []
+	for weapon_class: String in table.CLASSES:
+		speeds.append("%s %.0f" % [weapon_class, table.gun_speed(by_class[weapon_class])])
+	check(table.gun_speed(by_class.pistol) >= 20.0 and table.gun_speed(ar) <= 50.0, "readable speeds, m/s: %s" % ", ".join(speeds))
+
+	section("Ammo: AP faster and smaller, soft and hollow-point slower and bigger")
+	var ball: Resource = db.get_item("ammo_545_ps")
+	var ap_round: Resource = db.get_item("ammo_545_bs")
+	var soft: Resource = db.get_item("ammo_545_hp")
+	check(table.round_type(ap_round) == "ap" and table.round_type(soft) == "soft" and table.round_type(ball) == "ball", "5.45 BS is AP, HP soft, PS ball")
+	check(table.speed(ar, ap_round, true) > table.speed(ar, ball, true) and table.size(ar, ap_round) < table.size(ar, ball),
+		"AP: ×%.2f speed, ×%.2f size" % [table.ammo_speed(ap_round), table.ammo_size(ap_round)])
+	check(table.speed(ar, soft, true) < table.speed(ar, ball, true) and table.size(ar, soft) > table.size(ar, ball),
+		"soft: ×%.2f speed, ×%.2f size" % [table.ammo_speed(soft), table.ammo_size(soft)])
+	var custom: Resource = ball.duplicate()
+	custom.stats = ball.stats.duplicate()
+	custom.stats.projectile_speed = 1.3
+	custom.stats.projectile_size = 0.5
+	check(is_equal_approx(table.ammo_speed(custom), 1.3) and is_equal_approx(table.ammo_size(custom), 0.5), "a round's own projectile_speed and projectile_size override its type's")
+	var broken_table: Dictionary = table.data().duplicate(true)
+	broken_table.classes.erase("smg")
+	broken_table.round_types.ap.speed = 0.9
+	broken_table.budget.live = 10
+	check(table.problems_of(broken_table).size() == 3, "a broken projectiles.json is caught (%s)" % str(table.problems_of(broken_table)))
+
+	section("Pellets fan out; every projectile uses one round")
+	var weapon_script: GDScript = load("res://scripts/combat/weapon.gd")
+	var fan: Array = weapon_script.pattern(Vector3.FORWARD, 8, "fan", 14.0, 0.0)
+	var yaws: Array[float] = []
+	for direction: Vector3 in fan:
+		yaws.append(rad_to_deg(atan2(-direction.x, -direction.z)))
+	yaws.sort()
+	var gaps_even := true
+	for i in range(1, yaws.size()):
+		gaps_even = gaps_even and absf(yaws[i] - yaws[i - 1] - 2.0) < 0.01
+	check(fan.size() == 8 and absf(yaws[0] + 7.0) < 0.01 and absf(yaws[7] - 7.0) < 0.01 and gaps_even, "8 pellets over a 14° fan, 2° apart (%.1f° to %.1f°)" % [yaws[0], yaws[7]])
+	var line: Array = weapon_script.pattern(Vector3.FORWARD, 3, "line", 0.0, 5.0)
+	check(line.all(func(d: Vector3) -> bool: return d.is_equal_approx(Vector3.FORWARD)), "a line pattern sends every round along the aim")
+	var shooter: Node = dummy(Vector3(0.0, 0.0, 0.0))
+	await physics_frame
+	shooter.equip_weapon("warden_870", "ammo_12ga_buck", 10)
+	shooter.has_aim = true
+	shooter.aim_point = Vector3(0.0, 1.3, -10.0)
+	shooter.rotation.y = 0.0
+	var fired_before: int = projectiles.fired
+	var shells: int = shooter.weapon.rounds
+	shooter.fire_input = true
+	await physics_frame
+	shooter.fire_input = false
+	await physics_frame
+	check(shooter.weapon.rounds == shells - 1 and projectiles.fired - fired_before == 8, "a buckshot shell: one round from the tube, 8 pellet projectiles")
+	var arc: float = table.fan_arc(shooter.weapon.data, float(db.get_item("ammo_12ga_buck").stats.pellet_spread))
+	check(absf(arc - float(db.get_item("ammo_12ga_buck").stats.pellet_spread) * 4.0) < 0.01, "the Warden's buckshot fan is %.0f° wide" % arc)
+	shooter.equip_weapon("ak_74n", "ammo_545_ps", 90)
+	fired_before = projectiles.fired
+	var loaded: int = shooter.weapon.rounds
+	shooter.fire_input = true
+	await wait(1.0)
+	shooter.fire_input = false
+	await physics_frame
+	var used: int = loaded - shooter.weapon.rounds
+	check(used > 5 and projectiles.fired - fired_before == used, "full auto for a second: %d rounds out of the magazine, %d projectiles" % [used, projectiles.fired - fired_before])
+	shooter.equip_weapon("halcyon_b5", "ammo_556_fmj", 90)
+	await physics_frame
+	fired_before = projectiles.fired
+	shooter.fire_input = true
+	await physics_frame
+	shooter.fire_input = false
+	await wait(0.3)
+	check(projectiles.fired - fired_before == 3 and shooter.weapon.rounds == shooter.weapon.data.magazine_size - 3, "one click of the Halcyon: a 3-round burst, trigger let go")
+	shooter.fire_input = true
+	await wait(0.5)
+	shooter.fire_input = false
+	await physics_frame
+	check(projectiles.fired - fired_before == 6, "held: one more burst, not full auto")
+
+	section("360 trick shots: the first projectile carries the bonus")
+	shooter.equip_weapon("mosin_rifle", "ammo_762x54r_lps", 10)
+	await physics_frame
+	shooter.weapon.trick_armed = true
+	var origin := Vector3(0.0, 1.3, 0.0)
+	var count: int = projectiles.fired
+	check(shooter.weapon.pull_trigger(shooter, origin, Vector3(0.0, 1.3, -10.0), 0.0), "the Mosin fires")
+	var trick: RefCounted = projectiles.live().back()
+	var plain: float = load("res://scripts/combat/combat_balance.gd").round_damage(db.get_item("ammo_762x54r_lps"))
+	check(projectiles.fired == count + 1 and trick.trick and is_equal_approx(trick.damage, plain * (1.0 + shooter.weapon.data.trick_damage_bonus)),
+		"its round flies with +%.0f%% damage (%.1f) and the trick flag" % [shooter.weapon.data.trick_damage_bonus * 100.0, trick.damage])
+
+	section("AI fight and kill through projectiles")
+	await clear_arena()
+	var ai: Node = dummy(Vector3(0.0, 0.0, 0.0), 1)
+	var victim: Node = dummy(Vector3(0.0, 0.0, -9.0), 0)
+	await physics_frame
+	ai.has_aim = true
+	ai.spread_degrees = 2.0
+	ai.weapon.spare_rounds = -1
+	var dead: int = -1
+	for i in 600:
+		ai.aim_point = victim.chest_point()
+		ai.fire_input = not victim.is_dead
+		if victim.is_dead:
+			dead = i
+			break
+		await physics_frame
+	check(dead > 0, "an AI with an AK kills a target 9 m away in %.1f s, through projectiles" % (dead / 60.0))
+	await clear_arena()
+
+
+func _budget() -> void:
+	section("The live-projectile budget")
+	var shooter: Node = dummy(Vector3(0.0, 0.0, 0.0))
+	for i in 8:
+		cover(Vector3(cos(i * TAU / 8.0), 0.0, sin(i * TAU / 8.0)) * 60.0, Vector3(2.0, 2.0, 2.0), i % 3)
+	await physics_frame
+	await physics_frame
+	var budget: int = table.budget()
+	var ammo: Resource = db.get_item("ammo_545_ps")
+	var gun: Resource = db.get_item("ak_74n").weapon
+	var origin := Vector3(0.0, 1.3, 0.0)
+	for i in budget:
+		var direction := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / budget)
+		projectiles.fire(shooter, origin + direction * 0.5, direction, ammo, origin, gun, 1.0, false)
+	var worst := 0
+	var total := 0
+	var times: Array[int] = []
+	await physics_frame
+	for i in 30:
+		await physics_frame
+		worst = maxi(worst, projectiles.last_update_usec)
+		total += projectiles.last_update_usec
+		times.append(projectiles.last_update_usec)
+	check(projectiles.live_count() == budget, "%d projectiles in flight at once" % projectiles.live_count())
+	times.sort()
+	var typical: int = times[times.size() * 9 / 10]
+	check(total / 30.0 <= table.budget_ms() * 1000.0 and typical <= table.budget_ms() * 1000.0,
+		"updating %d of them takes %.2f ms a tick on average, %.2f ms in 9 ticks of 10 (budget %.1f ms; slowest tick %.2f ms)" % [budget, total / 30000.0, typical / 1000.0, table.budget_ms(), worst / 1000.0])
+	projectiles.fire(shooter, origin, Vector3.RIGHT, ammo, origin, gun, 1.0, false)
+	check(projectiles.live_count() == budget, "one more: the oldest is dropped, still %d" % budget)
+	projectiles.clear()
+	await clear_arena()
+
+
+# --- Feedback -------------------------------------------------------------------------------------
+
+func _feedback() -> void:
+	section("Feedback: hit-stop, shake, white flash, casings, with their toggles")
+	var fx: Node = root.get_node("CombatFx")
+	var settings: Node = root.get_node("Settings")
+	var player: Node = load(PLAYER_SCENE).instantiate()
+	player.position = Vector3(0.0, 0.0, 0.0)
+	arena.add_child(player)
+	var target: Node = dummy(Vector3(0.0, 0.0, -6.0), 1)
+	await physics_frame
+	await physics_frame
+	player.equip_weapon("ak_74n", "ammo_545_ps", -1)
+	var stops: int = fx.hit_stops
+	var shaken: float = fx.shake_total
+	var casings: int = fx.casings_thrown
+	var origin := Vector3(0.0, 1.3, 0.0)
+	var slowed := 0.0
+	var frames_before: int = fx.stopped_frames
+	for i in 900:
+		if target.is_dead:
+			break
+		player.weapon.release_trigger()
+		player.weapon.pull_trigger(player, origin, target.chest_point(), 0.0)
+		player._on_fired()
+		await physics_frame
+	await frames(10)
+	slowed = fx.last_time_scale
+	check(target.is_dead and fx.hit_stops > stops, "your kill (or headshot) hit-stops the game (%d)" % (fx.hit_stops - stops))
+	var stopped_for: int = fx.stopped_frames - frames_before
+	check(is_equal_approx(slowed, config.hit_stop_time_scale) and stopped_for >= roundi(config.hit_stop_headshot * 60.0) and stopped_for <= roundi(config.hit_stop_kill * 60.0) * (fx.hit_stops - stops),
+		"...slowing it to %.0f%% for %d frames (kill %.0f ms, headshot %.0f ms)" % [slowed * 100.0, stopped_for, config.hit_stop_kill * 1000.0, config.hit_stop_headshot * 1000.0])
+	check(not fx.is_stopped() and is_equal_approx(Engine.time_scale, 1.0), "and it ends on its own: time back to normal")
+	check(fx.shake_total > shaken, "firing shakes the screen (%.2f)" % (fx.shake_total - shaken))
+	check(fx.casings_thrown > casings and fx.casings_live() > 0, "shell casings fly out (%d thrown, %d live)" % [fx.casings_thrown - casings, fx.casings_live()])
+	await wait(config.casing_time + 0.1)
+	check(fx.casings_live() == 0, "and fade within %.1f s" % config.casing_time)
+	settings.values.accessibility.hit_stop_off = true
+	check(not fx.hit_stop(0.05) and not fx.is_stopped(), "Settings > Turn off hit-stop: none")
+	settings.values.accessibility.hit_stop_off = false
+	config.hit_stop_enabled = false
+	check(not fx.hit_stop(0.05), "hit_stop_enabled off in combat.tres: none")
+	config.hit_stop_enabled = true
+	await wait(config.hit_stop_cooldown + 0.05)
+	check(fx.hit_stop(0.05) and fx.is_stopped(), "on again: it hit-stops")
+	fx.end_hit_stop()
+	check(not fx.hit_stop(0.05), "...and not twice within %.2f s" % config.hit_stop_cooldown)
+	fx.end_hit_stop()
+	shaken = fx.shake_total
+	config.shake_enabled = false
+	fx.shake(0.5)
+	check(is_equal_approx(fx.shake_total, shaken), "shake_enabled off: no shake")
+	config.shake_enabled = true
+	settings.values.accessibility.screen_shake_off = true
+	check(settings.camera_shake_scale() == 0.0, "Settings > Turn off screen shake scales every shake to 0")
+	settings.values.accessibility.screen_shake_off = false
+	var foe: Node = dummy(Vector3(0.0, 0.0, -6.0), 1)
+	await physics_frame
+	foe.has_aim = true
+	foe.weapon.spare_rounds = -1
+	var flashed_peak := 0.0
+	var player_hp: float = player.health.total()
+	for i in 600:
+		if player.health.total() < player_hp:
+			break
+		foe.aim_point = player.chest_point()
+		foe.fire_input = true
+		await physics_frame
+		flashed_peak = maxf(flashed_peak, player.flash_amount())
+	foe.fire_input = false
+	check(player.health.total() < player_hp and player.flashes > 0, "the player flashes white when hit too")
+	check(is_equal_approx(player._flash_peak, config.player_flash_strength) and config.player_flash_strength < config.flash_strength,
+		"...softer (%.2f, enemies %.2f)" % [config.player_flash_strength, config.flash_strength])
+	config.white_flash_enabled = false
+	var flashes: int = foe.flashes
+	foe.flash_white(1.0)
+	check(foe.flashes == flashes, "white_flash_enabled off: no flash")
+	config.white_flash_enabled = true
+	config.casings_enabled = false
+	casings = fx.casings_thrown
+	fx.casing(Vector3.ZERO, Vector3.FORWARD, 0.0)
+	check(fx.casings_thrown == casings, "casings_enabled off: no casings")
+	config.casings_enabled = true
+	var impacts: Object = load("res://scripts/combat/impact_effects.gd")
+	config.impacts_enabled = false
+	var shown: int = impacts.shown
+	impacts.spawn(root.get_tree(), Vector3.ZERO, Vector3.UP, 0)
+	check(impacts.shown == shown, "impacts_enabled off: no impact bursts")
+	config.impacts_enabled = true
+	fx.end_hit_stop()
+	player.queue_free()
+	await clear_arena()
+
+
+# --- The damage rebalance -------------------------------------------------------------------------
+
+func _balance() -> void:
+	section("Damage rebalance: a few hits to kill, armor and parts still matter (the TTK table)")
+	var balance: GDScript = load("res://scripts/combat/combat_balance.gd")
+	check(config.bullet_damage_scale < 0.5, "bullets deal %.0f%% of their rounds' damage (pellets %.0f%% of that)" % [config.bullet_damage_scale * 100.0, config.pellet_damage_scale * 100.0])
+	check(balance.problems().is_empty(), "no round kills from full health in one hit, but a heavy round (%.0f+ damage) to an unprotected head (%s)" % [config.heavy_round_damage, str(balance.problems())])
+	var old: Resource = config.duplicate()
+	old.bullet_damage_scale = 1.0
+	old.pellet_damage_scale = 1.0
+	var broke := {}
+	for problem: String in balance.problems(old):
+		broke[problem.get_slice(":", 0)] = true
+	check(broke.size() > 10, "at the old full damage %d of the 50 rounds broke that rule" % broke.size())
+	var rows: Array = balance.ttk_table()
+	check(rows.size() == 7, "one row per gun class")
+	for row: Dictionary in rows:
+		var automatic: bool = row["class"] in ["Pistol", "Submachine gun", "Assault rifle", "Light machine gun"]
+		check(row.thorax >= (4 if automatic else 2) and row.head >= 1 and row.armored > row.thorax,
+			"%s with %s: %d to the thorax, %d to the head, %d through class 4 armor" % [row.gun, row.round, row.thorax, row.head, row.armored])
+	var table_md: String = balance.design_table()
+	var design := FileAccess.get_file_as_string("res://DESIGN.md")
+	if not check(table_md in design, "DESIGN.md §13.4 has the TTK table as the data gives it (expected: %s)" % ProjectSettings.globalize_path("user://ttk_table.md")):
+		var out := FileAccess.open("user://ttk_table.md", FileAccess.WRITE)
+		out.store_string(table_md)

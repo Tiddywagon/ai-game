@@ -3,7 +3,9 @@ extends Node3D
 ## A gun in someone's hands (DESIGN.md §13.4): fire rate, magazine, reload, recoil, bloom, muzzle flash
 ## and a small kick of the model. The numbers come from a WeaponData resource, so every gun uses this
 ## script and scene (scenes/weapons/weapon.tscn). The actor holding it decides when to pull the
-## trigger; each shot is a hitscan ray fired through Ballistics.
+## trigger; each shot leaves as projectiles (the Projectiles autoload) in the gun's spread pattern (a
+## cone, a shotgun's fan, a line) and fire pattern (single, burst, auto): DESIGN.md §13.4,
+## data/config/projectiles.json. Each shot throws out a casing (CombatFx).
 ##
 ## Recoil kicks the aim: each shot climbs (vertical recoil: the aim moves out along the aim direction
 ## and rounds fly higher) and kicks left or right at random (horizontal recoil); recovery pulls it back.
@@ -83,6 +85,8 @@ var _trigger_reset := true
 ## True once this pull has reported an empty magazine.
 var _dry_this_pull := false
 var _flash_left := 0.0
+## Rounds still to come in this burst (a burst gun keeps firing them, trigger held or not).
+var _burst_left := 0
 ## What stance bloom is heading for (set_stance()).
 var _stance_target := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -106,6 +110,7 @@ func equip(gun: ItemData, ammo_item: ItemData, spare: int, stats: WeaponData = n
 	item = gun
 	data = stats if stats else (gun.weapon if gun else null)
 	cancel_reload()
+	_burst_left = 0
 	trick_armed = false
 	is_jammed = false
 	is_clearing = false
@@ -157,21 +162,33 @@ func set_stance(speed_ratio: float, sprinting: bool, rolling: bool, aim_blend: f
 
 
 
-## Fires one round at `target` if the gun is ready: not reloading, the fire-rate delay has passed,
-## there's a round in the magazine and (for semi-auto) the trigger was released since the last shot.
-## `extra_spread` is the shooter's own aim error in degrees. Returns true if a round went off.
-func pull_trigger(shooter: Actor, origin: Vector3, target: Vector3, extra_spread: float) -> bool:
-	if not has_gun() or is_reloading or is_clearing or _cooldown > 0.0:
+## Fires one shot at `target` if the gun is ready: not reloading or on hold (a roll), the fire-rate
+## delay has passed, there's a round in the magazine and (single and burst guns) the trigger was released
+## since the last shot. A burst gun's click fires its first round and leaves the rest pending
+## (burst_pending()): the holder calls this again with `continuing` for each. `extra_spread` is the
+## shooter's own aim error in degrees. The shot's rounds leave as projectiles in the gun's spread
+## pattern (pattern()). Returns true if a round went off.
+func pull_trigger(shooter: Actor, origin: Vector3, target: Vector3, extra_spread: float, continuing := false) -> bool:
+	if not has_gun() or is_reloading or is_clearing or on_hold or _cooldown > 0.0:
 		return false
-	if not (data.automatic or _trigger_reset):
+	var mode := data.fire_mode()
+	if continuing and _burst_left <= 0:
+		return false
+	if not continuing and mode != "auto" and not _trigger_reset:
 		return false
 	if rounds == 0 or is_jammed or data.missing_part != "":
+		_burst_left = 0
 		if not _dry_this_pull:
 			_dry_this_pull = true
 			dry_fired.emit()
 		return false
+	if continuing:
+		_burst_left -= 1
+	elif mode == "burst":
+		_burst_left = data.burst_count - 1
 	# Keep the leftover time when firing continuously, so the fire rate is exact at 60 ticks/s.
-	_cooldown = (_cooldown if _cooldown > -get_physics_process_delta_time() else 0.0) + data.shot_interval()
+	var interval := data.burst_gap() if _burst_left > 0 else data.shot_interval()
+	_cooldown = (_cooldown if _cooldown > -get_physics_process_delta_time() else 0.0) + interval
 	_trigger_reset = false
 	rounds -= 1
 	var direction := cone(kicked((target - origin).normalized()), spread() + extra_spread)
@@ -179,16 +196,23 @@ func pull_trigger(shooter: Actor, origin: Vector3, target: Vector3, extra_spread
 	firing_trick_shot = trick_armed
 	trick_armed = false
 	var damage_multiplier := 1.0 + data.trick_damage_bonus if firing_trick_shot else 1.0
-	# Shot shells fire several pellets, each its own round, spread around the aim (chokes tighten it).
+	# Shot shells fire several pellets, each its own projectile, in the gun's pattern (a fan for
+	# shotguns: chokes narrow it); the first one carries a trick shot's bonus.
 	var pellets := pellet_count(ammo)
 	var pellet_spread := float(ammo.stats.get("pellet_spread", 0.0)) * data.pellet_spread_multiplier
-	for i in pellets:
-		var pellet := cone(direction, pellet_spread) if pellets > 1 else direction
-		Ballistics.fire(shooter, origin, pellet, ammo, muzzle.global_position, data, damage_multiplier, i == 0)
+	var kind := ProjectileTable.spread_pattern(data)
+	var arc := ProjectileTable.fan_arc(data, float(ammo.stats.get("pellet_spread", 0.0)))
+	var directions := pattern(direction, pellets, kind, arc, pellet_spread)
+	for i in directions.size():
+		var first := i == 0
+		var speed_scale := 1.0 - ProjectileTable.line_step() * i if kind == "line" else 1.0
+		Projectiles.fire(shooter, origin, directions[i], ammo, muzzle.global_position, data,
+			damage_multiplier if first else 1.0, first, firing_trick_shot and first, maxf(speed_scale, 0.3))
 	recoil_kick += WeaponStats.kick(data, _rng) * ammo_recoil(ammo) * (1.0 - clampf(recoil_control, 0.0, 1.0)) * recoil_multiplier
 	shot_bloom = minf(shot_bloom + data.bloom_per_shot, data.max_bloom)
 	_since_shot = 0.0
 	_show_flash()
+	CombatFx.casing(global_position, direction, shooter.global_position.y, pellets > 1)
 	_model.position.z = KICK_DISTANCE
 	if durability >= 0.0:
 		durability = maxf(durability - data.wear_per_shot(), 0.0)
@@ -197,8 +221,35 @@ func pull_trigger(shooter: Actor, origin: Vector3, target: Vector3, extra_spread
 	# The next round fails to feed.
 	if rounds > 0 and randf() < data.malfunction_chance(durability):
 		is_jammed = true
+		_burst_left = 0
 		jammed.emit()
 	return true
+
+
+## True while a burst has rounds still to fire.
+func burst_pending() -> bool:
+	return _burst_left > 0
+
+
+## The directions of one shot's `count` rounds around `direction` (already spread by the cone):
+## "fan" spreads them evenly over `arc` degrees side to side, each nudged at random by up to a fifth of
+## `jitter`; "cone" sends each at random within `jitter` degrees; "line" sends them all along it (they
+## leave one behind the other: slower each). One round goes straight along `direction`.
+static func pattern(direction: Vector3, count: int, kind: String, arc: float, jitter: float) -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	if count <= 1:
+		result.append(direction)
+		return result
+	for i in count:
+		match kind:
+			"fan":
+				var angle := lerpf(-arc / 2.0, arc / 2.0, float(i) / (count - 1))
+				result.append(cone(direction.rotated(Vector3.UP, deg_to_rad(angle)), jitter * 0.2))
+			"line":
+				result.append(direction)
+			_:
+				result.append(cone(direction, jitter))
+	return result
 
 
 ## How much `ammo_item` changes the kick of each shot: its "recoil" stat, % more (hot loads) or less
@@ -231,7 +282,7 @@ func kicked(direction: Vector3) -> Vector3:
 
 ## Stops a burst in progress (the holder rolled).
 func cancel_burst() -> void:
-	pass
+	_burst_left = 0
 
 
 ## Call every tick the trigger isn't held.
@@ -342,6 +393,8 @@ func _finish_clearing() -> void:
 
 
 func _show_flash() -> void:
+	if not CombatFx.config.muzzle_flash_enabled:
+		return
 	# "Reduce flashing effects" keeps a small flash and no light.
 	var reduced: bool = Settings.get_value("accessibility", "reduce_flashing")
 	_flash.visible = true

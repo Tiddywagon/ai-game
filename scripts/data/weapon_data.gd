@@ -25,6 +25,20 @@ extends Resource
 ## Seconds to reload an empty magazine: slower, because a round has to be chambered too.
 @export_range(0.2, 10.0, 0.05, "suffix:s") var empty_reload_time := 2.8
 
+@export_group("Projectiles")
+## How the rounds leave (DESIGN.md §13.4; class defaults in data/config/projectiles.json). Speed in m/s
+## and core radius in m (0: the class's); the spread pattern ("": the class's): "cone", "fan" (a shot
+## shell's pellets evenly over an arc: pattern_arc degrees, 0 = from the shell's pellet spread) or
+## "line"; the fire pattern ("": auto if `automatic`, else single): "single" (one round a click),
+## "burst" (burst_count rounds a click, burst_interval apart, 0 = the fire rate) or "auto".
+@export_range(0.0, 200.0, 0.5, "suffix:m/s") var projectile_speed := 0.0
+@export_range(0.0, 1.0, 0.005, "suffix:m") var projectile_size := 0.0
+@export var spread_pattern := ""
+@export_range(0.0, 90.0, 0.5, "suffix:°") var pattern_arc := 0.0
+@export var fire_pattern := ""
+@export_range(2, 10) var burst_count := 3
+@export_range(0.0, 1.0, 0.005, "suffix:s") var burst_interval := 0.0
+
 @export_group("Recoil")
 ## Muzzle climb per shot, in degrees: the aim kicks out along the aim direction and rounds fly higher,
 ## so long bursts at range go over the target.
@@ -132,6 +146,28 @@ func allows_trick_shots() -> bool:
 ## The name of this gun's class, e.g. "Submachine gun".
 func class_title() -> String:
 	return CLASS_NAMES.get(weapon_class, weapon_class.capitalize())
+
+
+## How the trigger fires: "single", "burst" or "auto".
+func fire_mode() -> String:
+	if fire_pattern != "":
+		return fire_pattern
+	return "auto" if automatic else "single"
+
+
+## The fire mode as the HUD and examine panel show it: "auto", "semi" or "3-round burst".
+func fire_mode_text() -> String:
+	match fire_mode():
+		"auto":
+			return "auto"
+		"burst":
+			return "%d-round burst" % burst_count
+	return "semi"
+
+
+## Seconds between the rounds of a burst.
+func burst_gap() -> float:
+	return burst_interval if burst_interval > 0.0 else shot_interval()
 
 
 ## Seconds between shots.

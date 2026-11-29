@@ -1083,10 +1083,14 @@ func _update_facing(delta: float) -> void:
 
 
 func _update_firing() -> void:
+	# A burst gun goes on firing its burst once the trigger was pulled, held or not.
+	var bursting := weapon.burst_pending()
 	if not fire_input:
 		weapon.release_trigger()
-		return
+		if not bursting:
+			return
 	if not has_aim or is_rolling or (cover and not is_peeking):
+		weapon.cancel_burst()
 		return  # Can't shoot mid-roll or while hidden behind cover.
 	var to_aim := aim_point - global_position
 	if absf(angle_difference(rotation.y, _yaw_toward(to_aim))) > deg_to_rad(MAX_AIM_ERROR_DEGREES):
@@ -1094,7 +1098,7 @@ func _update_firing() -> void:
 	# Bullets start at the body's centre line, so a gun poking into a wall can't shoot through it.
 	var origin := global_position + Vector3.UP * gun_height()
 	var target := origin + (aim_point - origin).rotated(Vector3.UP, deg_to_rad(aim_sway_degrees()))
-	if weapon.pull_trigger(self, origin, target, spread_degrees):
+	if weapon.pull_trigger(self, origin, target, spread_degrees, bursting):
 		_on_fired()
 
 
@@ -1141,9 +1145,10 @@ func _set_height(height: float) -> void:
 	_body.scale.y = height / stand_height
 
 
-## The hitbox follows the body (crouched in a roll; the roll's i-frames are is_dodging()).
+## The hitbox follows the body, but stays standing height through a roll: the roll protects with its
+## i-frames (is_dodging()), then the recovery is as easy to hit as standing.
 func _update_hitbox() -> void:
-	var height := _height
+	var height := stand_height if is_rolling else _height
 	var radius := BODY_RADIUS
 	var capsule := _hitbox_shape.shape as CapsuleShape3D
 	if not is_equal_approx(capsule.height, height) or not is_equal_approx(capsule.radius, radius):

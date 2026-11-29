@@ -75,6 +75,16 @@ extends Resource
 ## How far away AI can hear an unsuppressed shot.
 @export_range(0.0, 200.0, 1.0, "suffix:m") var gunshot_noise: float
 
+@export_group("Damage scale")
+## Every bullet's damage (the round's damage stat) × this as it leaves the muzzle, so a few hits don't
+## kill (DESIGN.md §13.4); shot shell pellets × pellet_damage_scale on top. Armor, penetration and body
+## parts work on the scaled damage. Melee and grenades aren't scaled.
+@export_range(0.05, 2.0, 0.01) var bullet_damage_scale: float
+@export_range(0.05, 2.0, 0.01) var pellet_damage_scale: float
+## Rounds with this much damage (stat) or more are heavy: the only ones that may kill from full health in
+## one hit, and only to an unprotected head (CombatBalance.problems() checks every round).
+@export_range(0.0, 300.0, 1.0) var heavy_round_damage: float
+
 @export_group("Rounds and armor")
 ## A round's velocity this fast (m/s) or faster reaches the full range (Ballistics.MAX_RANGE) and keeps
 ## full energy through wood; slower rounds reach proportionally less far (pistols, subsonic).
@@ -104,9 +114,8 @@ extends Resource
 ## and multiplies its heavy-bleed chance by `fragmentation_heavy_bleed`.
 @export_range(0.0, 2.0, 0.05) var fragmentation_damage_bonus: float
 @export_range(1.0, 5.0, 0.1) var fragmentation_heavy_bleed: float
-## Tracer rounds: how long their bright tracer shows, and how close they pass to warn someone (normal
-## rounds: Ballistics.NEAR_MISS_DISTANCE): tracers give the shooter away.
-@export_range(0.0, 2.0, 0.01, "suffix:s") var tracer_time: float
+## Tracer rounds (a longer trail in their colour) warn anyone they pass this close (normal rounds:
+## Ballistics.NEAR_MISS_DISTANCE): tracers give the shooter away.
 @export_range(0.0, 20.0, 0.5, "suffix:m") var tracer_warn_distance: float
 
 @export_group("Feedback")
