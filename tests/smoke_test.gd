@@ -20,6 +20,7 @@ func run() -> void:
 	_round_trip()
 	_upgrade()
 	_bad_files()
+	_old_user_folder()
 
 
 func _items() -> void:
@@ -180,6 +181,34 @@ func _upgrade() -> void:
 		and gs.stash.items[0].insurer == "bulat", "its stash is 10x30 with the insured gun in it")
 	check(gs.trader_loyalty.size() == 7 and gs.trader_loyalty.bulat.spent == 1500 and gs.insurer == "vera",
 		"all seven traders, Bulat's spending and the insurer are loaded")
+
+
+func _old_user_folder() -> void:
+	section("The user folder from before the rename")
+	check(ProjectSettings.get_setting("application/config/name") == "How to Extract", "the project is called How to Extract")
+	check(OS.get_user_data_dir().get_file() == "How to Extract", "the user folder is named after it")
+	var base := OS.get_user_data_dir().get_base_dir().path_join("rename_test")
+	var old_dir := base.path_join("AI Game")
+	var new_dir := base.path_join("How to Extract")
+	for dir in [old_dir, new_dir]:
+		DirAccess.make_dir_recursive_absolute(dir)
+		for file: String in sm.MIGRATED_FILES:
+			DirAccess.remove_absolute(dir.path_join(file))
+	for file: String in sm.MIGRATED_FILES:
+		var out := FileAccess.open(old_dir.path_join(file), FileAccess.WRITE)
+		out.store_string("old " + file)
+		out.close()
+	var copied: Array[String] = sm.migrate_user_folder(old_dir, new_dir)
+	check(copied == sm.MIGRATED_FILES and FileAccess.get_file_as_string(new_dir.path_join("savegame.json")) == "old savegame.json"
+		and FileAccess.get_file_as_string(new_dir.path_join("settings.cfg")) == "old settings.cfg",
+		"the save and the settings are copied from the old folder (%s)" % str(copied))
+	check(FileAccess.file_exists(old_dir.path_join("savegame.json")), "the old folder is left as it is")
+	var out := FileAccess.open(old_dir.path_join("savegame.json"), FileAccess.WRITE)
+	out.store_string("older")
+	out.close()
+	check(sm.migrate_user_folder(old_dir, new_dir).is_empty() and FileAccess.get_file_as_string(new_dir.path_join("savegame.json")) == "old savegame.json",
+		"a save already in the new folder is never overwritten")
+	check(sm.migrate_user_folder(base.path_join("nowhere"), new_dir).is_empty(), "no old folder: nothing to copy")
 
 
 func _bad_files() -> void:

@@ -73,4 +73,4 @@ Built on the E11 quest system (every objective type, rewards and unlocks, chains
 - **Watch out:** a quest name must not equal a quick-buy card name (the quickbuy suite's DESIGN lookup); quest
   markers are items worth 0 tagged `quest_item`; the hideout and economy suites pin craft and offer counts;
   after any data change paste the regenerated table into DESIGN §11 — the quests suite writes the expected
-  table to `<AI_GAME_TESTS>/xdg_<tag>/godot/app_userdata/AI Game/quest_table.md`.
+  table to `<AI_GAME_TESTS>/xdg_<tag>/godot/app_userdata/How to Extract/quest_table.md`.

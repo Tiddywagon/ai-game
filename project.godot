@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="AI Game"
+config/name="How to Extract"
 config/description="Top-down 3D survival extraction looter shooter. See DESIGN.md."
 run/main_scene="res://ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")

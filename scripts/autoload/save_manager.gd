@@ -2,7 +2,9 @@ extends Node
 ## Autoload "SaveManager": saves and loads GameState (profile + stash) as JSON (DESIGN.md §15).
 ## The main menu loads the save at start-up and saves when a new profile is created.
 ## The file lives in Godot's user folder, e.g. on Windows:
-## %APPDATA%\Godot\app_userdata\AI Game\savegame.json
+## %APPDATA%\Godot\app_userdata\How to Extract\savegame.json
+## The game was called "AI Game" before, and Godot names the user folder after the project: on the
+## first start under the new name, migrate_user_folder() copies the save and the settings over.
 
 const SAVE_PATH := "user://savegame.json"
 ## Increase when the save format changes, and convert old saves in load_game().
@@ -111,6 +113,38 @@ const TRADER_IDS_V8 := {"prapor": "bulat", "therapist": "vera", "skier": "zoya",
 	"mechanic": "tinker", "ragman": "stitch", "jaeger": "bulat"}
 ## The trader each faction's starting reputation went to before version 9 (old ids).
 const FACTION_TRADER_V8 := {"BEAR": "prapor", "USEC": "peacekeeper"}
+
+
+## The user folder's name before the game was renamed "How to Extract" (migrate_user_folder()).
+const OLD_FOLDER := "AI Game"
+## What migrate_user_folder() copies: the save and the settings (Settings loads user://settings.cfg).
+const MIGRATED_FILES: Array[String] = ["savegame.json", "settings.cfg"]
+
+
+func _init() -> void:
+	# Before any autoload reads the save or the settings (Settings comes after SaveManager).
+	migrate_user_folder()
+
+
+## Copies the save and the settings from the old user folder ("AI Game", next to this one) into the
+## user folder when this one doesn't have them yet. The old folder is left as it is. `old_dir` and
+## `new_dir` are for tests. Returns the files copied.
+static func migrate_user_folder(old_dir := "", new_dir := "") -> Array[String]:
+	var copied: Array[String] = []
+	if new_dir == "":
+		new_dir = OS.get_user_data_dir()
+	if old_dir == "":
+		old_dir = new_dir.get_base_dir().path_join(OLD_FOLDER)
+	if old_dir.simplify_path() == new_dir.simplify_path() or not DirAccess.dir_exists_absolute(old_dir):
+		return copied
+	for file in MIGRATED_FILES:
+		var from := old_dir.path_join(file)
+		var to := new_dir.path_join(file)
+		if FileAccess.file_exists(from) and not FileAccess.file_exists(to):
+			DirAccess.make_dir_recursive_absolute(new_dir)
+			if DirAccess.copy_absolute(from, to) == OK:
+				copied.append(file)
+	return copied
 
 
 func has_save() -> bool:
