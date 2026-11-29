@@ -22,6 +22,8 @@ const MAX_INCOMING := 8
 const HIT_RADIUS := 0.75
 ## Wait before trying again when no pattern fits (out of every range, empty gun).
 const RETRY_PAUSE := 0.4
+## A round that still can't leave this long after its time ends the pattern there.
+const OVERRUN := 0.4
 ## How quickly the glow fades after the first round leaves (share per second).
 const GLOW_FADE := 8.0
 
@@ -194,6 +196,8 @@ func _fire_due(target: Actor) -> void:
 			bot.try_reload()
 			return
 		if not _fire(target, _next):
+			if _clock_in_phase - _times[_next] > OVERRUN:
+				_finish()  # A slow gun (a bolt-action's burst) or still turning: the rest is dropped.
 			return
 		if _next == 0 and not history.is_empty():
 			history[-1].first_at = clock

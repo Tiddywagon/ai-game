@@ -22,7 +22,8 @@ behaves; these files say what is left to build and how the work is done, so the 
 | E15 | Drip economy, cosmetic slot machine, skins, Cosmetics tab: [E15_drip_cosmetics.md](E15_drip_cosmetics.md) (suite `tests/cosmetics_test.gd`) | done |
 | E16 | Scratch-off lottery tickets: [E16_lottery_tickets.md](E16_lottery_tickets.md) (suite `tests/lottery_test.gd`) | done |
 | E17a | Twin-stick movement, dodge roll, projectiles, feedback, balance: [E17_twin_stick_combat.md](E17_twin_stick_combat.md) (suite `tests/combat_test.gd`) | done |
-| E17b | Enemy bullet patterns, tells, enemy rolls, flippable cover: [E17_twin_stick_combat.md](E17_twin_stick_combat.md) | next |
+| E17b | Enemy bullet patterns, tells, enemy rolls, flippable cover: [E17_twin_stick_combat.md](E17_twin_stick_combat.md) (suite `tests/combat_test.gd`) | done |
+| E18 | UI polish: [E18_ui_polish.md](E18_ui_polish.md) | next |
 | | **The first batch (through E9) is complete**: every step is done and no known bug is open | |
 
 The tables the original requests referred to ("the 6 loadouts from the table", the barter table) never came
