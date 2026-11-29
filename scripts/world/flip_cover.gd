@@ -176,7 +176,9 @@ func flip(by: Actor, from := Vector3.INF) -> bool:
 	board.name = "Board"
 	board.cover_material = CoverBox.CoverMaterial.WOOD
 	board.size = Vector3(thickness, height, length) if on_x else Vector3(length, height, thickness)
-	board.position = normal * (depth / 2.0 - thickness / 2.0) + Vector3.UP * height / 2.0
+	# A table's top stands inside its far edge; a crate lies across the far edge, half past it.
+	var push := depth / 2.0 - (thickness / 2.0 if kind == "table" else 0.0)
+	board.position = normal * push + Vector3.UP * height / 2.0
 	board.set_meta(META, self)
 	_upright.queue_free()
 	_upright.collision_layer = 0

@@ -45,6 +45,11 @@ static func pattern(pattern_name: String) -> Dictionary:
 	return PmcAi.dict(patterns().get(pattern_name))
 
 
+## Damage multiplier for an AI's rounds hitting another AI (never the player's, nor rounds at them).
+static func ai_vs_ai_damage() -> float:
+	return float(data().get("ai_vs_ai_damage", 1.0))
+
+
 static func tells() -> Dictionary:
 	return PmcAi.dict(data().get("tells"))
 
@@ -81,10 +86,11 @@ static func volley_times(entry: Dictionary) -> PackedFloat32Array:
 			for i in maxi(floori(float(entry.get("duration", 0.0)) / step + 0.0001), 1):
 				times.append(i * step)
 		"sweep":
-			var step := 1.0 / maxf(float(entry.get("rate", 1.0)), 0.01)
+			# Evenly spaced from the start of the first sweep to the end of the last, about rate a second.
 			var length := float(entry.get("sweep_time", 1.0)) * maxi(int(entry.get("sweeps", 1)), 1)
-			for i in maxi(floori(length / step + 0.0001) + 1, 1):
-				times.append(i * step)
+			var count := maxi(roundi(length * float(entry.get("rate", 1.0))) + 1, 2)
+			for i in count:
+				times.append(length * i / (count - 1))
 		_:
 			for i in maxi(int(entry.get("volleys", 1)), 1):
 				times.append(i * float(entry.get("interval", 0.0)))
@@ -245,6 +251,8 @@ static func problems_of(table: Dictionary, pmc: Dictionary, bosses: Dictionary) 
 	for key in ["color", "boss_color"]:
 		if not tell_table.get(key) is Array or (tell_table[key] as Array).size() < 3:
 			found.append("enemy_patterns.json: tells %s needs [r, g, b]" % key)
+	if float(table.get("ai_vs_ai_damage", 0.0)) < 1.0:
+		found.append("enemy_patterns.json: ai_vs_ai_damage must be 1 or more")
 	if float(tell_table.get("strength", 0.0)) <= 0.0:
 		found.append("enemy_patterns.json: tells strength must be above 0")
 	var profiles := PmcAi.dict(table.get("profiles"))

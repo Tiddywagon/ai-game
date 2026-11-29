@@ -265,11 +265,14 @@ func _advance(shot: Round, space: PhysicsDirectSpaceState3D, delta: float) -> bo
 
 
 ## `shot` lands on `target` at `hit`: armor and the body part decide what it does (Actor.take_hit());
+## an AI's round hitting another AI does EnemyPatterns.ai_vs_ai_damage() more;
 ## the shooter hears of it (on_hit_landed(), with the gun's trick-shot flag set as it was when the round
 ## left), the target flashes white, and the player's kills and headshots hit-stop.
 func _hit_actor(shot: Round, target: Actor, hit: Dictionary) -> void:
 	var shooter := shot.shooter
 	var arriving := shot.damage * Ballistics.damage_kept(config, shot.origin.distance_to(hit.position), shot.reach)
+	if shooter is Bot and target is Bot:
+		arriving *= EnemyPatterns.ai_vs_ai_damage()  # AI against AI: their fights end sooner.
 	var gun := shooter.weapon
 	var was_trick := gun.firing_trick_shot
 	gun.firing_trick_shot = shot.trick

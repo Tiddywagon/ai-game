@@ -4,6 +4,10 @@ extends "res://tests/test_base.gd"
 ## recovery, no firing or reloading, stamina, blocks, vault, roll into cover) and the Dodge skill;
 ## projectiles for every gun (speeds, walls, cover, wood, armor, body parts by hit point, pellets, ammo
 ## multipliers, range lifetime, the live budget); feedback toggles; the damage rebalance's TTK table.
+## E17b: the enemies' bullet patterns (shapes and speeds from the data, broken copies), the warning tell
+## before every shot, PMC lead against Scav fire, enemy dodge rolls with their cooldowns, the bosses'
+## signature patterns, flippable cover (flipping, stopping rounds, breaking, AI using and flipping it),
+## a short AI fight through projectiles, and the cover placed on every map.
 ## Runs in a bare arena built here: a floor, cover boxes and plain Actors driven by setting their inputs.
 
 const ACTOR := "res://scripts/actors/actor.gd"
@@ -18,6 +22,7 @@ var actor_script: GDScript
 var geared_script: GDScript
 var projectiles: Node
 var table: GDScript
+var patterns: GDScript
 
 
 func run() -> void:
@@ -37,6 +42,18 @@ func run() -> void:
 	await _budget()
 	await _feedback()
 	_balance()
+	# E17b: enemies.
+	patterns = load("res://scripts/data/enemy_patterns.gd")
+	gs.raid = {"side": "pmc", "map": "test_yard", "seed": 4, "boss": false, "pmcs": 0}
+	seed(1717)
+	_pattern_shapes()
+	await _tells()
+	await _lead()
+	await _enemy_rolls()
+	await _bosses()
+	await _flip_cover()
+	await _ai_fight()
+	await _map_cover()
 
 
 # --- The arena ------------------------------------------------------------------------------------
@@ -789,3 +806,431 @@ func _balance() -> void:
 	if not check(table_md in design, "DESIGN.md §13.4 has the TTK table as the data gives it (expected: %s)" % ProjectSettings.globalize_path("user://ttk_table.md")):
 		var out := FileAccess.open("user://ttk_table.md", FileAccess.WRITE)
 		out.store_string(table_md)
+
+
+# --- E17b: enemy patterns -------------------------------------------------------------------------
+
+func _close(a: float, b: float, within := 0.01) -> bool:
+	return absf(a - b) <= within
+
+
+func _pattern_shapes() -> void:
+	section("Enemy patterns: every shape from the data (counts, angles, spiral turn, sweep), broken copies")
+	var all: Dictionary = patterns.patterns()
+	var kinds := {}
+	for pattern_name: String in all:
+		var entry: Dictionary = all[pattern_name]
+		var kind := str(entry.type)
+		kinds[kind] = true
+		var times: PackedFloat32Array = patterns.volley_times(entry)
+		var first: PackedFloat32Array = patterns.angles(entry, 0)
+		var ok := true
+		var what := ""
+		match kind:
+			"single":
+				ok = times.size() == 1 and first.size() == 1 and first[0] == 0.0
+				what = "one round along the aim"
+			"burst":
+				ok = times.size() == int(entry.count) and _close(times[-1], (int(entry.count) - 1) * float(entry.interval))
+				what = "%d rounds %.2f s apart" % [entry.count, entry.interval]
+			"fan":
+				var step := float(entry.arc) / (int(entry.count) - 1)
+				ok = first.size() == int(entry.count) and _close(first[0], -float(entry.arc) / 2.0) and _close(first[-1], float(entry.arc) / 2.0) and _close(first[1] - first[0], step) and times.size() == int(entry.volleys)
+				what = "%d rounds over %.0f°, %d volleys" % [entry.count, entry.arc, entry.volleys]
+			"ring":
+				var second: PackedFloat32Array = patterns.angles(entry, 1)
+				ok = first.size() == int(entry.count) and _close(first[1] - first[0], 360.0 / int(entry.count)) and times.size() == int(entry.volleys) and _close(second[0] - first[0], float(entry.offset))
+				what = "%d rounds %.1f° apart, %d volleys each turned %.1f°" % [entry.count, 360.0 / int(entry.count), entry.volleys, entry.offset]
+			"spiral":
+				var expected := floori(float(entry.duration) * float(entry.rate) + 0.0001)
+				var k := mini(5, expected - 1)
+				var later: PackedFloat32Array = patterns.angles(entry, k)
+				ok = first.size() == int(entry.arms) and _close(first[1] - first[0], 360.0 / int(entry.arms)) and times.size() == expected and _close(later[0] - first[0], float(entry.turn_rate) * k / float(entry.rate))
+				what = "%d arms turning %.0f°/s, %d volleys at %.0f/s" % [entry.arms, entry.turn_rate, times.size(), entry.rate]
+			"sweep":
+				var last: PackedFloat32Array = patterns.angles(entry, times.size() - 1)
+				var centre := (first[0] + first[-1]) / 2.0
+				var end := (last[0] + last[-1]) / 2.0
+				var finish := float(entry.arc) / 2.0 * (1.0 if int(entry.sweeps) % 2 == 1 else -1.0)
+				ok = first.size() == int(entry.count) and _close(centre, -float(entry.arc) / 2.0) and _close(end, finish, 0.5) and (int(entry.count) == 1 or _close(first[1] - first[0], float(entry.spacing)))
+				what = "%d rounds sweeping %.0f° in %.1f s (%d sweeps)" % [entry.count, entry.arc, entry.sweep_time, entry.sweeps]
+			"shotgun":
+				var rng := RandomNumberGenerator.new()
+				rng.seed = 3
+				var pellets: PackedFloat32Array = patterns.angles(entry, 0, rng)
+				ok = pellets.size() == int(entry.pellets) and times.size() == int(entry.volleys)
+				for angle in pellets:
+					ok = ok and absf(angle) <= float(entry.arc) / 2.0 + float(entry.jitter) + 0.001
+				what = "%d pellets within %.0f° (± %.1f°), %d blasts" % [entry.pellets, entry.arc, entry.jitter, entry.volleys]
+		check(ok, "%s (%s): %s; %.2f× speed, %.2f× size, %.2f s tell" % [pattern_name, kind, what, entry.speed_scale, entry.size_scale, entry.tell.glow])
+	for kind in ["single", "burst", "fan", "ring", "spiral", "sweep", "shotgun"]:
+		check(kinds.has(kind), "the data has a %s pattern" % kind)
+	var directions: Array = patterns.directions(all["boiler_ring"], Vector3.RIGHT, 0)
+	check(directions[0].is_equal_approx(Vector3.RIGHT) and _close(directions[1].angle_to(directions[0]), deg_to_rad(20.0)), "a ring starts along the aim (18 rounds 20° apart)")
+	check(patterns.problems().is_empty(), "enemy_patterns.json, pmc_ai.json shooting and bosses.json combat are fine (%s)" % str(patterns.problems()))
+	# Broken copies.
+	var base: Dictionary = patterns.data().duplicate(true)
+	var pmc: Dictionary = (load("res://scripts/data/pmc_ai.gd") as GDScript).data().get("shooting").duplicate(true)
+	var bosses: Dictionary = (load("res://scripts/data/boss_table.gd") as GDScript).maps().duplicate(true)
+	var cases := {
+		"type must be": func(t: Dictionary, _p: Dictionary, _b: Dictionary) -> void: t.patterns.parade_ring.type = "zigzag",
+		"count must be a number": func(t: Dictionary, _p: Dictionary, _b: Dictionary) -> void: t.patterns.cadence_fans.erase("count"),
+		"tell glow": func(t: Dictionary, _p: Dictionary, _b: Dictionary) -> void: t.patterns.scav_single.tell.glow = 0.0,
+		"turn_rate must be": func(t: Dictionary, _p: Dictionary, _b: Dictionary) -> void: t.patterns.purge_spiral.turn_rate = 0.0,
+		"damage_scale": func(t: Dictionary, _p: Dictionary, _b: Dictionary) -> void: t.patterns.toll_gate.erase("damage_scale"),
+		"two to four": func(_t: Dictionary, _p: Dictionary, b: Dictionary) -> void: b.factory.combat.patterns.resize(1),
+		"needs 20 rounds": func(t: Dictionary, _p: Dictionary, _b: Dictionary) -> void: t.patterns.spark_spiral.duration = 5.0,
+		"not a signature": func(_t: Dictionary, _p: Dictionary, b: Dictionary) -> void: b.labs.combat.patterns[0].pattern = "pmc_burst",
+		"wind-up tell": func(t: Dictionary, _p: Dictionary, _b: Dictionary) -> void: t.patterns.snare_ring.tell.erase("sound"),
+		"no pattern": func(_t: Dictionary, p: Dictionary, _b: Dictionary) -> void: p.patterns[0].pattern = "nope",
+		"lead must be": func(_t: Dictionary, p: Dictionary, _b: Dictionary) -> void: p.lead = 1.5,
+		"roll needs": func(t: Dictionary, _p: Dictionary, _b: Dictionary) -> void: t.profiles.scav.roll.cooldown = 0.0,
+		"flip_cover needs": func(_t: Dictionary, p: Dictionary, _b: Dictionary) -> void: p.erase("flip_cover"),
+	}
+	for needle: String in cases:
+		var t: Dictionary = base.duplicate(true)
+		var p: Dictionary = pmc.duplicate(true)
+		var b: Dictionary = bosses.duplicate(true)
+		(cases[needle] as Callable).call(t, p, b)
+		var found: Array = patterns.problems_of(t, p, b)
+		check(found.any(func(problem: String) -> bool: return needle in problem), "a broken copy is caught: \"%s\" (%s)" % [needle, found[0] if not found.is_empty() else "nothing found"])
+
+
+## An enemy of `profile_name` (data/bots/) at `at` with an AK and endless rounds, its AI off (the tests
+## drive its gunner), aiming.
+func enemy(profile_name: String, at: Vector3, role := &"") -> Node:
+	var bot: Node = load(BOT_SCENE).instantiate()
+	bot.profile = load("res://data/bots/%s.tres" % profile_name)
+	bot.position = at
+	bot.role = role
+	bot.ai_enabled = false
+	arena.add_child(bot)
+	bot.equip_weapon("ak_74n", "ammo_545_ps", -1)
+	bot.has_aim = true
+	return bot
+
+
+## Drives `bot`'s gunner for `seconds` (engaged), calling `each` with the tick number before each tick.
+func drive(bot: Node, seconds: float, each := Callable()) -> void:
+	for i in int(seconds * 60.0):
+		if each.is_valid():
+			each.call(i)
+		bot.gunner().update(1.0 / 60.0, true)
+		await physics_frame
+
+
+func _tells() -> void:
+	section("Tells: a warning glow on every enemy before it shoots, for its pattern's time")
+	await clear_arena()
+	for kind in ["scav", "pmc", "guard"]:
+		var target: Node = dummy(Vector3(0.0, 0.0, -10.0), 0 if kind == "scav" else 1)
+		var bot: Node = enemy("pmc" if kind == "pmc" else kind, Vector3.ZERO, &"guard" if kind == "guard" else &"")
+		await physics_frame
+		bot.target = target
+		var gunner: RefCounted = bot.gunner()
+		var fired_before: int = projectiles.fired
+		# Lambdas capture locals by value: what they find goes in a dictionary.
+		var seen := {"untold": 0, "glow": 0.0, "mesh": false, "fired": projectiles.fired, "phase": 0}
+		await drive(bot, 6.0, func(_i: int) -> void:
+			target.health.heal_all()
+			if projectiles.fired > seen.fired and seen.phase == 0:
+				seen.untold += 1  # A round left in a tick that started with no pattern under way.
+			if gunner.phase == 1:
+				seen.glow = maxf(seen.glow, bot.tell_amount())
+				var mesh: Node = bot.find_child("TellGlow", true, false)
+				seen.mesh = seen.mesh or (mesh != null and mesh.visible)
+			seen.fired = projectiles.fired
+			seen.phase = gunner.phase)
+		var untold: int = seen.untold
+		var early := 0
+		var timed := 0
+		for entry: Dictionary in gunner.history:
+			if entry.first_at < 0.0:
+				continue
+			timed += 1
+			if entry.first_at - entry.tell_at < entry.glow - 0.5 / 60.0:
+				early += 1
+		check(gunner.tells >= 3 and timed >= 3 and early == 0 and untold == 0,
+			"a %s fired %d patterns (%d rounds) in 6 s, each after its tell (%s: %.2f s), none early" % [kind, timed, projectiles.fired - fired_before, gunner.history[0].pattern, gunner.history[0].glow])
+		check(seen.glow > 0.5 and seen.mesh, "its glow shows while it winds up (peak %.2f)" % seen.glow)
+		bot.queue_free()
+		target.queue_free()
+		await physics_frame
+	await clear_arena()
+
+
+func _lead() -> void:
+	section("PMCs lead a target moving in a line and hit it more often than Scav fire does")
+	var rates := {}
+	for setup in [["scav", -1.0], ["pmc", -1.0], ["pmc", 0.0]]:
+		await clear_arena()
+		var target: Node = dummy(Vector3(0.0, 0.0, -14.0), 1 if setup[0] == "pmc" else 0)
+		var bot: Node = enemy(setup[0], Vector3.ZERO)
+		await physics_frame
+		bot.target = target
+		var gunner: RefCounted = bot.gunner()
+		if setup[1] >= 0.0:
+			gunner.profile = gunner.profile.duplicate(true)
+			gunner.profile.lead = setup[1]
+		var tally := {"shots": 0, "hits": 0}
+		var on_end := func(shot: RefCounted) -> void:
+			if shot.shooter == bot:
+				tally.shots += 1
+				if shot.hit == target:
+					tally.hits += 1
+		projectiles.round_ended.connect(on_end)
+		var heading := [1.0]
+		await drive(bot, 16.0, func(_i: int) -> void:
+			target.health.heal_all()
+			if absf(target.global_position.x) > 5.0:
+				heading[0] = -signf(target.global_position.x)
+			target.move_input = Vector3.RIGHT * heading[0])
+		projectiles.round_ended.disconnect(on_end)
+		var key := "%s%s" % [setup[0], "" if setup[1] < 0.0 else " (no lead)"]
+		rates[key] = float(tally.hits) / maxf(tally.shots, 1.0)
+		print("    %s: %d of %d rounds hit a target walking across at 14 m" % [key, tally.hits, tally.shots])
+	check(rates.pmc > rates.scav * 1.5, "a PMC hits %.0f%% of its rounds, a Scav %.0f%%" % [rates.pmc * 100.0, rates.scav * 100.0])
+	check(rates.pmc > rates["pmc (no lead)"] * 1.3, "leading is what does it: the same PMC aiming where the target is hits %.0f%%" % (rates["pmc (no lead)"] * 100.0))
+	await clear_arena()
+
+
+func _enemy_rolls() -> void:
+	section("Enemy dodge rolls: PMCs and bosses roll out of a round's way, with a cooldown; Scavs rarely")
+	await clear_arena()
+	var shooter: Node = dummy(Vector3(0.0, 0.0, -12.0), 1)
+	var bot: Node = enemy("pmc", Vector3.ZERO)
+	bot.ai_enabled = true
+	await physics_frame
+	var gunner: RefCounted = bot.gunner()
+	gunner.profile = gunner.profile.duplicate(true)
+	gunner.profile.roll.chance = 1.0
+	var ammo: Resource = db.get_item("ammo_545_ps")
+	var gun: Resource = db.get_item("ak_74n").weapon
+	var fire_at := func(offset: Vector3) -> RefCounted:
+		var origin: Vector3 = shooter.global_position + Vector3.UP * 1.3
+		var aim: Vector3 = bot.chest_point() + offset - origin
+		return projectiles.fire(shooter, origin, aim.normalized(), ammo, origin, gun, 1.0, false)
+	var wide: RefCounted = fire_at.call(Vector3(4.0, 0.0, 0.0))
+	await physics_frame
+	check(gunner._incoming.is_empty(), "a round passing 4 m wide isn't looked at (only rounds on a line at it are)")
+	await ticks_until(func() -> bool: return wide.ended, 120)
+	var first: RefCounted = fire_at.call(Vector3.ZERO)
+	await ticks_until(func() -> bool: return first.ended, 120)
+	check(bot.rolls == 1 and gunner.dodge_rolls == 1 and first.hit != bot, "a PMC rolls out of the way of a round coming at it (rolls %d, the round %s)" % [bot.rolls, "missed" if first.hit != bot else "hit"])
+	await ticks_until(func() -> bool: return not bot.is_rolling, 60)
+	var second: RefCounted = fire_at.call(Vector3.ZERO)
+	await ticks_until(func() -> bool: return second.ended, 120)
+	check(bot.rolls == 1 and gunner.roll_wait() > 0.0, "within its %.1f s cooldown it doesn't roll again (the round %s)" % [gunner.profile.roll.cooldown, "hit" if second.hit == bot else "missed"])
+	await wait(gunner.roll_wait() + 0.1)
+	bot.health.heal_all()
+	var third: RefCounted = fire_at.call(Vector3.ZERO)
+	await ticks_until(func() -> bool: return third.ended, 120)
+	check(bot.rolls == 2, "after the cooldown it rolls again")
+	var rolls := {}
+	for id in ["scav", "guard", "boss", "pmc"]:
+		rolls[id] = patterns.profile(id).roll
+	check(rolls.scav.chance * 4.0 <= rolls.pmc.chance and rolls.scav.cooldown >= rolls.pmc.cooldown * 3.0 and rolls.boss.chance >= rolls.pmc.chance,
+		"Scavs roll rarely (%.0f%%, every %.0f s at most) against PMCs (%.0f%%, %.1f s) and bosses (%.0f%%, %.1f s)" % [rolls.scav.chance * 100.0, rolls.scav.cooldown, rolls.pmc.chance * 100.0, rolls.pmc.cooldown, rolls.boss.chance * 100.0, rolls.boss.cooldown])
+	check(not bot.config.roll_iframe_time <= 0.0 and bot.iframe_time() == bot.config.roll_iframe_time, "an enemy's roll has the same i-frames as yours (%.2f s)" % bot.iframe_time())
+	await clear_arena()
+
+
+func _bosses() -> void:
+	section("Bosses: two to four signature patterns each, picked by range and health, with wind-up tells")
+	var boss_table: GDScript = load("res://scripts/data/boss_table.gd")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for map_id: String in boss_table.maps():
+		var entry: Dictionary = boss_table.maps()[map_id]
+		var options: Array = entry.combat.patterns
+		var reached := []
+		var gated_ok := true
+		for option: Dictionary in options:
+			var distance := (float(option.range[0]) + float(option.range[1])) / 2.0
+			var health := (float(option.health[0]) + float(option.health[1])) / 2.0
+			var picks := {}
+			for i in 200:
+				picks[patterns.pick(options, distance, health, 60, rng)] = true
+			if picks.has(option.pattern):
+				reached.append(option.pattern)
+			if float(option.health[1]) < 1.0:
+				for i in 200:
+					if patterns.pick(options, distance, 1.0, 60, rng) == option.pattern:
+						gated_ok = false
+		check(options.size() >= 2 and options.size() <= 4 and reached.size() == options.size() and gated_ok,
+			"%s: %s, each picked at its range and health, the low-health ones only when hurt" % [entry.name, ", ".join(reached)])
+	await clear_arena()
+	var target: Node = dummy(Vector3(0.0, 0.0, -6.0), 0)
+	var boss: Node = enemy("boss", Vector3.ZERO, &"boss")
+	boss.equip_weapon("sentinel_ar", "ammo_556_epr", -1)
+	await physics_frame
+	boss.target = target
+	var gunner: RefCounted = boss.gunner()
+	gunner.signatures = boss_table.for_map("test_yard").combat.patterns
+	gunner._signature_wait = 0.0
+	var fx: Node = root.get_node("CombatFx")
+	var windups: int = fx.windups
+	var flashes: int = boss.flashes
+	var rounds: int = boss.weapon.rounds
+	var fired: int = projectiles.fired
+	var seen := {"rooted": false, "glow": 0.0}
+	await drive(boss, 0.2)
+	var chosen: String = gunner.pattern_name
+	var entry: Dictionary = patterns.pattern(chosen)
+	await drive(boss, 6.0, func(_i: int) -> void:
+		target.health.heal_all()
+		if gunner.signature:
+			seen.rooted = seen.rooted or gunner.rooted()
+			seen.glow = maxf(seen.glow, boss.tell_amount()))
+	var spent: int = rounds - boss.weapon.rounds
+	var first_entry: Dictionary = gunner.history[0]
+	check(gunner.history[0].pattern == chosen and chosen in ["parade_ring", "drill_sweep"], "Krane at 6 m opens with a signature for that range: %s" % chosen)
+	check(fx.windups > windups and boss.flashes > flashes and seen.glow > 0.5 and first_entry.first_at - first_entry.tell_at >= first_entry.glow - 0.01,
+		"its wind-up: a flash, the tone and a %.2f s glow before the first round" % first_entry.glow)
+	var expected: int = patterns.rounds_needed(entry) * patterns.per_volley(entry)
+	check(projectiles.fired - fired >= expected and spent >= patterns.rounds_needed(entry), "%s sent %d projectiles for %d rounds from the magazine (one per volley), then its bursts" % [chosen, expected, patterns.rounds_needed(entry)])
+	check(seen.rooted, "it stands its ground while a signature plays")
+	await clear_arena()
+
+
+func _flip_cover() -> void:
+	section("Flippable cover: Interact flips it away from you, it stops rounds and breaks after its hits")
+	await clear_arena()
+	var flip_script: GDScript = load("res://scripts/world/flip_cover.gd")
+	check(flip_script.problems().is_empty(), "flip_cover.json is fine (%s)" % str(flip_script.problems()))
+	var prop: Node3D = flip_script.new()
+	prop.kind = "table"
+	arena.add_child(prop)
+	var flipper: Node = dummy(Vector3(0.0, 0.0, 1.6))
+	await physics_frame
+	check(prop.can_flip() and prop.is_in_group("interactables") and prop.interact_text() == "Flip the table", "a table says \"%s\" within %.1f m" % [prop.interact_text(), prop.interact_reach()])
+	check(prop.flip(flipper) and prop.is_flipped and not prop.can_flip() and not prop.is_in_group("interactables"), "flipped, it can't be flipped again")
+	await physics_frame
+	var board: Node3D = prop.board
+	check(board != null and board.global_position.z < -0.3 and board.size.y < root.get_node("CoverSystem").GUN_HEIGHT and board.size.x > 1.5,
+		"its top stands up along the far side, away from you: low cover %.2f m tall, %.1f m long" % [board.size.y, board.size.x])
+	var on_board: Array = root.get_node("CoverSystem").get_points().filter(func(point: RefCounted) -> bool: return point.box == board)
+	check(on_board.size() >= 2, "CoverSystem has %d cover spots along it" % on_board.size())
+	var snap: RefCounted = root.get_node("CoverSystem").find_snap_point(flipper, 2.0)
+	check(snap != null and snap.box == board, "a roll into cover snaps in behind it")
+	var shooter: Node = dummy(Vector3(0.0, 0.0, -10.0), 1)
+	await physics_frame
+	var ammo: Resource = db.get_item("ammo_545_ps")
+	var strong: Resource = db.get_item("ammo_545_bs")
+	var gun: Resource = db.get_item("ak_74n").weapon
+	var origin := Vector3(0.0, 0.6, -10.0)
+	var stopped: RefCounted = await shoot(shooter, Vector3.BACK, "ammo_545_ps", "ak_74n", 0.6)
+	check(stopped.hit == null and absf(stopped.position.z - board.global_position.z) < 0.2 and prop.hits_taken == 1, "a round (%.0f penetration) stops at it: hit %d of %d" % [ammo.stats.penetration, prop.hits_taken, prop.max_hits()])
+	var through: RefCounted = await shoot(shooter, Vector3.BACK, "ammo_545_bs", "ak_74n", 0.6)
+	check(through.passed_through == 1 and through.position.z > 0.5 and prop.hits_taken == 2, "a strong round (%.0f) goes through, weaker, and still counts a hit" % strong.stats.penetration)
+	flipper.enter_cover(on_board[0])
+	for i in prop.max_hits() - 1 - prop.hits_taken:
+		projectiles.fire(shooter, origin, Vector3.BACK, ammo, origin, gun, 1.0, false)
+		await physics_frame
+	await frames(40)
+	check(not prop.is_broken and prop.board != null, "%d hits: still standing" % prop.hits_taken)
+	await shoot(shooter, Vector3.BACK, "ammo_545_ps", "ak_74n", 0.6)
+	await physics_frame
+	await physics_frame
+	var left: Array = root.get_node("CoverSystem").get_points().filter(func(point: RefCounted) -> bool: return point.box == board)
+	check(prop.is_broken and not is_instance_valid(board) and left.is_empty() and prop.debris_count() == int(flip_script.data().debris) and flipper.cover == null,
+		"the %dth breaks it: %d pieces of debris, its cover spots gone, whoever was behind it out of cover" % [prop.max_hits(), prop.debris_count()])
+	var after: RefCounted = await shoot(shooter, Vector3.BACK, "ammo_545_ps", "ak_74n", 0.6)
+	check(after.position.z > 1.0, "the spot is free: rounds fly over the debris")
+	var crate: Node3D = flip_script.new()
+	crate.kind = "crate"
+	crate.position = Vector3(6.0, 0.0, 0.0)
+	arena.add_child(crate)
+	await physics_frame
+	crate.flip(null, Vector3(6.0, 0.0, 3.0))
+	await physics_frame
+	check(crate.board.size.x > crate.upright_size().x and crate.board.size.y < 1.0 and _close(crate.board.global_position.z, -crate.upright_size().z / 2.0), "a crate topples across its far side: %.2f m long, %.2f m tall" % [crate.board.size.x, crate.board.size.y])
+	await clear_arena()
+	section("The AI uses flipped cover, and an AI PMC with none flips a table")
+	var region := nav_region()
+	await frames(4)
+	var table: Node3D = flip_script.new()
+	table.kind = "table"
+	arena.add_child(table)
+	var threat: Node = dummy(Vector3(0.0, 0.0, -14.0), 1)
+	var pmc: Node = enemy("pmc", Vector3(0.0, 0.0, 4.0))
+	pmc.ai_enabled = true
+	await physics_frame
+	pmc.target = threat
+	pmc._last_known = threat.global_position
+	pmc._enter_combat(false)
+	var flipped := await ticks_until(func() -> bool:
+		threat.health.heal_all()
+		return table.is_flipped, 900)
+	check(flipped >= 0 and table.flipped_by == pmc, "a PMC with no cover flips the table %.1f m away (in %.1f s)" % [4.0, flipped / 60.0])
+	var behind := await ticks_until(func() -> bool:
+		threat.health.heal_all()
+		return pmc.cover != null and pmc.cover.box == table.board, 600)
+	check(behind >= 0 and table.board != null and table.board.global_position.z < pmc.global_position.z and pmc.global_position.z > 0.0,
+		"and takes cover behind it, the board between it and the threat")
+	region.queue_free()
+	await clear_arena()
+
+
+## A navigation mesh over the middle of the arena (40 m square), for the AI tests.
+func nav_region() -> NavigationRegion3D:
+	var region := NavigationRegion3D.new()
+	var mesh := NavigationMesh.new()
+	mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	mesh.agent_radius = 0.4
+	region.navigation_mesh = mesh
+	var floor_body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(40.0, 0.2, 40.0)
+	shape.shape = box
+	shape.position.y = -0.1
+	floor_body.add_child(shape)
+	floor_body.collision_layer = 0
+	region.add_child(floor_body)
+	arena.add_child(region)
+	region.bake_navigation_mesh(false)
+	return region
+
+
+func _ai_fight() -> void:
+	section("A short fight: AI still fight and kill each other, through projectiles")
+	await clear_arena()
+	var region := nav_region()
+	await frames(4)
+	var pmc: Node = enemy("pmc", Vector3(0.0, 0.0, 6.0))
+	var scav: Node = enemy("scav", Vector3(0.0, 0.0, -6.0))
+	for bot: Node in [pmc, scav]:
+		bot.ai_enabled = true
+	await physics_frame
+	pmc.target = scav
+	scav.target = pmc
+	pmc._enter_combat(false)
+	scav._enter_combat(false)
+	var killing := []
+	var on_end := func(shot: RefCounted) -> void:
+		if shot.hit and shot.hit.is_dead and killing.is_empty():
+			killing.append(shot)
+	projectiles.round_ended.connect(on_end)
+	var fired: int = projectiles.fired
+	var took := await ticks_until(func() -> bool: return pmc.is_dead or scav.is_dead, 60 * 40)
+	projectiles.round_ended.disconnect(on_end)
+	var winner: Node = scav if pmc.is_dead else pmc
+	check(took > 0 and not killing.is_empty() and killing[0].shooter == winner,
+		"a PMC and a Scav 12 m apart in the open: the %s wins in %.1f s, %d rounds flown, the kill a projectile" % ["PMC" if winner == pmc else "Scav", took / 60.0, projectiles.fired - fired])
+	check(took > 0 and took < 60 * 20, "AI-vs-AI fights end in under 20 s (%.1f s)" % (took / 60.0))
+	region.queue_free()
+	await clear_arena()
+
+
+func _map_cover() -> void:
+	section("Flippable tables and crates on every map, placed by data")
+	var flip_script: GDScript = load("res://scripts/world/flip_cover.gd")
+	var spots: Dictionary = flip_script.data().maps
+	for path: String in ["res://maps/test_level.tscn", "res://maps/factory.tscn"]:
+		var map_id := "test_yard" if "test_level" in path else "factory"
+		gs.raid.map = map_id
+		change_scene_to_file(path)
+		await frames(20)
+		var placed := get_nodes_in_group("flip_cover")
+		check(placed.size() == (spots[map_id] as Array).size() and placed.size() >= 6, "%s: %d of its %d placements stand on the floor, free of walls" % [map_id, placed.size(), (spots[map_id] as Array).size()])
