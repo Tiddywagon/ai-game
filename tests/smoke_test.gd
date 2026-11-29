@@ -25,7 +25,7 @@ func run() -> void:
 func _items() -> void:
 	section("ItemDB")
 	var all: Array = db.all_items()
-	check(all.size() == 562, "562 items load (E11: the quest marker) (got %d)" % all.size())
+	check(all.size() == 567, "567 items load (E16: the five lottery tickets) (got %d)" % all.size())
 	var ItemDataScript: GDScript = load("res://scripts/data/item_data.gd")
 	var categories: int = ItemDataScript.Category.size()
 	var bad_category := 0
@@ -89,7 +89,11 @@ func _new_profiles() -> void:
 
 func _round_trip() -> void:
 	section("Save and load")
-	check(sm.SAVE_VERSION == 22, "SAVE_VERSION is 22")
+	check(sm.SAVE_VERSION == 23, "SAVE_VERSION is 23")
+	# The hideout's clock is brought up to now when a save loads (HideoutWork.update()): on the real clock a
+	# second ticking over between saving and loading made the round trip differ. The suite's own clock:
+	var work: GDScript = load("res://scripts/progression/hideout_work.gd")
+	work.now_override = floorf(Time.get_unix_time_from_system())
 	sm.delete_save()
 	gs.new_profile(gs.Faction.BEAR)
 	var mods: GDScript = load("res://scripts/inventory/weapon_mods.gd")
@@ -142,6 +146,7 @@ func _round_trip() -> void:
 	check(gs.loadout_presets.size() == 1 and gs.loadout_presets[0].name == "Raid kit", "the loadout preset is back")
 	check(gs.faction == gs.Faction.BEAR and gs.xp == 2500 and gs.level == load("res://scripts/progression/progression.gd").level_for_xp(2500)
 		and gs.dollars == 321, "faction, experience, level and dollars are back")
+	work.now_override = -1.0
 
 
 func _upgrade() -> void:
@@ -154,7 +159,7 @@ func _upgrade() -> void:
 	var original := _text(old)
 	var result: Dictionary = sm.upgrade(old)
 	check(_text(old) == original and int(old.version) == 8, "upgrade() leaves the original untouched")
-	check(int(result.version) == 22, "the result is version 22")
+	check(int(result.version) == 23, "the result is version 23")
 	var loyalty: Dictionary = result.profile.trader_loyalty
 	var ids: Array = loyalty.keys()
 	ids.sort()

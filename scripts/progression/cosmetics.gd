@@ -8,9 +8,11 @@ extends RefCounted
 ## "owned": {skin id: wear} (the collection: skins you own that aren't on an item), "applied": {skin id:
 ## wear} (skins on one of your items: the item carries {"id", "wear"} in ItemInstance.cosmetics),
 ## "outfits": {"bear" / "usec": skin id} (the outfit worn as each faction; outfits never leave the
-## collection), "last": [the last spin's results, for the machine to show]}. Saved (to_save()).
+## collection), "last": [the last spin's results, for the machine to show], "banked" (free spins won on
+## lottery tickets, waiting on the machine: Lottery, DESIGN.md §6.8)}. Saved (to_save()).
 ##
-## A spin is paid (Drip, or one of the day's free spins from the Oddities figure set: Figures), rolled
+## A spin is paid (Drip, one of the day's free spins from the Oddities figure set (Figures) or a banked
+## one), rolled
 ## (roll(): seeded by the profile's seed and the roll's number, so reloading can't roll it again), put in
 ## the collection and saved before the reels move. A skin you already own (in the collection or on an
 ## item) pays its rarity's Drip back instead, and if the new wear is better, yours takes it.
@@ -27,7 +29,7 @@ const COUNTS := [1, 10]
 
 ## A new profile's cosmetics: nothing owned, no spins, a random seed (`seed` when 0 or more).
 static func blank(seed := -1) -> Dictionary:
-	return {"seed": seed if seed >= 0 else randi(), "rolls": 0, "pity": 0, "spins": 0, "owned": {}, "applied": {}, "outfits": {}, "last": []}
+	return {"seed": seed if seed >= 0 else randi(), "rolls": 0, "pity": 0, "spins": 0, "owned": {}, "applied": {}, "outfits": {}, "last": [], "banked": 0}
 
 
 static func state() -> Dictionary:
@@ -40,12 +42,12 @@ static func to_save() -> Dictionary:
 
 
 ## The cosmetics from a save (none before version 22: blank, seeded by `fallback_seed`, so reloading the
-## same old save rolls the same). Skins that no longer exist are dropped.
+## same old save rolls the same; no banked spins before version 23). Skins that no longer exist are dropped.
 static func from_save(saved: Variant, fallback_seed: int) -> Dictionary:
 	if not saved is Dictionary:
 		return blank(absi(fallback_seed))
 	var result := blank(absi(int(saved.get("seed", fallback_seed))))
-	for key in ["rolls", "pity", "spins"]:
+	for key in ["rolls", "pity", "spins", "banked"]:
 		result[key] = maxi(int(saved.get(key, 0)), 0)
 	for key in ["owned", "applied"]:
 		var table: Variant = saved.get(key, {})
@@ -167,10 +169,13 @@ static func reconcile(raid_loss := false) -> Dictionary:
 
 # --- Spinning -----------------------------------------------------------------------------------
 
-## Why `count` spins (1 or 10; `free`: one of today's free spins) can't be made now ("" if they can).
-static func spin_block_reason(count: int, free := false) -> String:
+## Why `count` spins (1 or 10; `free`: one of today's free spins; `banked`: one won on a lottery ticket)
+## can't be made now ("" if they can).
+static func spin_block_reason(count: int, free := false, banked := false) -> String:
 	if not count in COUNTS:
 		return "Spin once or ten times"
+	if banked:
+		return "" if count == 1 and banked_spins() > 0 else "No banked spin: win them on lottery tickets"
 	if free:
 		return "" if count == 1 and Figures.free_spins_left() > 0 else "No free spin left today"
 	if GameState.drip < SkinTable.price(count):
@@ -180,12 +185,16 @@ static func spin_block_reason(count: int, free := false) -> String:
 
 ## Spins `count` times: pays, rolls every result, puts them in the collection (duplicates pay Drip back)
 ## and saves, all before anything is shown. Returns the results (roll() with "duplicate", "drip" (paid
-## back), "better" (a duplicate whose wear was better and replaced yours), "free"); [] if blocked.
-static func spin(count: int, free := false) -> Array[Dictionary]:
+## back), "better" (a duplicate whose wear was better and replaced yours), "free" (a free or banked spin));
+## [] if blocked. A banked spin (`banked`) is a spin like any other: it rolls the next number and moves the
+## pity counter.
+static func spin(count: int, free := false, banked := false) -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
-	if spin_block_reason(count, free) != "":
+	if spin_block_reason(count, free, banked) != "":
 		return results
-	if free:
+	if banked:
+		state().banked = banked_spins() - 1
+	elif free:
 		Figures.use_free_spin()
 	else:
 		GameState.drip -= SkinTable.price(count)
@@ -194,7 +203,7 @@ static func spin(count: int, free := false) -> Array[Dictionary]:
 		state().rolls = int(state().rolls) + 1
 		state().spins = int(state().spins) + 1
 		state().pity = 0 if int(result.rarity) >= SkinTable.pity_rarity() else int(state().pity) + 1
-		result.free = free
+		result.free = free or banked
 		_take(result)
 		results.append(result)
 	state().last = results.duplicate(true)
@@ -271,6 +280,31 @@ static func _roll_wear(rng: RandomNumberGenerator) -> float:
 		if pick < 0.0:
 			return snappedf(rng.randf_range(float(band.min), float(band.max) - 0.0001), 0.0001)
 	return snappedf(rng.randf_range(float(bands[-1].min), float(bands[-1].max)), 0.0001) if not bands.is_empty() else 0.0
+
+
+## Free spins won on lottery tickets, waiting on the machine.
+static func banked_spins() -> int:
+	return maxi(int(state().get("banked", 0)), 0)
+
+
+## Banks `count` free spins on the machine (a lottery prize).
+static func bank_spins(count: int) -> void:
+	state().banked = banked_spins() + maxi(count, 0)
+
+
+## A skin won off the machine (a lottery ticket, Lottery): one of `rarity` from the machine's pool at `time`
+## (the season in it then), with its wear, rolled with `rng`: {"skin", "rarity", "wear"}. The machine's
+## rolls, pity counter and spins don't move.
+static func prize_roll(rng: RandomNumberGenerator, rarity: int, time: float) -> Dictionary:
+	var skin := _pick(rng, rarity, SkinTable.season_at(time))
+	return {"skin": str(skin.get("id", "")), "rarity": SkinTable.rarity(skin), "wear": _roll_wear(rng)}
+
+
+## Puts a skin won off the machine (prize_roll()) in the collection, as a spin's would be: new, or a
+## duplicate paying its rarity's Drip back (and lending its better wear). Adds "duplicate", "drip" and
+## "better" to `result`.
+static func grant(result: Dictionary) -> void:
+	_take(result)
 
 
 ## Puts `result` in the collection: new, or a duplicate paying Drip back (and lending its better wear).

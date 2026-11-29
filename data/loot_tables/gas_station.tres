@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="LootTable" format=3]
 
 [ext_resource type="Script" path="res://scripts/data/loot_table.gd" id="1_table"]
+[ext_resource type="Resource" path="res://data/loot_tables/lottery_tickets.tres" id="9_tickets"]
 
 [resource]
 script = ExtResource("1_table")
@@ -13,3 +14,5 @@ item_weights = {
 "energy_drink": 1.5
 }
 item_count = Vector2i(1, 4)
+extra_chance = 0.15
+extra_table = ExtResource("9_tickets")

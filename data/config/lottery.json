@@ -1,0 +1,91 @@
+{
+  "_comment": "Scratch-off lottery tickets (DESIGN.md §6.8), read by LotteryTable (scripts/data/lottery_table.gd, checked by problems() when the items load) and Lottery. tickets: one prize table per ticket item (data/items/tickets/), by item id: panels [columns, rows] (the panels under the coating, at least 3), prizes: weighted rows (weights needn't add up to 100), each one kind: nothing; roubles (amount, or min and max: a whole number of roubles between them, in steps of 100); drip (amount); item (item: a named item, or pick: {rarity, and category, group or tag}: one of the items that match, never a quest item, figure or ticket, by loot weight; count, default 1; never found in raid); spin (count: free slot machine spins banked on the machine, separate from the Oddities set's daily spin); skin (rarity: rolled from the machine's current pool with wear; a duplicate pays its rarity's Drip as on the machine; the machine's pity counter and rolls never move). symbol: what the matching panels show (default by kind: coin, drop, crate or gem for a valuable, star, mask; bag and crown for the big rouble prizes). max_sell_share: no ticket sells to a trader (the best price at top loyalty) for more than this share of the roubles and items scratching it pays on average (items at their best trader price); Drip, spins and skins come on top. near_miss: the share of losing cards that tease, two panels showing the card's top symbol (looks only). screen: the scratch screen's brush radius (in card pixels; the card is 640 wide) and the share of a panel scratched off that reveals it whole.",
+  "max_sell_share": 0.7,
+  "near_miss": 0.4,
+  "screen": {"brush": 26, "reveal_share": 0.55},
+  "tickets": {
+    "ticket_lucky_scratch": {
+      "panels": [3, 1],
+      "prizes": [
+        {"kind": "nothing", "weight": 50},
+        {"kind": "roubles", "amount": 3000, "weight": 16},
+        {"kind": "roubles", "amount": 7500, "weight": 13},
+        {"kind": "roubles", "amount": 15000, "weight": 8},
+        {"kind": "roubles", "min": 30000, "max": 50000, "weight": 3},
+        {"kind": "roubles", "amount": 150000, "weight": 0.5, "symbol": "bag"},
+        {"kind": "drip", "amount": 15, "weight": 4},
+        {"kind": "item", "pick": {"rarity": "common", "category": "junk"}, "weight": 3},
+        {"kind": "item", "pick": {"rarity": "uncommon", "category": "valuable"}, "weight": 1},
+        {"kind": "spin", "count": 1, "weight": 1},
+        {"kind": "skin", "rarity": "common", "weight": 0.5}
+      ]
+    },
+    "ticket_silver_rush": {
+      "panels": [2, 2],
+      "prizes": [
+        {"kind": "nothing", "weight": 42.5},
+        {"kind": "roubles", "amount": 8000, "weight": 18},
+        {"kind": "roubles", "amount": 20000, "weight": 14},
+        {"kind": "roubles", "amount": 45000, "weight": 8},
+        {"kind": "roubles", "min": 80000, "max": 120000, "weight": 3},
+        {"kind": "roubles", "amount": 400000, "weight": 0.5, "symbol": "bag"},
+        {"kind": "drip", "amount": 30, "weight": 5},
+        {"kind": "item", "pick": {"rarity": "uncommon", "category": "junk"}, "weight": 4},
+        {"kind": "item", "pick": {"rarity": "rare", "tag": "jewelry"}, "weight": 1.5},
+        {"kind": "spin", "count": 1, "weight": 2},
+        {"kind": "skin", "rarity": "uncommon", "weight": 1.5}
+      ]
+    },
+    "ticket_gold_jackpot": {
+      "panels": [3, 2],
+      "prizes": [
+        {"kind": "nothing", "weight": 37.5},
+        {"kind": "roubles", "amount": 20000, "weight": 18},
+        {"kind": "roubles", "amount": 50000, "weight": 14},
+        {"kind": "roubles", "amount": 120000, "weight": 9},
+        {"kind": "roubles", "min": 250000, "max": 350000, "weight": 3},
+        {"kind": "roubles", "amount": 1000000, "weight": 0.5, "symbol": "crown"},
+        {"kind": "drip", "amount": 60, "weight": 6},
+        {"kind": "item", "pick": {"rarity": "rare", "category": "junk"}, "weight": 4},
+        {"kind": "item", "pick": {"rarity": "ultra_rare", "category": "valuable"}, "weight": 2},
+        {"kind": "spin", "count": 2, "weight": 3},
+        {"kind": "skin", "rarity": "rare", "weight": 2.5},
+        {"kind": "skin", "rarity": "ultra_rare", "weight": 0.5}
+      ]
+    },
+    "ticket_diamond_fortune": {
+      "panels": [4, 2],
+      "prizes": [
+        {"kind": "nothing", "weight": 30.5},
+        {"kind": "roubles", "amount": 60000, "weight": 20},
+        {"kind": "roubles", "amount": 150000, "weight": 15},
+        {"kind": "roubles", "amount": 350000, "weight": 9},
+        {"kind": "roubles", "min": 800000, "max": 1000000, "weight": 3},
+        {"kind": "roubles", "amount": 3000000, "weight": 0.5, "symbol": "crown"},
+        {"kind": "drip", "amount": 150, "weight": 7},
+        {"kind": "item", "pick": {"rarity": "ultra_rare", "category": "valuable"}, "weight": 5},
+        {"kind": "item", "item": "bitcoin", "weight": 2},
+        {"kind": "spin", "count": 3, "weight": 4},
+        {"kind": "skin", "rarity": "ultra_rare", "weight": 3},
+        {"kind": "skin", "rarity": "epic", "weight": 1}
+      ]
+    },
+    "ticket_mythic_million": {
+      "panels": [3, 3],
+      "prizes": [
+        {"kind": "nothing", "weight": 22},
+        {"kind": "roubles", "amount": 200000, "weight": 22},
+        {"kind": "roubles", "amount": 500000, "weight": 16},
+        {"kind": "roubles", "amount": 1000000, "weight": 10, "symbol": "bag"},
+        {"kind": "roubles", "min": 2000000, "max": 3000000, "weight": 4, "symbol": "bag"},
+        {"kind": "roubles", "amount": 10000000, "weight": 0.5, "symbol": "crown"},
+        {"kind": "drip", "amount": 400, "weight": 8},
+        {"kind": "item", "pick": {"rarity": "epic", "category": "valuable"}, "weight": 6},
+        {"kind": "item", "pick": {"rarity": "legendary", "category": "valuable"}, "weight": 1.5},
+        {"kind": "spin", "count": 10, "weight": 5},
+        {"kind": "skin", "rarity": "epic", "weight": 4.5},
+        {"kind": "skin", "rarity": "legendary", "weight": 0.5}
+      ]
+    }
+  }
+}

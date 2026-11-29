@@ -96,7 +96,13 @@ const SAVE_PATH := "user://savegame.json"
 ## "cosmetics": {slot: {"id", "wear"}}. The free spin's day was already saved with the figures (version
 ## 18). Older saves start with an empty collection and keep their Drip (nothing to change in upgrade():
 ## GameState.from_dict() starts the block blank, seeded from the save).
-const SAVE_VERSION := 22
+## Version 23 adds scratch-off lottery tickets (DESIGN.md §6.8, Lottery): profile "lottery" {"seed",
+## "cards" (cards rolled: the next card's number), "card" (the last card: ticket, number, time, prize,
+## panels, win, near_miss, fir, paid, result)}, the banked free spins in "cosmetics" ("banked") and the
+## lifetime stats "tickets_scratched" and "best_ticket_win". Older saves start with no cards and no banked
+## spins (nothing to change in upgrade(): GameState.from_dict() starts the block blank, seeded from the
+## save); a card saved unpaid is paid when the save loads.
+const SAVE_VERSION := 23
 ## Where upgrade() lists items an old save had somewhere that no longer exists (version 12: headsets
 ## taken off helmets), for GameState.from_dict() to put in the stash. Never saved.
 const LOOSE_KEY := "loose_items"
@@ -158,8 +164,8 @@ func delete_save() -> void:
 ## older: the Stash station at level 1. Version 11 and older: headsets off helmets (LOOSE_KEY lists the
 ## ones for the stash). Version 12: nothing to change (no auto-equip options: the defaults).
 ## Version 13 and older: Scav karma 0, no cooldown, no kit. Version 14: nothing to change (no custom
-## quick-buy cards). Versions 15 to 21: nothing to change (no flea market, no hideout state, no figures, no
-## tracked quests, no lifetime stats, no tasks, no skins: blank).
+## quick-buy cards). Versions 15 to 22: nothing to change (no flea market, no hideout state, no figures, no
+## tracked quests, no lifetime stats, no tasks, no skins, no lottery cards: blank).
 ## Data with no version is taken as current.
 func upgrade(data: Dictionary) -> Dictionary:
 	var version := int(data.get("version", SAVE_VERSION))

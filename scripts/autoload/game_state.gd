@@ -104,8 +104,11 @@ var figures: Dictionary = Figures.blank()
 var operations: Dictionary = Operations.blank()
 ## Cosmetic skins and the slot machine (DESIGN.md §6.7, Cosmetics): {"seed", "rolls", "pity", "spins",
 ## "owned": {skin id: wear} (the collection), "applied": {skin id: wear} (on your items), "outfits":
-## {faction: skin id}, "last": [the last spin's results]}.
+## {faction: skin id}, "last": [the last spin's results], "banked" (free spins won on lottery tickets)}.
 var cosmetics: Dictionary = Cosmetics.blank()
+## Scratch-off lottery tickets (DESIGN.md §6.8, Lottery): {"seed" (the profile's roll seed), "cards" (the
+## next card's number), "card" (the last card rolled: its prize, panels and whether it's paid)}.
+var lottery: Dictionary = Lottery.blank()
 ## Scav runs (DESIGN.md §2, ScavRuns): your Scav karma (Mole's standing, -6 to +6), the unix time the
 ## next Scav run is ready (0: ready), and this cooldown cycle's Scav kit (null until it's rolled; used up
 ## when you deploy).
@@ -237,6 +240,7 @@ func _reset(new_faction: Faction) -> void:
 	figures = Figures.blank()
 	operations = Operations.blank()
 	cosmetics = Cosmetics.blank()
+	lottery = Lottery.blank()
 	scav_karma = ScavRuns.start_karma()
 	scav_ready_at = 0.0
 	scav_kit = null
@@ -281,6 +285,7 @@ func to_dict() -> Dictionary:
 			"figures": Figures.to_save(),
 			"operations": Operations.to_save(),
 			"cosmetics": Cosmetics.to_save(),
+			"lottery": Lottery.to_save(),
 			"scav": {"karma": scav_karma, "ready_at": scav_ready_at, "kit": scav_kit.to_dict() if scav_kit else null},
 		},
 		"stash": stash.to_array(),
@@ -409,3 +414,8 @@ func from_dict(data: Dictionary) -> void:
 	# Skins recorded on items that no item carries go back to the collection (never lost outside a raid).
 	cosmetics = Cosmetics.from_save(profile.get("cosmetics"), ("skins:" + JSON.stringify(profile)).hash())
 	Cosmetics.reconcile(false)
+	# Before version 23 there were no lottery tickets: no cards, seeded from the save. A card rolled but not
+	# paid (the game closed on the scratch screen) is paid now, once: the save it came from still holds it
+	# unpaid only until the next save.
+	lottery = Lottery.from_save(profile.get("lottery"), ("tickets:" + JSON.stringify(profile)).hash())
+	Lottery.settle()

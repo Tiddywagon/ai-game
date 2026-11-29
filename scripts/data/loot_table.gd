@@ -8,11 +8,14 @@ extends Resource
 ## doubles Epic and Legendary). Then it picks an item of that rarity the table allows, weighted by each
 ## item's loot_weight × the table's item_weights. A table allows every item in its item list, of its
 ## categories, of its groups, with any of its tags or of its types (all of them together; anything but
-## collectible figures if it has none of these: figures only come from the tables that name them,
-## DESIGN.md §6.6): a toolbox rolls the Hardware and Tools groups, a safe anything tagged
+## collectible figures and lottery tickets if it has none of these: they only come from the tables that
+## name them, DESIGN.md §6.6, §6.8): a toolbox rolls the Hardware and Tools groups, a safe anything tagged
 ## "valuable" (DESIGN.md §6.5). Rarities with nothing allowed in them get no weight, so the others
 ## share their chance. Pass a RandomNumberGenerator for repeatable results. Rolled inside a point of
 ## interest (DESIGN.md §5.2), items matching its focus tags weigh PoiConfig.focus_weight times more.
+## A table can add a side roll: `extra_chance` of one more item from `extra_table` (the gas station,
+## store shelf, drawer, jacket and Scav body tables' lottery ticket, DESIGN.md §6.8), with the same map
+## and zone multipliers.
 
 const RARITY_COUNT := 6
 
@@ -39,13 +42,17 @@ const RARITY_COUNT := 6
 @export var item_weights: Dictionary = {}
 ## How many items one roll() gives: a random number from x to y.
 @export var item_count := Vector2i(1, 1)
+## A side roll after the items: this chance (0-1) of one more item from `extra_table`.
+@export_range(0.0, 1.0, 0.005) var extra_chance := 0.0
+## The table the side roll picks from (data/loot_tables/lottery_tickets.tres: a ticket by its rarity).
+@export var extra_table: LootTable
 
 
 ## Items of `rarity` this table can roll (loot_weight above 0).
 func candidates(rarity: int) -> Array[ItemData]:
 	var anything := categories.is_empty() and items.is_empty() and groups.is_empty() and tags.is_empty() and types.is_empty()
 	return ItemDB.lootable(rarity, []).filter(func(item: ItemData) -> bool:
-		return (anything and item.category != ItemData.Category.FIGURE) or _source(item) != "")
+		return (anything and item.category != ItemData.Category.FIGURE and item.category != ItemData.Category.TICKET) or _source(item) != "")
 
 
 ## Why this table holds `item`: "list" (its item list or categories), "tag" (only its groups or tags),
@@ -111,8 +118,9 @@ func roll_item(rng: RandomNumberGenerator, map: MapInfo = null, boost := PackedF
 	return pool[index] if index >= 0 else null
 
 
-## Fills one container: item_count.x to item_count.y items, each {"id", "count"}. Stackable items
-## (ammo) come as a partial stack: a fifth to a half of a full one.
+## Fills one container: item_count.x to item_count.y items, each {"id", "count"}, then the side roll's
+## one (a single item: a ticket). Stackable items (ammo) come as a partial stack: a fifth to a half of a
+## full one.
 func roll(rng: RandomNumberGenerator, map: MapInfo = null, boost := PackedFloat32Array(), focus: Array = []) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for i in rng.randi_range(item_count.x, item_count.y):
@@ -122,6 +130,10 @@ func roll(rng: RandomNumberGenerator, map: MapInfo = null, boost := PackedFloat3
 			if item.max_stack > 1:
 				count = rng.randi_range(maxi(item.max_stack / 5, 1), maxi(item.max_stack / 2, 1))
 			result.append({"id": item.id, "count": count})
+	if extra_table and extra_chance > 0.0 and rng.randf() < extra_chance:
+		var extra := extra_table.roll_item(rng, map, boost)
+		if extra:
+			result.append({"id": extra.id, "count": 1})
 	return result
 
 

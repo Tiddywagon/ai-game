@@ -7,14 +7,16 @@ extends RefCounted
 ## raids, the best raid by XP and by loot), only a raid that goes to the profile; the menus add the rest
 ## as it happens: roubles earned and spent (trades, the flea market, the hideout, insurance, quest
 ## rewards; dollars at Progression.dollar_rate(); exchanging money is neither), quests completed and
-## crafts collected. 360 trick shots stay in GameState.trick_shots.
+## crafts collected, lottery tickets scratched and the best ticket win (roubles, or a prize item's worth:
+## Lottery). 360 trick shots stay in GameState.trick_shots.
 
 const SIDES := ["pmc", "scav"]
 const OUTCOMES := ["survived", "run_through", "killed", "mia"]
 const KILL_TYPES := ["scav", "pmc", "guard", "boss"]
 ## The plain counters (numbers; the longest kill and the best raids are the best so far).
 const COUNTERS := ["headshots", "longest_kill", "shots", "hits", "damage_dealt", "damage_taken", "items_looted", "loot_value",
-	"roubles_earned", "roubles_spent", "quests", "crafts", "distance", "raid_seconds", "best_raid_xp", "best_raid_loot"]
+	"roubles_earned", "roubles_spent", "quests", "crafts", "distance", "raid_seconds", "best_raid_xp", "best_raid_loot", "tickets_scratched",
+	"best_ticket_win"]
 
 
 ## A new profile's stats: every count at 0.
@@ -148,4 +150,5 @@ static func rows() -> Array[Array]:
 	result.append(["LOOT AND MONEY", "Roubles earned / spent", "%s / %s" % [UiFormat.money(int(get_value("roubles_earned"))), UiFormat.money(int(get_value("roubles_spent")))]])
 	result.append(["LOOT AND MONEY", "Quests completed", str(int(get_value("quests")))])
 	result.append(["LOOT AND MONEY", "Crafts collected", str(int(get_value("crafts")))])
+	result.append(["LOOT AND MONEY", "Lottery tickets scratched", "%d  ·  best win %s" % [int(get_value("tickets_scratched")), UiFormat.money(int(get_value("best_ticket_win")))]])
 	return result

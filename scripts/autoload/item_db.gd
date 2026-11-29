@@ -8,7 +8,8 @@ extends Node
 ## checked against the items, and so are the Scav kit tiers' pocket items (ScavRuns.item_problems()) and
 ## the quick-buy cards (QuickBuyTable.problems()), the flea market's rules (FleaTable.problems()), the
 ## quests (QuestLog.problems()), the collectible figures (FigureTable.problems()), the skills (Skills.problems():
-## every gun trains a weapon class skill) and the cosmetic skins and slot machine (SkinTable.problems()).
+## every gun trains a weapon class skill), the cosmetic skins and slot machine (SkinTable.problems()) and
+## the lottery tickets' prize tables (LotteryTable.problems()).
 ## Usage: ItemDB.get_item("bandage").display_name
 
 const ITEMS_DIR := "res://data/items"
@@ -46,6 +47,8 @@ func _ready() -> void:
 		push_warning("Skills: " + problem)
 	for problem in SkinTable.problems():
 		push_warning("SkinTable: " + problem)
+	for problem in LotteryTable.problems():
+		push_warning("LotteryTable: " + problem)
 
 
 ## Returns the definition for `id`, or null (with a warning) if no item has that id.

@@ -5,23 +5,25 @@ extends Resource
 ## Per-copy state (rolled bonuses, durability, Found-in-Raid) lives on the item instance, not here.
 
 ## Item categories (DESIGN.md §6.1). Saved as numbers in .tres files: only add new values at the end.
+## TICKET: scratch-off lottery tickets (DESIGN.md §6.8): like figures, they only come from the loot tables that name them.
 enum Category { WEAPON, AMMO, ATTACHMENT, ARMOR, RIG, BACKPACK, HELMET, MEDS, FOOD, VALUABLE, JUNK, KEY, CONTAINER, MELEE, THROWABLE,
-	FACE_COVER, FIGURE }
+	FACE_COVER, FIGURE, TICKET }
 ## Rarity scale (DESIGN.md §6.2). Same rule: only add new values at the end.
 enum Rarity { COMMON, UNCOMMON, RARE, ULTRA_RARE, EPIC, LEGENDARY }
 
 ## Names used in JSON files, indexed by Category and Rarity.
 const CATEGORY_NAMES: Array[String] = ["weapon", "ammo", "attachment", "armor", "rig", "backpack", "helmet",
-	"meds", "food", "valuable", "junk", "key", "container", "melee", "throwable", "face_cover", "figure"]
+	"meds", "food", "valuable", "junk", "key", "container", "melee", "throwable", "face_cover", "figure", "ticket"]
 const RARITY_IDS: Array[String] = ["common", "uncommon", "rare", "ultra_rare", "epic", "legendary"]
 ## Category names shown to the player (the stash filter, DESIGN.md §8), indexed by Category.
 const CATEGORY_TITLES: Array[String] = ["Weapons", "Ammo", "Attachments", "Armor", "Rigs", "Backpacks", "Helmets",
-	"Meds", "Food & drink", "Valuables", "Barter goods", "Keys", "Containers", "Melee", "Throwables", "Face covers", "Figures"]
+	"Meds", "Food & drink", "Valuables", "Barter goods", "Keys", "Containers", "Melee", "Throwables", "Face covers", "Figures",
+	"Lottery tickets"]
 ## Categories in the order the stash lists them (the category filter and the Type sort): guns and what
 ## goes with them, gear, then supplies, keys and goods.
 const CATEGORY_ORDER: Array[Category] = [Category.WEAPON, Category.MELEE, Category.THROWABLE, Category.AMMO,
 	Category.ATTACHMENT, Category.HELMET, Category.FACE_COVER, Category.ARMOR, Category.RIG, Category.BACKPACK, Category.CONTAINER,
-	Category.MEDS, Category.FOOD, Category.KEY, Category.VALUABLE, Category.FIGURE, Category.JUNK]
+	Category.MEDS, Category.FOOD, Category.KEY, Category.VALUABLE, Category.FIGURE, Category.TICKET, Category.JUNK]
 ## Keys a JSON item may have.
 const JSON_KEYS: Array[String] = ["id", "name", "description", "category", "rarity", "size", "weight", "value",
 	"max_stack", "stats", "weapon", "icon", "loot_weight", "group", "tags"]

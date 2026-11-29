@@ -3,17 +3,17 @@ extends RefCounted
 ## Found-in-Raid rules (DESIGN.md §2, §7). An item is found in raid (FIR) when you pick it up, loot it
 ## from a container or body, or take it off an enemy during a raid, and then survive and extract with
 ## it. Dying, going missing or a Run Through gives nothing FIR. Items you bring into a raid keep the
-## status they had. Bought, flea market, quick-buy, insurance, barter and quest reward items are never
+## status they had. Bought, flea market, quick-buy, insurance, barter, quest reward and lottery prize items are never
 ## FIR; hideout crafts are.
 ##
 ## In a raid: claim() marks loot the moment it reaches your inventory (`fir_pending`, drawn as a faded
 ## checkmark); resolve() settles it when the raid ends.
 
 ## Where an item came from, outside a raid's loot.
-enum Source { TRADER, FLEA_MARKET, QUICK_BUY, INSURANCE, BARTER, QUEST_REWARD, CRAFT, STARTER }
+enum Source { TRADER, FLEA_MARKET, QUICK_BUY, INSURANCE, BARTER, QUEST_REWARD, CRAFT, STARTER, LOTTERY }
 
 const SOURCE_NAMES := ["Trader", "Flea market", "Quick-buy loadout", "Insurance return", "Barter",
-	"Quest reward", "Hideout craft", "Starter kit"]
+	"Quest reward", "Hideout craft", "Starter kit", "Lottery prize"]
 
 
 ## True if items from `source` arrive found in raid (only hideout crafts do).
