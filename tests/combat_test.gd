@@ -634,6 +634,7 @@ func _guns() -> void:
 		"its round flies with +%.0f%% damage (%.1f) and the trick flag" % [shooter.weapon.data.trick_damage_bonus * 100.0, trick.damage])
 
 	section("AI fight and kill through projectiles")
+	seed(2024)  # Spread is random: the same fight every run.
 	await clear_arena()
 	var ai: Node = dummy(Vector3(0.0, 0.0, 0.0), 1)
 	var victim: Node = dummy(Vector3(0.0, 0.0, -9.0), 0)
