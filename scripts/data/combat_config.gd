@@ -29,20 +29,27 @@ extends Resource
 ## Stamina a second while sprinting.
 @export_range(0.0, 100.0, 0.5) var sprint_stamina_cost: float
 
-@export_group("Combat roll")
+@export_group("Dodge roll")
+## Space rolls this far in this long (ease-out: fast at the start, slowing into the recovery).
 @export_range(0.5, 10.0, 0.1, "suffix:m") var roll_distance: float
 @export_range(0.1, 2.0, 0.05, "suffix:s") var roll_duration: float
-## You can't roll with less stamina than this.
+## From the start of a roll, this long projectiles pass through you (more with the Dodge skill); the
+## rest of the roll is the vulnerable recovery. No firing or reloading for the whole roll.
+@export_range(0.0, 2.0, 0.01, "suffix:s") var roll_iframe_time: float
+## Each roll costs this much stamina (none with less, or while exhausted). No cooldown beyond the roll.
 @export_range(0.0, 100.0, 1.0) var roll_stamina_cost: float
-## Time after a roll ends before the next one.
-@export_range(0.0, 10.0, 0.05, "suffix:s") var roll_cooldown: float
-## From the start of a roll, how long the hitbox stays reduced.
-@export_range(0.0, 2.0, 0.05, "suffix:s") var roll_evade_time: float
-## Hitbox size during that window. A standing hitbox is 1.8 m tall with a 0.35 m radius.
-@export_range(0.5, 1.8, 0.05, "suffix:m") var roll_evade_height: float
-@export_range(0.1, 0.35, 0.01, "suffix:m") var roll_evade_radius: float
 ## How far away AI can hear a roll.
 @export_range(0.0, 100.0, 1.0, "suffix:m") var roll_noise: float
+## A roll vaults over cover this low (top above your feet) when it clears the far side within its
+## distance plus roll_vault_extra (it stretches the roll to land clear); otherwise it stops against it.
+@export_range(0.0, 2.0, 0.05, "suffix:m") var roll_vault_height: float
+@export_range(0.0, 3.0, 0.05, "suffix:m") var roll_vault_extra: float
+## The afterimage trail: a ghost of the body left every interval, fading over its time from its alpha.
+@export_range(0.01, 0.5, 0.01, "suffix:s") var roll_afterimage_interval: float
+@export_range(0.05, 2.0, 0.01, "suffix:s") var roll_afterimage_time: float
+@export_range(0.0, 1.0, 0.05) var roll_afterimage_alpha: float
+## Volume of the roll's whoosh.
+@export_range(-40.0, 12.0, 0.5, "suffix:dB") var roll_whoosh_db: float
 
 @export_group("Cover")
 ## Q looks for cover within this distance.
@@ -101,3 +108,38 @@ extends Resource
 ## rounds: Ballistics.NEAR_MISS_DISTANCE): tracers give the shooter away.
 @export_range(0.0, 2.0, 0.01, "suffix:s") var tracer_time: float
 @export_range(0.0, 20.0, 0.5, "suffix:m") var tracer_warn_distance: float
+
+@export_group("Feedback")
+## Each effect on or off (Settings also turns screen shake and hit-stop off: Accessibility).
+@export var shake_enabled := true
+@export var hit_stop_enabled := true
+@export var white_flash_enabled := true
+@export var casings_enabled := true
+@export var impacts_enabled := true
+@export var muzzle_flash_enabled := true
+## Screen shake (0-1 adds to the camera's shake; Settings scales it): firing is the gun's camera_kick ×
+## this; a hit taken shakes by hit_shake plus hit_shake_per_damage per point of damage (at most
+## hit_shake_max); an explosion by explosion_shake at its centre, fading to 0 at explosion_shake_range.
+@export_range(0.0, 3.0, 0.05) var fire_shake_scale := 1.0
+@export_range(0.0, 1.0, 0.01) var hit_shake := 0.2
+@export_range(0.0, 0.1, 0.001) var hit_shake_per_damage := 0.02
+@export_range(0.0, 1.0, 0.01) var hit_shake_max := 0.6
+@export_range(0.0, 1.0, 0.01) var explosion_shake := 0.8
+@export_range(1.0, 60.0, 0.5, "suffix:m") var explosion_shake_range := 20.0
+## Hit-stop: the game slows to hit_stop_time_scale for a few frames on a big hit: your kill, your
+## headshot, or a hit on you of hit_stop_heavy_damage or more. Counted in unscaled frames (never real
+## time), and a new one waits hit_stop_cooldown after the last.
+@export_range(0.0, 0.2, 0.005, "suffix:s") var hit_stop_kill := 0.06
+@export_range(0.0, 0.2, 0.005, "suffix:s") var hit_stop_headshot := 0.045
+@export_range(0.0, 0.2, 0.005, "suffix:s") var hit_stop_heavy := 0.05
+@export_range(0.0, 200.0, 1.0) var hit_stop_heavy_damage := 18.0
+@export_range(0.0, 1.0, 0.01) var hit_stop_time_scale := 0.05
+@export_range(0.0, 2.0, 0.01, "suffix:s") var hit_stop_cooldown := 0.25
+## White flash on any actor hit by a projectile: how long it fades, and how bright (the player softer).
+@export_range(0.01, 0.5, 0.01, "suffix:s") var flash_time := 0.09
+@export_range(0.0, 1.0, 0.05) var flash_strength := 0.85
+@export_range(0.0, 1.0, 0.05) var player_flash_strength := 0.4
+## Shell casings thrown out by each shot: at most this many at once, each lasting casing_time.
+@export_range(0, 512) var casing_max := 96
+@export_range(0.1, 10.0, 0.1, "suffix:s") var casing_time := 1.4
+

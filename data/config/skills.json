@@ -1,5 +1,5 @@
 {
-  "_comment": "Player skills (DESIGN.md §12.3), read by Skills (checked when the items load: Skills.problems()). max_level: the top skill level. points: a skill needs base x (1 + growth x level) points from a level to the next (100 for level 0 to 1, 590 for 49 to 50; 17,250 from 0 to 50). fatigue: within one raid, the first fresh points a skill earns count in full; past that each new point counts fresh / (points earned so far this raid), never less than floor (half at 500, a quarter at 1,000, a tenth from 2,500), so a raid spent doing one thing over and over can't farm a skill. Out of a raid (the Gym, crafting, eating in the hideout) there is no fatigue. skills: id, name, trains (what the CHARACTER screen says trains it), actions (points per action: a number, or a list by rarity), rules (numbers the training reads), bonuses (per_level, max: the bonus at a level is per_level x level up to max; unit share or kg; text, with %s for the value). weapon_classes: one skill per weapon class (its id is the weapon's skill in data/weapons), all with the same actions and bonuses.",
+  "_comment": "Player skills (DESIGN.md §12.3), read by Skills (checked when the items load: Skills.problems()). max_level: the top skill level. points: a skill needs base x (1 + growth x level) points from a level to the next (100 for level 0 to 1, 590 for 49 to 50; 17,250 from 0 to 50). fatigue: within one raid, the first fresh points a skill earns count in full; past that each new point counts fresh / (points earned so far this raid), never less than floor (half at 500, a quarter at 1,000, a tenth from 2,500), so a raid spent doing one thing over and over can't farm a skill. Out of a raid (the Gym, crafting, eating in the hideout) there is no fatigue. skills: id, name, trains (what the CHARACTER screen says trains it), actions (points per action: a number, or a list by rarity), rules (numbers the training reads), bonuses (per_level, max: the bonus at a level is per_level x level up to max; unit share, kg or s (seconds); text, with %s for the value). weapon_classes: one skill per weapon class (its id is the weapon's skill in data/weapons), all with the same actions and bonuses.",
   "max_level": 50,
   "points": {"base": 100, "growth": 0.1},
   "fatigue": {"fresh": 250, "floor": 0.1},
@@ -52,6 +52,11 @@
       "bonuses": {
         "time": {"per_level": 0.004, "max": 0.2, "text": "%s shorter craft times"},
         "extra": {"per_level": 0.002, "max": 0.1, "text": "%s chance of one more of the output"}
+      }},
+    {"id": "dodge", "name": "Dodge", "trains": "Dodge rolls in a raid, more when the i-frames let a projectile pass",
+      "actions": {"roll": 1, "dodge": 4},
+      "bonuses": {
+        "iframes": {"per_level": 0.002, "max": 0.06, "unit": "s", "text": "%s longer roll i-frames"}
       }}
   ],
   "weapon_classes": {

@@ -282,6 +282,8 @@ static func bonuses_text(id: String, skill_level := -1) -> String:
 
 
 static func _value_text(value: float, unit: String) -> String:
+	if unit == "s":
+		return ("%.3f" % value).rstrip("0").rstrip(".") + " s"
 	var shown := snappedf(value if unit == "kg" else value * 100.0, 0.01)
 	var number := str(roundi(shown)) if is_equal_approx(shown, roundf(shown)) else "%.1f" % shown if is_equal_approx(shown * 10.0, roundf(shown * 10.0)) else "%.2f" % shown
 	return number + (" kg" if unit == "kg" else "%")
@@ -297,6 +299,7 @@ const ACTION_TEXT := {
 	"inject": "%s a stim (Common to Legendary)", "item_found": "%s an item found searching a container or body",
 	"covert_metre": "%s a metre crouched or walking within 25 m of an enemy that isn't fighting you",
 	"craft": "%s a craft collected", "craft_minute": "%s more a minute of the craft's time", "hit": "%s a bullet hit", "kill": "%s more for a kill",
+	"roll": "%s a dodge roll", "dodge": "%s more for each projectile its i-frames let pass",
 }
 
 
@@ -378,11 +381,11 @@ static func problems_of(data: Dictionary) -> Array[String]:
 		for name: String in bonuses:
 			var entry: Variant = bonuses[name]
 			if not entry is Dictionary or float(entry.get("per_level", 0.0)) <= 0.0 or float(entry.get("max", 0.0)) <= 0.0 \
-					or not str(entry.get("unit", "share")) in ["share", "kg"] or not "%s" in str(entry.get("text", "")):
-				found.append("%s: bonus %s needs per_level and max above 0, a unit of share or kg and a text with %%s" % [id, name])
+					or not str(entry.get("unit", "share")) in ["share", "kg", "s"] or not "%s" in str(entry.get("text", "")):
+				found.append("%s: bonus %s needs per_level and max above 0, a unit of share, kg or s and a text with %%s" % [id, name])
 			elif str(entry.get("unit", "share")) == "share" and float(entry.max) >= 1.0:
 				found.append("%s: bonus %s caps at %s, a share under 1" % [id, name, entry.max])
-	for id in ["strength", "endurance", "vitality", "metabolism", "stim_resistance", "search", "covert_movement", "crafting"]:
+	for id in ["strength", "endurance", "vitality", "metabolism", "stim_resistance", "search", "covert_movement", "crafting", "dodge"]:
 		if not seen.has(id):
 			found.append("no %s skill" % id)
 	for item: ItemData in ItemDB.all_items():  # Empty until the items load (ItemDB checks again then).

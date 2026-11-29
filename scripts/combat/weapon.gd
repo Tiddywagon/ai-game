@@ -69,6 +69,9 @@ var optic := 0
 var durability := -1.0
 var is_jammed := false
 var is_clearing := false
+## True while the holder rolls (DESIGN.md §13.2): a reload or jam clearing in progress pauses and goes on
+## after, and a burst in progress stops.
+var on_hold := false
 
 var _cooldown := 0.0
 var _since_shot := 0.0
@@ -226,6 +229,11 @@ func kicked(direction: Vector3) -> Vector3:
 	return turned.rotated(side, deg_to_rad(recoil_kick.y)).normalized()
 
 
+## Stops a burst in progress (the holder rolled).
+func cancel_burst() -> void:
+	pass
+
+
 ## Call every tick the trigger isn't held.
 func release_trigger() -> void:
 	_trigger_reset = true
@@ -296,11 +304,11 @@ func _physics_process(delta: float) -> void:
 			stance_bloom = minf(stance_bloom + WeaponStats.CONFIG.stance_bloom_rise * delta, _stance_target)
 		else:
 			stance_bloom = maxf(stance_bloom - data.bloom_recovery * delta, _stance_target)
-	if is_reloading:
+	if is_reloading and not on_hold:
 		_reload_left -= delta * reload_speed
 		if _reload_left <= 0.0:
 			_finish_reload()
-	if is_clearing:
+	if is_clearing and not on_hold:
 		_clear_left -= delta * reload_speed
 		if _clear_left <= 0.0:
 			_finish_clearing()

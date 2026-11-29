@@ -26,6 +26,7 @@ VisionSystem="*res://scripts/autoload/vision_system.gd"
 Settings="*res://scripts/autoload/settings.gd"
 UiSounds="*res://scripts/autoload/ui_sounds.gd"
 InputHub="*res://scripts/autoload/input_hub.gd"
+CombatFx="*res://scripts/autoload/combat_fx.gd"
 
 [display]
 

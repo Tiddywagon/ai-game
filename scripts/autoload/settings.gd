@@ -194,6 +194,8 @@ const SCHEMA := {
 			"note": "Dimmer tracers, a smaller muzzle flash without light, and no flashing hit markers."},
 		{"key": "screen_shake_off", "label": "Turn off screen shake", "type": "toggle", "default": false,
 			"note": "Overrides the Camera shake slider."},
+		{"key": "hit_stop_off", "label": "Turn off hit-stop", "type": "toggle", "default": false,
+			"note": "No brief freeze of the game on kills, headshots and heavy hits."},
 		{"key": "high_contrast_outlines", "label": "High-contrast outlines", "type": "toggle", "default": false,
 			"note": "Bright outlines on enemies now, and on items once they can lie on the ground."},
 		{"key": "hold_alternatives", "label": "Press instead of hold", "type": "toggle", "default": false,

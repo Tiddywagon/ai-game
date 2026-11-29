@@ -16,6 +16,8 @@ extends CharacterBody3D
 signal died
 ## A roll just ended. `direction` is the way it went.
 signal roll_finished(direction: Vector3)
+## A projectile passed through this actor during a roll's i-frames (DESIGN.md §13.2).
+signal projectile_dodged(shooter: Actor)
 ## Something the controller asked for can't happen, e.g. "Can't roll: leg fracture".
 signal action_blocked(reason: String)
 ## A hit did damage (bleeding doesn't count): an extract countdown starts again (DESIGN.md §5).
@@ -144,7 +146,20 @@ var _sprint_rest := 0.0
 var _sprint_spent := false
 var _roll_direction := Vector3.ZERO
 var _roll_time := 0.0
-var _roll_cooldown := 0.0
+## This roll's length (a vault stretches it to land clear), the low cover it vaults (collisions with it
+## are off until the roll ends), and the time to the next afterimage.
+var _roll_distance := 0.0
+var _vault_box: PhysicsBody3D
+var _afterimage_timer := 0.0
+## Rolls so far, and projectiles passed through in i-frames (the combat suite reads them).
+var rolls := 0
+var dodges := 0
+## The white flash on a hit (DESIGN.md §13.4): seconds left, its peak, the overlay mesh (made the first
+## time), and flashes so far.
+var _flash_left := 0.0
+var _flash_peak := 0.0
+var _flash_mesh: MeshInstance3D
+var flashes := 0
 var _regen_cooldown := 0.0
 var _footstep_timer := 0.0
 var _height := 0.0
@@ -225,6 +240,8 @@ func _on_fired() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _flash_left > 0.0:
+		_update_flash(delta)
 	if is_dead:
 		_step_dead(delta)
 		return
@@ -250,7 +267,7 @@ func _physics_process(delta: float) -> void:
 	if parrying:
 		fire_input = false
 		sprint_input = false
-	_roll_cooldown = maxf(_roll_cooldown - delta, 0.0)
+	weapon.on_hold = is_rolling  # A reload or jam clearing pauses for a roll and goes on after.
 	if is_rolling:
 		_step_roll(delta)
 	elif cover:
@@ -297,8 +314,6 @@ func roll_block_reason() -> String:
 		return legs
 	if is_overweight():
 		return "overweight"
-	if _roll_cooldown > 0.0:
-		return "cooldown"
 	if is_exhausted or stamina < config.roll_stamina_cost:
 		return "not enough stamina"
 	return ""
@@ -316,13 +331,112 @@ func try_roll(direction: Vector3) -> bool:
 		return false
 	exit_cover()
 	is_rolling = true
+	rolls += 1
 	_roll_direction = direction.normalized()
 	_roll_time = 0.0
+	_roll_distance = config.roll_distance
+	_afterimage_timer = 0.0
+	var vault := vault_over(_roll_direction)
+	if not vault.is_empty():
+		_vault_box = vault.box
+		add_collision_exception_with(_vault_box)
+		_roll_distance = maxf(_roll_distance, float(vault.clear))
+	weapon.cancel_burst()
 	stamina -= config.roll_stamina_cost
 	_regen_cooldown = regen_delay
 	rotation.y = _yaw_toward(_roll_direction)
 	NoiseSystem.emit_noise(global_position, config.roll_noise * health.noise_multiplier(), self, &"roll")
+	if is_seen() or is_in_group("player"):
+		CombatFx.whoosh(global_position)
+	_on_roll_started()
 	return true
+
+
+## Called when a roll starts (the Player trains Dodge).
+func _on_roll_started() -> void:
+	pass
+
+
+## Low cover a roll along `direction` would vault: the first thing in its way, if it's a cover box (or
+## any static body) no taller than CombatConfig.roll_vault_height above the feet whose far side the
+## roll clears within roll_distance + roll_vault_extra, with room to land. Returns {"box", "clear": the
+## roll length that lands clear of it}, or {} (the roll stops against whatever is in the way).
+func vault_over(direction: Vector3) -> Dictionary:
+	if config.roll_vault_height <= 0.0 or not is_inside_tree():
+		return {}
+	var space := get_world_3d().direct_space_state
+	var from := global_position + Vector3.UP * minf(config.roll_vault_height * 0.5, 0.4)
+	var reach := config.roll_distance + BODY_RADIUS
+	var query := PhysicsRayQueryParameters3D.create(from, from + direction * reach, WORLD_MASK, [get_rid()])
+	var hit := space.intersect_ray(query)
+	if hit.is_empty() or not hit.collider is CoverBox:
+		return {}
+	var box := hit.collider as CoverBox
+	if box.global_position.y + box.size.y / 2.0 - global_position.y > config.roll_vault_height:
+		return {}
+	# Where the roll's line leaves the box (its local frame: an upright, unscaled box).
+	var local_from := box.global_transform.affine_inverse() * from
+	var local_dir := box.global_basis.inverse() * direction
+	var exit := INF
+	for axis in [0, 2]:
+		if absf(local_dir[axis]) > 0.0001:
+			exit = minf(exit, (signf(local_dir[axis]) * box.size[axis] / 2.0 - local_from[axis]) / local_dir[axis])
+	var clear := exit + BODY_RADIUS + 0.05
+	if exit == INF or clear > config.roll_distance + config.roll_vault_extra:
+		return {}
+	var landing := PhysicsShapeQueryParameters3D.new()
+	landing.shape = _collision.shape
+	landing.transform = Transform3D(Basis.IDENTITY, global_position + direction * clear + _collision.position + Vector3.UP * 0.05)
+	landing.collision_mask = WORLD_MASK
+	landing.exclude = [get_rid(), box.get_rid()]
+	if not space.intersect_shape(landing, 1).is_empty():
+		return {}
+	return {"box": box, "clear": clear}
+
+
+## How long a roll's i-frames last for this actor: CombatConfig.roll_iframe_time plus the Dodge skill's
+## bonus (the player's), never past the roll.
+func iframe_time() -> float:
+	return minf(config.roll_iframe_time + skill_bonus("dodge", "iframes"), config.roll_duration)
+
+
+## True while projectiles pass through: in the first part of a roll (iframe_time()).
+func is_dodging() -> bool:
+	return is_rolling and _roll_time < iframe_time()
+
+
+## A projectile from `shooter` passed through during the i-frames (Projectiles calls it once per round).
+func on_projectile_dodged(shooter: Actor) -> void:
+	dodges += 1
+	projectile_dodged.emit(shooter)
+
+
+## A white flash over the body, fading over CombatConfig.flash_time: `strength` 0-1 (the player's is
+## softer). Off with white_flash_enabled.
+func flash_white(strength: float) -> void:
+	if not config.white_flash_enabled or strength <= 0.0:
+		return
+	flashes += 1
+	if _flash_mesh == null:
+		_flash_mesh = CombatFx.make_flash_mesh(_body)
+		if _flash_mesh == null:
+			return
+	_flash_left = config.flash_time
+	_flash_peak = strength
+	_flash_mesh.visible = true
+	_flash_mesh.set_instance_shader_parameter("flash", strength)
+
+
+## Flash strength showing now (0 when none).
+func flash_amount() -> float:
+	return _flash_peak * _flash_left / maxf(config.flash_time, 0.001) if _flash_left > 0.0 else 0.0
+
+
+func _update_flash(delta: float) -> void:
+	_flash_left = maxf(_flash_left - delta, 0.0)
+	if _flash_mesh:
+		_flash_mesh.set_instance_shader_parameter("flash", flash_amount())
+		_flash_mesh.visible = _flash_left > 0.0
 
 
 func enter_cover(point: CoverPoint) -> void:
@@ -883,8 +997,8 @@ func _step_roll(delta: float) -> void:
 	var start := _roll_time / config.roll_duration
 	_roll_time += delta
 	var progress := minf(_roll_time / config.roll_duration, 1.0)
-	# Ease-out: fast at the start, slowing to a stop. Covers exactly roll_distance.
-	var step := config.roll_distance * (_ease_out(progress) - _ease_out(start))
+	# Ease-out: fast at the start, slowing into the recovery. Covers exactly this roll's distance.
+	var step := _roll_distance * (_ease_out(progress) - _ease_out(start))
 	var roll_velocity := _roll_direction * step / delta
 	velocity = Vector3(roll_velocity.x, velocity.y, roll_velocity.z)
 	_apply_gravity(delta)
@@ -892,9 +1006,16 @@ func _step_roll(delta: float) -> void:
 	move_state = Move.ROLL
 	noise_radius = config.roll_noise  # Shown on the HUD; the noise itself is made once, in try_roll().
 	_set_height(crouch_height)
+	_afterimage_timer -= delta
+	if _afterimage_timer <= 0.0 and (is_seen() or is_in_group("player")):
+		_afterimage_timer = config.roll_afterimage_interval
+		CombatFx.afterimage(self)
 	if progress >= 1.0:
 		is_rolling = false
-		_roll_cooldown = config.roll_cooldown
+		if _vault_box:
+			if is_instance_valid(_vault_box):
+				remove_collision_exception_with(_vault_box)
+			_vault_box = null
 		velocity = Vector3(0.0, velocity.y, 0.0)
 		roll_finished.emit(_roll_direction)
 
@@ -1020,13 +1141,10 @@ func _set_height(height: float) -> void:
 	_body.scale.y = height / stand_height
 
 
-## The hitbox follows the body, but shrinks for the first moments of a roll (harder to hit).
+## The hitbox follows the body (crouched in a roll; the roll's i-frames are is_dodging()).
 func _update_hitbox() -> void:
 	var height := _height
 	var radius := BODY_RADIUS
-	if is_rolling and _roll_time <= config.roll_evade_time:
-		height = config.roll_evade_height
-		radius = config.roll_evade_radius
 	var capsule := _hitbox_shape.shape as CapsuleShape3D
 	if not is_equal_approx(capsule.height, height) or not is_equal_approx(capsule.radius, radius):
 		capsule.radius = radius

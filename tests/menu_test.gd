@@ -433,8 +433,8 @@ func _character() -> void:
 	check(xp_text != null and "more for level %d" % (gs.level + 1) in xp_text.text, "and what the next level takes (%s)" % (xp_text.text if xp_text else "none"))
 	var skill_rows: Array = _find(screen, "SkillsList").get_children()
 	var endurance: Node = _find(screen, "Skill_endurance")
-	check(skill_rows.size() == 15 and endurance != null and _find(endurance, "Progress") is ProgressBar and "sprinting" in (_find(endurance, "Info") as Label).text,
-		"SKILLS: 15 skills, each with its level, a progress bar, its bonus and what trains it")
+	check(skill_rows.size() == 16 and endurance != null and _find(endurance, "Progress") is ProgressBar and "sprinting" in (_find(endurance, "Info") as Label).text,
+		"SKILLS: 16 skills (Dodge since E17a), each with its level, a progress bar, its bonus and what trains it")
 	check(_find(screen, "SkillsScroll").visible and not _find(screen, "LifetimeScroll").visible, "SKILLS is the tab shown first")
 	(_find(screen, "StatsTab") as Button).pressed.emit()
 	await frames(2)

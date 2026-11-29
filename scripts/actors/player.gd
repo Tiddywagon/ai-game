@@ -67,8 +67,6 @@ const TELEPORT := 2.0
 const COVERT_CHECK_SECONDS := 0.5
 ## Seconds between grenade throws.
 const THROW_COOLDOWN := 0.8
-## Camera shake strength per hit taken (0-1, scaled by Settings). Each gun sets its own kick per shot.
-const HIT_SHAKE := 0.45
 const FLASHLIGHT_ENERGY := 8.0
 ## Through a scope the camera leads toward the aim point, but keeps you within this share of the
 ## half-screen from its centre.
@@ -171,6 +169,9 @@ func _ready() -> void:
 	sprint_cost = config.sprint_stamina_cost
 	sprint_burst = true
 	roll_finished.connect(_on_roll_finished)
+	projectile_dodged.connect(func(_shooter: Actor) -> void:
+		if Skills.in_raid:
+			Skills.train("dodge", "dodge"))
 	cursor_position = get_viewport().get_visible_rect().size * Vector2(0.5, 0.38)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_flashlight = SpotLight3D.new()
@@ -342,6 +343,12 @@ func _think(delta: float) -> void:
 
 func skill_bonus(id: String, name: String) -> float:
 	return Skills.bonus(id, name)
+
+
+## Dodge (DESIGN.md §12.3) trains with every roll in a raid.
+func _on_roll_started() -> void:
+	if Skills.in_raid:
+		Skills.train("dodge", "roll")
 
 
 ## Skills trained by moving, in a raid (Skills.in_raid): Endurance by metres sprinted, Strength by metres
@@ -953,7 +960,10 @@ func on_hit_landed(target: Actor, damage: float, hit_position: Vector3, outcome:
 func take_hit(damage: float, from: Actor, hit_position: Vector3, shot: Dictionary = {}) -> Dictionary:
 	_note_attacker(from)
 	var outcome := super(damage, from, hit_position, shot)
-	_shake_camera(HIT_SHAKE)
+	var taken := float(outcome.get("damage", 0.0))
+	_shake_camera(minf(config.hit_shake + config.hit_shake_per_damage * taken, config.hit_shake_max))
+	if taken >= config.hit_stop_heavy_damage:
+		CombatFx.hit_stop(config.hit_stop_heavy)
 	if using_item and float(outcome.get("damage", 0.0)) > 0.0 and Consumables.CONFIG.hits_interrupt:
 		cancel_use("%s interrupted: hit" % using_item.data.display_name)
 	return outcome
@@ -988,7 +998,7 @@ func worn_gear() -> Inventory:
 
 
 func _on_fired() -> void:
-	_shake_camera(weapon.data.camera_kick * Weapon.ammo_recoil(weapon.ammo))
+	_shake_camera(weapon.data.camera_kick * Weapon.ammo_recoil(weapon.ammo) * config.fire_shake_scale)
 
 
 ## A roll that ends right next to cover, heading into it, snaps into that cover.
@@ -1055,9 +1065,7 @@ func _update_aim() -> void:
 
 
 func _shake_camera(amount: float) -> void:
-	var camera := get_viewport().get_camera_3d()
-	if camera and camera.has_method("add_shake"):
-		camera.add_shake(amount)
+	CombatFx.shake(amount)
 
 
 ## "360!" over a trick-shot hit: big, gold, rising and fading.

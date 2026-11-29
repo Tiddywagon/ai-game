@@ -58,10 +58,10 @@ func _data() -> void:
 	section("skills.json")
 	check(skills.problems().is_empty(), "skills.json has no problems (%s)" % str(skills.problems()))
 	var ids: Array[String] = skills.ids()
-	for id in ["strength", "endurance", "vitality", "metabolism", "stim_resistance", "search", "covert_movement", "crafting",
+	for id in ["strength", "endurance", "vitality", "metabolism", "stim_resistance", "search", "covert_movement", "crafting", "dodge",
 			"pistols", "smgs", "shotguns", "assault_rifles", "marksman_rifles", "bolt_action_rifles", "lmgs"]:
 		check(id in ids, "%s is a skill (%s)" % [id, skills.display_name(id)])
-	check(ids.size() == 15, "15 skills: 8 and the 7 weapon classes")
+	check(ids.size() == 16, "16 skills: 9 (Dodge with E17a) and the 7 weapon classes")
 	var classes := {}
 	for data: Resource in db.all_items():
 		if data.weapon and data.weapon.skill != "":
@@ -93,7 +93,7 @@ func _points() -> void:
 	fresh_profile()
 	check(skills.points_to_next(0) == 100.0 and is_equal_approx(skills.points_to_next(49), 590.0) and is_equal_approx(skills.total_points(50), 17250.0),
 		"100 points to level 1, 590 from 49 to 50, 17,250 in all")
-	check(gs.skills.size() == 15 and gs.skills.values().all(func(entry: Dictionary) -> bool: return int(entry.level) == 0 and float(entry.points) == 0.0),
+	check(gs.skills.size() == 16 and gs.skills.values().all(func(entry: Dictionary) -> bool: return int(entry.level) == 0 and float(entry.points) == 0.0),
 		"a new profile has every skill at level 0")
 	var heard := []
 	var listener := func(id: String, old: int, new: int) -> void: heard.append([id, old, new])
