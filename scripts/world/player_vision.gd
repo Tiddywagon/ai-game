@@ -74,7 +74,9 @@ func _setup() -> void:
 	_resolution = config.mask_resolution
 	_visible_canvas = _make_mask(SubViewport.CLEAR_MODE_ALWAYS, "visible_mask")
 	_material.shader = SHADER
-	_material.render_priority = Material.RENDER_PRIORITY_MAX
+	# One below the top: projectiles, roll afterimages and the hit flash draw over the fog (Projectiles,
+	# CombatFx), so incoming fire is always readable.
+	_material.render_priority = Material.RENDER_PRIORITY_MAX - 1
 	_material.set_shader_parameter("bounds", Vector4(_bounds.position.x, _bounds.position.y, _bounds.size.x, _bounds.size.y))
 	_material.set_shader_parameter("dark_brightness", config.dark_brightness)
 	_material.set_shader_parameter("dark_saturation", config.dark_saturation)

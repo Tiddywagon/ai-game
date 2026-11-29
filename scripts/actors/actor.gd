@@ -412,7 +412,7 @@ func on_projectile_dodged(shooter: Actor) -> void:
 
 
 ## A white flash over the body, fading over CombatConfig.flash_time: `strength` 0-1 (the player's is
-## softer). Off with white_flash_enabled.
+## softer; half with "Reduce flashing effects"). Off with white_flash_enabled.
 func flash_white(strength: float) -> void:
 	if not config.white_flash_enabled or strength <= 0.0:
 		return
@@ -421,6 +421,8 @@ func flash_white(strength: float) -> void:
 		_flash_mesh = CombatFx.make_flash_mesh(_body)
 		if _flash_mesh == null:
 			return
+	if Settings.get_value("accessibility", "reduce_flashing"):
+		strength *= 0.5
 	_flash_left = config.flash_time
 	_flash_peak = strength
 	_flash_mesh.visible = true

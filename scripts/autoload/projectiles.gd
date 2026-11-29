@@ -8,7 +8,8 @@ extends Node3D
 ## (Actor.take_hit(), ArmorRules); damage falls off over its range (Ballistics.damage_kept()); a rolling
 ## actor in i-frames (Actor.is_dodging()) lets it pass. It lives until it has flown its range (range ÷
 ## speed). Drawn in batches (two MultiMeshes): a glowing core with a soft halo and a fading trail,
-## coloured by who fired (ProjectileTable.color()). At fire time the shot is heard (NoiseSystem), and
+## coloured by who fired (ProjectileTable.color()), over the fog of war (PlayerVision renders one
+## priority below them) so incoming fire is always readable; walls still hide them (depth-tested). At fire time the shot is heard (NoiseSystem), and
 ## everyone near its line is told they're under fire (Actor.on_bullet_near(): AI react to the shot as
 ## before), and a hostile round's path glows through the fog where it will pass the player.
 ## Speeds, sizes, patterns, colours and the live budget are in data/config/projectiles.json.
@@ -22,9 +23,10 @@ const MAX_SURFACES := 6
 
 const CORE_SHADER := """
 shader_type spatial;
-render_mode unshaded, shadows_disabled, cull_back;
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_back;
 void fragment() {
-	ALBEDO = mix(COLOR.rgb, vec3(1.0), 0.6);
+	ALBEDO = mix(COLOR.rgb, vec3(1.0), 0.55) * 1.6;
+	ALPHA = 1.0;
 }
 """
 const HALO_SHADER := """
@@ -32,8 +34,8 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_back;
 void fragment() {
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	ALBEDO = COLOR.rgb;
-	ALPHA = 0.7 * facing * facing;
+	ALBEDO = COLOR.rgb * 1.4;
+	ALPHA = 0.95 * facing * facing;
 }
 """
 const TRAIL_SHADER := """
@@ -42,8 +44,8 @@ render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_disabl
 void fragment() {
 	float along = 1.0 - UV.y;
 	float edge = 1.0 - abs(UV.x * 2.0 - 1.0);
-	ALBEDO = COLOR.rgb;
-	ALPHA = 0.85 * along * along * edge;
+	ALBEDO = COLOR.rgb * 1.4;
+	ALPHA = along * sqrt(along) * edge;
 }
 """
 
@@ -128,11 +130,11 @@ func fire(shooter: Actor, origin: Vector3, direction: Vector3, ammo: ItemData, m
 	var kind := "player" if by_player else ("hostile" if player and shooter.is_hostile(player) else "neutral")
 	shot.color = ProjectileTable.color(kind)
 	shot.trail_color = shot.color
-	shot.trail = ProjectileTable.trail("length", 1.4)
+	shot.trail = ProjectileTable.trail("length", 2.2)
 	var tracer := str(ammo.stats.get("tracer", ""))
 	if Ballistics.TRACER_COLORS.has(tracer):
 		shot.trail_color = Ballistics.TRACER_COLORS[tracer]
-		shot.trail = ProjectileTable.trail("tracer_length", 3.0)
+		shot.trail = ProjectileTable.trail("tracer_length", 3.6)
 	if get_tree().current_scene != _scene:
 		clear()
 		_scene = get_tree().current_scene
@@ -203,7 +205,7 @@ func _process(_delta: float) -> void:
 		var side := shot.direction.cross(Vector3.UP)
 		side = side.normalized() if not side.is_zero_approx() else Vector3.RIGHT
 		var up := side.cross(shot.direction).normalized()
-		var width := shot.size * 2.0 * ProjectileTable.trail("width", 0.8)
+		var width := shot.size * 2.0 * ProjectileTable.trail("width", 0.9)
 		trails.set_instance_transform(i, Transform3D(Basis(side * width, up, -shot.direction * length), at))
 		trails.set_instance_color(i, shot.trail_color)
 	bodies.visible_instance_count = count
@@ -316,7 +318,7 @@ func _make_layer(layer_name: String, mesh: Mesh) -> MultiMeshInstance3D:
 ## A round: a unit sphere (the bright core) inside a bigger one (the additive halo), two surfaces.
 static func _round_mesh() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
-	for part in [[1.0, CORE_SHADER], [2.4, HALO_SHADER]]:
+	for part in [[1.0, CORE_SHADER], [2.2, HALO_SHADER]]:
 		var sphere := SphereMesh.new()
 		sphere.radius = part[0]
 		sphere.height = part[0] * 2.0
@@ -326,6 +328,7 @@ static func _round_mesh() -> ArrayMesh:
 		var material := ShaderMaterial.new()
 		material.shader = Shader.new()
 		material.shader.code = part[1]
+		material.render_priority = Material.RENDER_PRIORITY_MAX
 		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 	return mesh
 
@@ -343,5 +346,6 @@ static func _trail_mesh() -> ArrayMesh:
 	var material := ShaderMaterial.new()
 	material.shader = Shader.new()
 	material.shader.code = TRAIL_SHADER
+	material.render_priority = Material.RENDER_PRIORITY_MAX
 	mesh.surface_set_material(0, material)
 	return mesh

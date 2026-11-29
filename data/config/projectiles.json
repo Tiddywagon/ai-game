@@ -1,13 +1,13 @@
 {
-  "_comment": "Projectiles (DESIGN.md §13.4; read by ProjectileTable, checked when the items load: ProjectileTable.problems()). Every gunshot is a visible projectile. classes: per weapon class the projectile speed (m/s, chosen to be readable and dodgeable on the top-down camera), the size (core radius, m) and the spread pattern (cone: each round lands at random in the spread cone; fan: a shot's pellets spread evenly over an arc of fan_arc_scale x the shell's pellet spread x the gun's choke, with a little jitter; line: a shot's rounds leave along the aim one behind the other); a gun's WeaponData can override any of them. round_types: speed and size multipliers by the round's type (the ammo's round_type stat: ap faster and smaller, soft slower and bigger, ball 1); a round's own projectile_speed or projectile_size stat overrides its type's. sides: speed multiplier for the player's rounds and for every AI's (enemy rounds slower, so you can read and dodge them; E17b adds per-pattern scales). colors: the glowing core and trail by who fired (yours, hostile to you, anyone else's), RGB 0-1. trail: length in m behind the core (tracer rounds' longer, in their tracer colour), width as a share of the core's diameter. budget: projectiles alive at once (more: the oldest is dropped) and the most a physics tick's update may take at that count (checked by tests/combat_test.gd). line_step: in a line pattern each round after the first is this much slower (share).",
+  "_comment": "Projectiles (DESIGN.md §13.4; read by ProjectileTable, checked when the items load: ProjectileTable.problems()). Every gunshot is a visible projectile. classes: per weapon class the projectile speed (m/s, chosen to be readable and dodgeable on the top-down camera), the size (the glowing core's radius in m: how it looks; hits are worked out along its centre line) and the spread pattern (cone: each round lands at random in the spread cone; fan: a shot's pellets spread evenly over an arc of fan_arc_scale x the shell's pellet spread x the gun's choke, with a little jitter; line: a shot's rounds leave along the aim one behind the other); a gun's WeaponData can override any of them. round_types: speed and size multipliers by the round's type (the ammo's round_type stat: ap faster and smaller, soft slower and bigger, ball 1); a round's own projectile_speed or projectile_size stat overrides its type's. sides: speed multiplier for the player's rounds and for every AI's (enemy rounds slower, so you can read and dodge them; E17b adds per-pattern scales). colors: the glowing core and trail by who fired (yours, hostile to you, anyone else's), RGB 0-1. trail: length in m behind the core (tracer rounds' longer, in their tracer colour), width as a share of the core's diameter. budget: projectiles alive at once (more: the oldest is dropped) and the most a physics tick's update may take at that count (checked by tests/combat_test.gd). line_step: in a line pattern each round after the first is this much slower (share).",
   "classes": {
-    "pistol": {"speed": 30.0, "size": 0.085, "spread_pattern": "cone"},
-    "smg": {"speed": 32.0, "size": 0.075, "spread_pattern": "cone"},
-    "shotgun": {"speed": 26.0, "size": 0.065, "spread_pattern": "fan", "fan_arc_scale": 4.0},
-    "assault_rifle": {"speed": 38.0, "size": 0.085, "spread_pattern": "cone"},
-    "lmg": {"speed": 34.0, "size": 0.105, "spread_pattern": "cone"},
-    "dmr": {"speed": 31.0, "size": 0.135, "spread_pattern": "cone"},
-    "bolt_action": {"speed": 27.0, "size": 0.165, "spread_pattern": "cone"}
+    "pistol": {"speed": 30.0, "size": 0.12, "spread_pattern": "cone"},
+    "smg": {"speed": 32.0, "size": 0.11, "spread_pattern": "cone"},
+    "shotgun": {"speed": 26.0, "size": 0.09, "spread_pattern": "fan", "fan_arc_scale": 4.0},
+    "assault_rifle": {"speed": 38.0, "size": 0.12, "spread_pattern": "cone"},
+    "lmg": {"speed": 34.0, "size": 0.15, "spread_pattern": "cone"},
+    "dmr": {"speed": 31.0, "size": 0.18, "spread_pattern": "cone"},
+    "bolt_action": {"speed": 27.0, "size": 0.22, "spread_pattern": "cone"}
   },
   "round_types": {
     "ap": {"speed": 1.12, "size": 0.85},
@@ -20,7 +20,7 @@
     "hostile": [1.0, 0.24, 0.46],
     "neutral": [0.45, 0.85, 1.0]
   },
-  "trail": {"length": 1.4, "tracer_length": 3.0, "width": 0.8},
+  "trail": {"length": 2.2, "tracer_length": 3.6, "width": 0.9},
   "budget": {"live": 400, "update_ms": 3.0},
   "line_step": 0.06
 }

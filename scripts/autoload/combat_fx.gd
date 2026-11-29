@@ -76,9 +76,11 @@ func _ready() -> void:
 	_flash_material = ShaderMaterial.new()
 	_flash_material.shader = Shader.new()
 	_flash_material.shader.code = FLASH_SHADER
+	_flash_material.render_priority = Material.RENDER_PRIORITY_MAX  # Over the fog of war (PlayerVision).
 	_ghost_material = ShaderMaterial.new()
 	_ghost_material.shader = Shader.new()
 	_ghost_material.shader.code = GHOST_SHADER
+	_ghost_material.render_priority = Material.RENDER_PRIORITY_MAX
 	_ghost_mesh = CapsuleMesh.new()
 	_ghost_mesh.radius = 0.33
 	_ghost_mesh.height = 1.1

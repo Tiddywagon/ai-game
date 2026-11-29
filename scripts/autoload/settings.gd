@@ -191,7 +191,7 @@ const SCHEMA := {
 	],
 	"accessibility": [
 		{"key": "reduce_flashing", "label": "Reduce flashing effects", "type": "toggle", "default": false,
-			"note": "Dimmer tracers, a smaller muzzle flash without light, and no flashing hit markers."},
+			"note": "A softer white flash on hits, a smaller muzzle flash without light, and no flashing hit markers."},
 		{"key": "screen_shake_off", "label": "Turn off screen shake", "type": "toggle", "default": false,
 			"note": "Overrides the Camera shake slider."},
 		{"key": "hit_stop_off", "label": "Turn off hit-stop", "type": "toggle", "default": false,

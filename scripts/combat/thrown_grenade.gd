@@ -84,8 +84,21 @@ func explode() -> void:
 		_blast(at)
 		NoiseSystem.emit_noise(at, NOISE_RADIUS, thrower, &"explosion")
 		_spawn_flash(at)
+		_shake_player(at)
 	exploded.emit(at)
 	queue_free()
+
+
+## The screen shakes for a blast near the player (DESIGN.md §13.4): CombatConfig.explosion_shake at the
+## blast, nothing from explosion_shake_range away.
+func _shake_player(at: Vector3) -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if player == null:
+		return
+	var tuning := CombatFx.config
+	var share := 1.0 - player.global_position.distance_to(at) / maxf(tuning.explosion_shake_range, 0.1)
+	if share > 0.0:
+		CombatFx.shake(tuning.explosion_shake * share)
 
 
 ## Everyone within the radius in the open takes damage, falling off with distance.
