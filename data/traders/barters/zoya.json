@@ -28,6 +28,7 @@
     {"id": "zoya_barter_ifak", "trader": "zoya", "ll": 3, "requires": [{"item": "roler", "count": 1}], "rewards": [{"item": "ifak", "count": 2}, {"item": "mre", "count": 2}, {"item": "fuel_conditioner", "count": 1}, {"item": "cordless_drill", "count": 1}], "reward_rarity": "ultra_rare", "stock": 1, "quest": "spin_doctor"},
     {"id": "zoya_barter_figure_zoya", "trader": "zoya", "ll": 2, "requires": [{"item": "wrist_watch", "count": 1}, {"item": "silver_ring", "count": 1}], "rewards": [{"item": "figure_zoya", "count": 1}], "reward_rarity": "rare", "stock": 1},
     {"id": "zoya_barter_figures_uncommon", "trader": "zoya", "ll": 1, "requires": [{"figures": {"rarity": "uncommon"}, "count": 3}], "rewards": [{"item": "wrist_watch", "count": 1}, {"item": "silver_coin", "count": 1}], "reward_rarity": "uncommon", "stock": 2},
-    {"id": "zoya_barter_figure_ultra_rare", "trader": "zoya", "ll": 2, "requires": [{"figures": {"rarity": "ultra_rare"}, "count": 1}], "rewards": [{"item": "flash_drive", "count": 1}], "reward_rarity": "rare", "stock": 1}
+    {"id": "zoya_barter_figure_ultra_rare", "trader": "zoya", "ll": 2, "requires": [{"figures": {"rarity": "ultra_rare"}, "count": 1}], "rewards": [{"item": "flash_drive", "count": 1}], "reward_rarity": "rare", "stock": 1},
+    {"id": "zoya_barter_lucky_scratch", "trader": "zoya", "ll": 1, "requires": [{"item": "ticket_lucky_scratch", "count": 4}], "rewards": [{"item": "vodka", "count": 1}, {"item": "canned_beef", "count": 1}], "reward_rarity": "uncommon", "stock": 2}
   ]
 }

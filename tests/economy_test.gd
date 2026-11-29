@@ -450,7 +450,7 @@ func _barters() -> void:
 	section("Barters")
 	_profile()
 	check(barters.problems().is_empty(), "BarterTable.problems() is empty")
-	check(barters.all().size() == 168, "there are 168 barters (157, a figure from each of the 7 traders and 4 for any spare figures), two of them faction-only (%d)" % barters.all().size())
+	check(barters.all().size() == 172, "there are 172 barters (157, a figure from each of the 7 traders, 4 for any spare figures and 4 for lottery tickets), two of them faction-only (%d)" % barters.all().size())
 	var asked := {}
 	for barter: Dictionary in barters.all():
 		for requirement in barters.requirements(barter):
@@ -682,7 +682,7 @@ func _money_model() -> void:
 	var half := _raids_to_loyalty(volume, early, 0.5)
 	print("  raids to LL2, LL3, LL4 with every trader but Mole: %s; with half the money: %s" % [str(full), str(half)])
 	check(total > 300000.0 and full[2] > 0 and half[2] > full[2], "a haul brings %s a raid; LL4 money with everyone after %d raids (%d with half)" % [_thousands(roundi(total)), full[2], half[2]])
-	check(half[2] < 60, "money comes well before the player levels loyalty needs (LL4: level 35, about 114 raids today)")
+	check(half[2] < 60, "money comes well before the player levels loyalty needs (LL4: level 35, about 112 raids today)")
 	var design := FileAccess.get_file_as_string("res://DESIGN.md")
 	var line := "brings about %s ₽ (%s)" % [_thousands(roundi(total / 1000.0) * 1000), shares]
 	check(line in design, "DESIGN §10 has: %s" % line)

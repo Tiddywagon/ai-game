@@ -67,21 +67,21 @@ Game time runs 24× real time for insurance: a game day is a real minute. When y
 
 Experience from raids (above) and quests (Section 11) adds up to a **player level**, 1 to 60. `GameState.add_xp()` is the one place experience is added: it raises the level as the total crosses each threshold (several levels at once if need be, with one `level_changed(old, new)` signal), never lowers it, checks every trader's loyalty again (Section 10) and pays **50 Drip** a level gained (Section 6.7). The main menu profile shows "LEVEL 11 · 41,000 / 46,000 XP" with a thin bar toward the next level, the Character screen the level, the XP toward the next one and a bar, and the raid summary "Level 11 → 12" when a raid took you up. Trader loyalty levels 2–4 need player level 15, 25 and 35 (Section 10).
 
-The curve is 33,000 × ((level − 1) / 9)^1.68, rounded. It is calibrated on the real sources: a typical extracted raid earns 1,000–3,000 XP (a few Scav kills at 100, a PMC at 300, 20–40 items looted at 10, 300 for extracting, a point of interest or two; a boss 1,000 more), and the quests (Section 11) add 183,000 over a profile on every map (BEAR 183,000, USEC 183,500), 105,500–106,000 of it on the maps open today (Test Yard and Factory; the rest waits for its map). A quest gives 400 + 60 × the player level it really needs (its own, the one its loyalty levels need and its chain's), rounded to 100, half as much again for boss hunts, late-game quests and the faction lines' loyalty-gated last quests and three times for The Six: 500 for a first quest, 1,000 at level 10, 2,200 at level 30, 3,300 for a level-30 late-game one. With about 2,000 XP a raid and every quest done as soon as its level and chain allow (`tests/quest_content_test.gd` works this table out from the data, BEAR's line, and checks it):
+The curve is 33,000 × ((level − 1) / 9)^1.68, rounded. It is calibrated on the real sources: a typical extracted raid earns 1,000–3,000 XP (a few Scav kills at 100, a PMC at 300, 20–40 items looted at 10, 300 for extracting, a point of interest or two; a boss 1,000 more), and the quests (Section 11) add 186,500 over a profile on every map (BEAR 186,500, USEC 187,000), 109,000–109,500 of it on the maps open today (Test Yard and Factory; the rest waits for its map). A quest gives 400 + 60 × the player level it really needs (its own, the one its loyalty levels need and its chain's), rounded to 100, half as much again for boss hunts, late-game quests and the faction lines' loyalty-gated last quests and three times for The Six: 500 for a first quest, 1,000 at level 10, 2,200 at level 30, 3,300 for a level-30 late-game one. With about 2,000 XP a raid and every quest done as soon as its level and chain allow (`tests/quest_content_test.gd` works this table out from the data, BEAR's line, and checks it):
 
 | Level | Total XP | Raids, today's maps | Raids, every map |
 |---|---|---|---|
 | 2 | 800 | 1 | 1 |
 | 5 | 8,450 | 1 | 1 |
 | 10 | 33,000 | 7 | 7 |
-| 15 | 69,500 | 18 | 17 |
+| 15 | 69,500 | 17 | 16 |
 | 20 | 116,000 | 34 | 25 |
-| 25 | 171,000 | 60 | 44 |
-| 30 | 236,000 | 92 | 67 |
-| 35 | 308,000 | 114 | 83 |
-| 40 | 388,000 | 146 | 111 |
-| 50 | 569,000 | 232 | 193 |
-| 60 | 777,000 | 336 | 297 |
+| 25 | 171,000 | 59 | 42 |
+| 30 | 236,000 | 90 | 66 |
+| 35 | 308,000 | 112 | 81 |
+| 40 | 388,000 | 144 | 110 |
+| 50 | 569,000 | 230 | 192 |
+| 60 | 777,000 | 334 | 296 |
 
 Loyalty levels 2–4 need player level 15, 25 and 35 (Section 10). The model is generous: hand-ins need finds, so a real profile takes longer than it says, most of all at the start (level 5 "within the first raid" is two dozen intro quests done at once). Quests stay under a third of the XP to level 50 and under a quarter of level 60's. Level 60, the top, takes 777,000 XP: about 300 good raids with every map open, nearly 340 today. Nothing opens past level 40 (quest gates stop at 40, loyalty at 35, the flea market and quick-buy cards earlier; only the flea market's listing slots keep growing, one every five levels, 12 at 60), so the last twenty levels are for the long haul and the character screen; the curve is the same formula carried on, so no level up to 50 moved.
 
@@ -1262,6 +1262,111 @@ The shelf and collection screens list the bonuses on, and so does the hideout's 
 | Scorched Earth | Obsidian | Knife | Epic | Every knife | hex |
 | Scorched Earth | Cactus | Sticker | Rare | Any item with a sticker slot | solid |
 
+### 6.8 Lottery tickets *(tune: `data/config/lottery.json`, `data/items/tickets/`, `data/loot_tables/lottery_tickets.tres`)*
+
+Scratch-off lottery tickets are loot: found in raids, never sold by a trader or on the flea market, and scratched outside a raid for a prize. Five tickets, one per tier the request named (no Ultra Rare ticket): **Lucky Scratch** (Common), **Silver Rush** (Uncommon), **Gold Jackpot** (Rare), **Diamond Fortune** (Epic) and **Mythic Million** (Legendary). Each is a 1×1 item of its own category, **Lottery tickets** (`"ticket"`: like figures, no "anything" loot table rolls one; the stash filter and the Type sort list it before barter goods), 0.01 kg, stacking to 10, with an icon drawn in code (a card in its own colours under a border in its rarity's colour, a row of scratch panels and its motif: a clover, a lightning bolt, gold bars, a diamond, a crown) and, on the ground, a flat card in its colours. Every ticket item is an unscratched one: a scratched ticket is gone.
+
+**Where they drop.** The gas station counter, the store shelf (the convenience stores), the chest of drawers, jackets and Scav bodies (their loot) each have a **side roll**: after the container's own items, a chance of one ticket (`extra_chance`, `extra_table` on the `LootTable`): gas station 15%, store shelf 12%, jacket 8%, drawer 6%, Scav body 5%. The ticket's tier is rolled from `lottery_tickets.tres` like any loot of that rarity, with the map's and the zone's multipliers: 58% Lucky Scratch, 26% Silver Rush, 13% Gold Jackpot, 2.6% Diamond Fortune and 0.53% Mythic Million (Lab Zero doubles the last two), so about one gas station in 1,300 holds a Mythic Million. A ticket you carry out is found in raid like any loot.
+
+**Prize tables.** Each ticket has its own table in `data/config/lottery.json`: its panels and weighted prizes of six kinds: **nothing**; **roubles** (an amount, or a range in steps of 100); **Drip**; an **item** (a named one, or picked by rarity and category, group or tag among the items found as loot, by loot weight: never a quest item, figure or ticket); **free spins** banked on the slot machine (Section 6.7; separate from the Oddities set's daily spin); and a **skin** of a rarity (from the machine's pool and season, with its wear; a duplicate pays its rarity's Drip back as on the machine; the machine's pity counter, rolls and spin count never move). Higher tiers have fewer blanks (50% down to 22%) and bigger prizes; Mythic Million has a 0.5% chance of a Legendary skin and a 0.5% chance of 10,000,000 roubles. `LotteryTable.problems()` checks the file when the items load: the kinds, weights, keys, amounts and ranges, rarities, that every item exists and every pick matches something, that every ticket item has a table, the panels (3–12), that each tier pays more on average than the one below, and the economy rule below. The tables, with what each ticket pays on average (roubles, and items at the best trader's top-loyalty price; the lottery suite checks DESIGN.md has them as the data has them):
+
+| Ticket | Rarity | Panels | Value | Sells for (best) | Pays on average (roubles and items) | Sells for / pays | Wins | Drip, spins, skins on average |
+|---|---|---|---|---|---|---|---|---|
+| Lucky Scratch | Common | 3 (3 × 1) | RUB 5,500 | RUB 3,245 | RUB 4,993 | 65% | 50.0% | 0.6 Drip, 0.01 spins, 0.5% skin |
+| Silver Rush | Uncommon | 4 (2 × 2) | RUB 15,000 | RUB 8,850 | RUB 14,495 | 61% | 57.5% | 1.5 Drip, 0.02 spins, 1.5% skin |
+| Gold Jackpot | Rare | 6 (3 × 2) | RUB 45,000 | RUB 26,550 | RUB 41,514 | 64% | 62.5% | 3.6 Drip, 0.06 spins, 3.0% skin |
+| Diamond Fortune | Epic | 8 (4 × 2) | RUB 130,000 | RUB 76,700 | RUB 127,883 | 60% | 69.5% | 10.5 Drip, 0.12 spins, 4.0% skin |
+| Mythic Million | Legendary | 9 (3 × 3) | RUB 450,000 | RUB 265,500 | RUB 419,463 | 63% | 78.0% | 32.0 Drip, 0.5 spins, 5.0% skin |
+
+| Lucky Scratch: prize | Chance | Pays on average |
+|---|---|---|
+| Nothing | 50.0% | — |
+| RUB 3,000 | 16.0% | RUB 3,000 |
+| RUB 7,500 | 13.0% | RUB 7,500 |
+| RUB 15,000 | 8.0% | RUB 15,000 |
+| RUB 30,000-50,000 | 3.0% | RUB 40,000 |
+| RUB 150,000 | 0.5% | RUB 150,000 |
+| 15 Drip | 4.0% | — |
+| A Common barter good | 3.0% | RUB 4,550 |
+| An Uncommon valuable | 1.0% | RUB 25,175 |
+| 1 free spin | 1.0% | — |
+| A Common skin | 0.5% | — |
+
+| Silver Rush: prize | Chance | Pays on average |
+|---|---|---|
+| Nothing | 42.5% | — |
+| RUB 8,000 | 18.0% | RUB 8,000 |
+| RUB 20,000 | 14.0% | RUB 20,000 |
+| RUB 45,000 | 8.0% | RUB 45,000 |
+| RUB 80,000-120,000 | 3.0% | RUB 100,000 |
+| RUB 400,000 | 0.5% | RUB 400,000 |
+| 30 Drip | 5.0% | — |
+| An Uncommon barter good | 4.0% | RUB 21,575 |
+| A Rare jewelry item | 1.5% | RUB 52,813 |
+| 1 free spin | 2.0% | — |
+| An Uncommon skin | 1.5% | — |
+
+| Gold Jackpot: prize | Chance | Pays on average |
+|---|---|---|
+| Nothing | 37.5% | — |
+| RUB 20,000 | 18.0% | RUB 20,000 |
+| RUB 50,000 | 14.0% | RUB 50,000 |
+| RUB 120,000 | 9.0% | RUB 120,000 |
+| RUB 250,000-350,000 | 3.0% | RUB 300,000 |
+| RUB 1,000,000 | 0.5% | RUB 1,000,000 |
+| 60 Drip | 6.0% | — |
+| A Rare barter good | 4.0% | RUB 57,080 |
+| An Ultra Rare valuable | 2.0% | RUB 191,550 |
+| 2 free spins | 3.0% | — |
+| A Rare skin | 2.5% | — |
+| An Ultra Rare skin | 0.5% | — |
+
+| Diamond Fortune: prize | Chance | Pays on average |
+|---|---|---|
+| Nothing | 30.5% | — |
+| RUB 60,000 | 20.0% | RUB 60,000 |
+| RUB 150,000 | 15.0% | RUB 150,000 |
+| RUB 350,000 | 9.0% | RUB 350,000 |
+| RUB 800,000-1,000,000 | 3.0% | RUB 900,000 |
+| RUB 3,000,000 | 0.5% | RUB 3,000,000 |
+| 150 Drip | 7.0% | — |
+| An Ultra Rare valuable | 5.0% | RUB 191,550 |
+| Physical bitcoin | 2.0% | RUB 515,250 |
+| 3 free spins | 4.0% | — |
+| An Ultra Rare skin | 3.0% | — |
+| An Epic skin | 1.0% | — |
+
+| Mythic Million: prize | Chance | Pays on average |
+|---|---|---|
+| Nothing | 22.0% | — |
+| RUB 200,000 | 22.0% | RUB 200,000 |
+| RUB 500,000 | 16.0% | RUB 500,000 |
+| RUB 1,000,000 | 10.0% | RUB 1,000,000 |
+| RUB 2,000,000-3,000,000 | 4.0% | RUB 2,500,000 |
+| RUB 10,000,000 | 0.5% | RUB 10,000,000 |
+| 400 Drip | 8.0% | — |
+| An Epic valuable | 6.0% | RUB 434,125 |
+| A Legendary valuable | 1.5% | RUB 1,294,358 |
+| 10 free spins | 5.0% | — |
+| An Epic skin | 4.5% | — |
+| A Legendary skin | 0.5% | — |
+
+**Economy.** Tickets only come from raids: no trader sells one (their buy offers, Mole's worn stock and every barter's rewards; the lottery suite checks), and the flea market bans the category ("Lottery tickets can't go on the flea market"), so no ticket can be bought below what scratching it is worth. Selling one unscratched is the safe choice: a ticket sells for at most **70%** of the roubles and items scratching it pays on average (`max_sell_share`, checked by `problems()` and the suite: 60–65% today, still under 70% with the Collectors Shelf's 3% trader-price bonus), with the Drip, spins and skins on top. Auntie Zoya buys tickets (at her usual 50% + 3% a loyalty level) and Mole buys anything. Prize items are never found in raid (`FoundInRaid.Source.LOTTERY`), so a ticket can't be turned into a found-in-raid hand-in. A prize item with no room in the stash waits with the daily tasks' owed items (Section 11, Operations) and arrives once there's room (on loading, at a task reset, every second on the main menu, and at the next scratch).
+
+**Scratching.** Only outside a raid (the stash, LOADOUT, the inventory in the hideout's menus): SCRATCH in the examine panel; in a raid it's disabled with "Scratch it after the raid". It takes one ticket off the stack, rolls the card (seeded by the profile's lottery seed and the card's number: the same number always rolls the same card), keeps it as the open card and saves, all before the scratch screen opens (Section 16.6). The screen shows what was decided: a win puts the prize's symbol on three panels, a loss never shows three of a kind (40% of losses tease two of the ticket's top symbol). The prize is paid once, when the card is revealed, and saved; if the screen goes away first, or the game closes on it, the open card is paid when the screen is freed or on the next load (reopening can't re-roll it, and loading again can't pay it twice). Lifetime stats count the tickets scratched and the best win (CHARACTER, STATS).
+
+**Quests and barters.** Mole wants found-in-raid tickets with their coating on (Section 11) and four barters take tickets (Section 10). Examining a ticket shows its tier, "Unscratched", what it sells for and to whom, "Scratch it outside a raid to win a prize" and the needed-for line.
+
+### Design calls (E16)
+
+- **A category of its own** (`ticket`) rather than a tag: traders buy it by category (Auntie Zoya) and the flea market bans it by category, and no "anything" loot table rolls it.
+- **A side roll** per container instead of tickets in the tables' item lists: in an item list a gas station's only Epic and Legendary items would have been the two top tickets, one Mythic Million every 80 counters. The side roll keeps the container's own odds as they were and gives the tier by the usual rarity weights.
+- **Values and prizes**: tables first, then each ticket's value set so its best trader price is 60–65% of what scratching it pays on average in roubles and items (the 70% ceiling is the rule); Drip, spins and skins are the gambler's extra, worth nothing to a trader.
+- **Paid on reveal, not on scratching**: the prize lands when the card shows it (or, if the screen goes away first, when it does, or on the next load), so the screen never shows a win the profile already had; the card is saved first, so no reload re-rolls it. Esc before the card is revealed scratches it all (SCRATCH ALL); only once the prize is paid does it close.
+- **Owed items** share the daily tasks' list rather than a second one, delivered the same way.
+- **Banked spins** live on the machine (`GameState.cosmetics.banked`): a banked spin is a spin like any other (it rolls the next number and moves the pity counter); a skin won on a ticket moves neither.
+- **Mole's quest line** (he takes what nobody asks about, and his man "has a system"): three hand-ins of found-in-raid tickets of rising tiers.
+
 ## 7. Grid Inventory
 
 | Rule | Detail |
@@ -1745,7 +1850,7 @@ The reputation for LL4 is reachable with every trader but Mole (`tests/quest_con
 | The Broker | 6 (0.35) | 9 (0.40) | 0.29 / 0.32 | 0.30 |
 | Mole | — | — | — | His levels come from Scav karma instead (`"karma_levels"`) |
 
-(The Six adds 0.02 with every trader but Mole; it waits for every map.) So LL3 takes at most 6 barters on top of the quests before it (The Broker) and LL4 at most 18 (The Broker; Auntie Zoya and Stitch 13, Doc Vera 8, the other faction's trader 3, your own none), and the late-game quests that need LL3 and LL4 (Section 11) never wait for reputation that only they give. Money spent is the other half, and selling makes it reachable with every trader but Mole: sales count toward it, every trader but Mole has unlimited LL1 stock to spend the money on, and The Broker's dollars come from selling to him and from the exchange (changing money doesn't count; spending the dollars with him does; his 2.5M ₽ is about $17,900, about 2.6M ₽ of dollars bought at 145). `economy_test` models it (its money model section, checked against these numbers): a typical extracted raid's haul (the loot tables of 10 loose items, a crate, two jackets, a weapon box, a medical bag, a toolbox, a duffle bag, a filing cabinet, a PC and half a safe: about 26 items, averaged over 300 seeded raids) sold to whoever pays most brings about 574,000 ₽ (Bulat 23,000, Doc Vera 85,000, Auntie Zoya 128,000, Stitch 33,000, Tinker 32,000, The Broker 273,000) a raid (the jackets' lottery tickets included since E16, Section 6.8), the Broker's in dollars at 140. The Broker only opens at player level 10, about the 8th raid on today's maps (Section 2.2), so the model gives the first 7 raids to the others (about 468,000 ₽ a raid, his valuables mostly going to Mole at 30%). Each raid's sales count toward money spent with the buyer; then, from the starting 500,000 ₽, the money is spent with whoever is furthest from LL4 (Mole aside, The Broker once he's open). That gives every trader but Mole LL2's 750,000 ₽ after about 8 raids, LL3's 1.5M after 10 and LL4's 2.5M after 15 (LL2 waits for The Broker to open). The model leaves out the quest money (the quests open today pay about 5M ₽ and $6,800, every map's 9.2M ₽ and $8,200), which only brings these counts forward, and what raids cost (ammo, meds, lost gear), but the margin is wide: with only half of each raid's money left to spend it's 9, 13 and 22 raids, still well before the player levels they need (about 18, 60 and 114 raids on today's maps, Section 2.2), so the player level is what paces loyalty.
+(The Six adds 0.02 with every trader but Mole; it waits for every map.) So LL3 takes at most 6 barters on top of the quests before it (The Broker) and LL4 at most 18 (The Broker; Auntie Zoya and Stitch 13, Doc Vera 8, the other faction's trader 3, your own none), and the late-game quests that need LL3 and LL4 (Section 11) never wait for reputation that only they give. Money spent is the other half, and selling makes it reachable with every trader but Mole: sales count toward it, every trader but Mole has unlimited LL1 stock to spend the money on, and The Broker's dollars come from selling to him and from the exchange (changing money doesn't count; spending the dollars with him does; his 2.5M ₽ is about $17,900, about 2.6M ₽ of dollars bought at 145). `economy_test` models it (its money model section, checked against these numbers): a typical extracted raid's haul (the loot tables of 10 loose items, a crate, two jackets, a weapon box, a medical bag, a toolbox, a duffle bag, a filing cabinet, a PC and half a safe: about 26 items, averaged over 300 seeded raids) sold to whoever pays most brings about 574,000 ₽ (Bulat 23,000, Doc Vera 85,000, Auntie Zoya 128,000, Stitch 33,000, Tinker 32,000, The Broker 273,000) a raid (the jackets' lottery tickets included since E16, Section 6.8), the Broker's in dollars at 140. The Broker only opens at player level 10, about the 8th raid on today's maps (Section 2.2), so the model gives the first 7 raids to the others (about 468,000 ₽ a raid, his valuables mostly going to Mole at 30%). Each raid's sales count toward money spent with the buyer; then, from the starting 500,000 ₽, the money is spent with whoever is furthest from LL4 (Mole aside, The Broker once he's open). That gives every trader but Mole LL2's 750,000 ₽ after about 8 raids, LL3's 1.5M after 10 and LL4's 2.5M after 15 (LL2 waits for The Broker to open). The model leaves out the quest money (the quests open today pay about 5M ₽ and $6,800, every map's 9.2M ₽ and $8,200), which only brings these counts forward, and what raids cost (ammo, meds, lost gear), but the margin is wide: with only half of each raid's money left to spend it's 9, 13 and 22 raids, still well before the player levels they need (about 17, 59 and 112 raids on today's maps, Section 2.2), so the player level is what paces loyalty.
 
 ### Flea market *(tune: `data/config/flea.json`)*
 
@@ -1833,10 +1938,10 @@ What a quest unlocks is written on what it unlocks, by quest id: a barter's `que
 
 ### Quest lines
 
-119 quests (111 for each faction) in ten files, loaded in name order so a chain's earlier quests come first: one per trader (`01_bulat.json`, `02_vera.json`, `03_zoya.json`, `04_stitch.json`, `05_tinker.json`, `06_mole.json`, `07_broker.json`), then `08_collector.json`, `09_faction_lines.json` and `10_boss_hunts.json`. Every quest has a briefing and a turn-in line in its trader's voice (Section 10). Each chain mixes raid objectives with hand-ins, crafts, station upgrades, levels and loyalty. By trader: Bulat 26 (8 of them BEAR's), Doc Vera 16, Auntie Zoya 16, Stitch 15, Tinker 24 (8 USEC's), Mole 13, The Broker 9. 82 can be done on today's maps; 37 wait for a map.
+122 quests (114 for each faction) in ten files, loaded in name order so a chain's earlier quests come first: one per trader (`01_bulat.json`, `02_vera.json`, `03_zoya.json`, `04_stitch.json`, `05_tinker.json`, `06_mole.json`, `07_broker.json`), then `08_collector.json`, `09_faction_lines.json` and `10_boss_hunts.json`. Every quest has a briefing and a turn-in line in its trader's voice (Section 10). Each chain mixes raid objectives with hand-ins, crafts, station upgrades, levels and loyalty. By trader: Bulat 26 (8 of them BEAR's), Doc Vera 16, Auntie Zoya 16, Stitch 15, Tinker 24 (8 USEC's), Mole 16, The Broker 9. 85 can be done on today's maps; 37 wait for a map.
 
 - **Intro** (25, `"chain": "intro"`): 3–4 easy quests per trader on the Test Yard and Factory, the first available on a new profile (The Broker's once he's unlocked, from level 10), each teaching that trader's part of the game. Bulat: Scrap Run (hand-in), Yard Sweep (Scav kills and an extract), Flare Path (a found flare: unlocks the signal point), Last Ride Out (out through the signal point). Doc Vera: Shortage, Factory Walk (two points of interest, out through Gate 3), Clean Hands (build the Medstation, make two AI-2 kits), Carry Out (extract with a found Salewa). Auntie Zoya: Market Day (household goods pay), Shopkeeping (the corner shop and the west squat), Safe Harbour (unlocks the pier boat), Dead Drop (place cigarettes). Stitch: Textile, Measurements (the yard workshop and out), One Lamp (build the Lavatory, make two rolls of tape), Patchwork. Tinker: Gunsmith Part 0, Bench Time (Workbench 2, weapon parts), Signal Check (a quest marker). Mole: No Questions (anything, found or not), Under the Floor (the floor stash and out), Pest Control (two PMCs on the yard, survive). The Broker: Due Diligence, Discretion (the factory offices, two PMCs, survive), Samples.
-- **Mid-game** (44, `"mid"`): each chain goes on at levels 5–30, first on the open maps (Bulat: Clean Shot, Stock Take in the armory cage, Iron Receipts for an SVD; Doc Vera: Sanitary Standards, House Calls, Clinic Supplies, Trusted Hands; Auntie Zoya: A Word in His Ear, Paper Route, Distant Tapes; Stitch: Night Shift, Bad Seams, Hard Plates; Tinker: Server Room, Range Day, Generator Bunker, Long Barrel; Mole: Foreman's Stash; The Broker: Fine Print), then through Customs Yard, Woodland, Shoreline Resort and Lab Zero in that order, using their points of interest, extracts (the crossroads, the pier boat, the main elevator, the parking gate) and finds carried out (`extract_with`). Bulat, Doc Vera, Auntie Zoya, Stitch and Tinker have quests on all six maps; Mole (Test Yard, Factory, Woodland, Customs Yard) and The Broker (Factory, Customs Yard, Shoreline Resort, Lab Zero) on four.
+- **Mid-game** (47, `"mid"`): each chain goes on at levels 5–30, first on the open maps (Bulat: Clean Shot, Stock Take in the armory cage, Iron Receipts for an SVD; Doc Vera: Sanitary Standards, House Calls, Clinic Supplies, Trusted Hands; Auntie Zoya: A Word in His Ear, Paper Route, Distant Tapes; Stitch: Night Shift, Bad Seams, Hard Plates; Tinker: Server Room, Range Day, Generator Bunker, Long Barrel; Mole: Foreman's Stash, and his lottery line (Section 6.8): Small Change (level 5: three Lucky Scratch tickets, found in raid, coating on), Silver Lining (level 12: two Silver Rush and a Gold Jackpot) and The House Always Wins (level 22: a Diamond Fortune); The Broker: Fine Print), then through Customs Yard, Woodland, Shoreline Resort and Lab Zero in that order, using their points of interest, extracts (the crossroads, the pier boat, the main elevator, the parking gate) and finds carried out (`extract_with`). Bulat, Doc Vera, Auntie Zoya, Stitch and Tinker have quests on all six maps; Mole (Test Yard, Factory, Woodland, Customs Yard) and The Broker (Factory, Customs Yard, Shoreline Resort, Lab Zero) on four.
 - **Faction lines** (8 each, `"faction"`, Section 3): a quest with `"faction"` is seen only by that faction (`QuestLog.visible()`): the other faction's lists never show it, it can't be accepted ("For BEAR only"), a barter waiting for it is hidden and not counted in "N more barters at LL…" (`BarterTable.visible()`), and the items it asks for aren't "needed" for that faction. Every quest count goes by the quests you can see (`QuestLog.shown()`): quick-buy "tasks completed" (Section 16.6), Needed for, the needed-for icon; `QuickBuyTable.problems()` checks a card's task count is reachable by each faction that sees the card. BEAR (Bulat): Old Unit, Contractors, Ground Truth (Customs Yard), Radio Silence, Last Word (Factory; it was on Woodland, which has no scene yet, until E13), Cold Storage (Red Stars and USEC on the yard), Homecoming (the generator bunker, out through the cellars; a Bear assault rig), Red Star (level 32, Bulat LL3: an Altyn). USEC (Tinker): Contract Renewal, Hostile Contact, Site Survey (Shoreline Resort), Data Recovery, Clean Exfil, After Action (a Sentinel AR), Extraction Team (a marker in the overseer's office; Redut-T5), Company Man (level 32, Tinker LL3: a Hexgrid). Radio Silence and Data Recovery now follow Contractors and Hostile Contact, so the survey quests on closed maps are side branches. Last Word and Clean Exfil still end in a faction-only barter: Bulat's Tundra 47 kit and Tinker's Sentinel AR follow the barter rules (Section 10): an Uncommon valuable gives up to Rare, a Rare one Rare to Epic (the Sentinel, Ultra Rare: LL3); they ask for ×1.17 and ×1.08 what they give, and what they ask for sells for about 62% of what the rewards cost to buy.
 - **Boss hunts** (13, `10_boss_hunts.json`, Section 4.3): two per boss, from the trader with a grudge, rewarded with the boss's own kind of gear: Krane's Yard (Krane and a guard) and Drill and Ceremony (Krane with a headshot, survive; his Sentry helmet) for Bulat; Banked Fires (Matvei and his boiler house; his Tempest S12) and Stokers (four guards with a shotgun) for Tinker; Toll Unpaid (Varga; a Redut-T5) and Toll Men (four from 30 m) for Mole; Old Man of the Woods (Leshy; a Huntsman 700) and Trappers (a Lynx-T) for Stitch; Undertow (Reyes; her Halcyon B5) and Deckhands (four from 30 m, out on the pier boat; a Hexgrid) for Auntie Zoya; The Director (Varn; a Wasp PDW) and Custodians (four headshots; a Zabralo) for Doc Vera; then **The Six** (Bulat, level 40): every boss on its map, surviving each, for a Vulkan-6 helmet, 400,000 ₽ and 0.02 with every other trader.
 - **Late game** (13, `"late"`): from level 30 with a loyalty level 3 gate, then level 35–40 with LL4, at the end of each trader's open-map chain, paying the Epic and Legendary rewards: Old Debts (7.62x54R SNB), Safekeeping (Secure container Gamma; now level 30, after Old Debts) and The Full Ledger (two gold bars and 250,000 ₽ for 60 PPBS and 60 MAI rounds) for Bulat; Field Hospital (Medstation 3, two AFAKs, a defibrillator; two Surv12) and The Last Ward (a LEDX and two ophthalmoscopes; Phoenix) for Doc Vera; Favours Owed (an Attack 2 pack) and The Collector's Case (Secure container Kappa; now level 35, Auntie Zoya LL4) for Auntie Zoya; Heavy Set (Lavatory 3, two sewing kits, ceramic and resin; a Zabralo) and Masterwork (an Atlas) for Stitch; Masterpiece (Workbench 3, a server blade made there, a graphics card; a Longbow DMR and a 6-8x scope) and Leviathan (bolt-action PMC kills from 50 m, gyroscopes and cable; the Leviathan .338 with 30 AP rounds) for Tinker; Portfolio (two bitcoins; a Bulwark 249) and Final Offer (a field transmitter and a diamond necklace; a Blackjack 50 pack and a TSR rig) for The Broker.
@@ -1997,6 +2102,9 @@ Generated from the data (the quests suite checks this table matches it).
 | Foreman's Stash | Mole | Mid-game | Pest Control, level 10 | Reach Foreman's floor stash on Factory; Extract from Factory carrying Pre-war banknotes (found in raid) ×3 | RUB 55,000, 1,000 XP, +0.02 Mole, 25 Drip, Factory exit key |
 | Neighbours | Mole | Mid-game | Foreman's Stash, level 15, map not open yet (Woodland) | Place Vodka at Scav camp on Woodland; Survive and extract from Woodland | RUB 75,000, 1,300 XP, +0.01 Mole, 25 Drip, 2× Beef stew |
 | Crawlspace | Mole | Mid-game | Neighbours, level 18, map not open yet (Customs Yard) | Reach Smuggler's crawlspace on Customs Yard; Extract from Customs Yard carrying Banded dollars (found in raid) | RUB 87,000, 1,500 XP, +0.01 Mole, 25 Drip, Dorm room 114 key |
+| Small Change | Mole | Mid-game | No Questions, level 5 | Hand over Lucky Scratch (found in raid) ×3 | RUB 30,000, 700 XP, +0.02 Mole, 25 Drip, 2× Cigarettes |
+| Silver Lining | Mole | Mid-game | Small Change, level 12 | Hand over Silver Rush (found in raid) ×2; Hand over Gold Jackpot (found in raid) | RUB 70,000, 1,100 XP, +0.02 Mole, 25 Drip, Multitool |
+| The House Always Wins | Mole | Mid-game | Silver Lining, level 22 | Hand over Diamond Fortune (found in raid) | RUB 100,000, 1,700 XP, +0.02 Mole, 25 Drip, Antique gold coin |
 | Due Diligence | The Broker | Intro | A Word in His Ear | Hand over Encrypted military hard drive (found in raid); Hand over Secure flash drive (found in raid) | $ 600, 1,000 XP, +0.10 The Broker, 25 Drip, unlocks: A barter with The Broker: Zabralo-Sh body armor, Lynx-T helmet |
 | Discretion | The Broker | Intro | Due Diligence | Reach Offices on Factory; Kill PMCs on Factory ×2 (survive); Survive and extract from Factory | $ 250, 1,000 XP, +0.02 The Broker, 25 Drip, 50× 9x19 AP |
 | Samples | The Broker | Intro | Discretion | Hand over Banded dollars (found in raid) ×2; Hand over Vintage rangefinder camera (found in raid) | $ 450, 1,000 XP, +0.02 The Broker, 25 Drip, FAST high-cut helmet |

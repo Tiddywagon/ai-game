@@ -83,5 +83,48 @@
       {"type": "extract_with", "item": "dollar_bundle", "count": 1, "fir": true, "map": "customs_yard"}
     ],
     "rewards": {"roubles": 87000, "xp": 1500, "reputation": 0.01, "items": [{"item": "dorm_key", "count": 1}]}
+  },
+  {
+    "id": "mole_small_change",
+    "name": "Small Change",
+    "trader": "mole",
+    "chain": "mid",
+    "requires": ["mole_no_questions"],
+    "level": 5,
+    "description": "The kiosks on every corner sold scratch cards right to the end. Green ones, the cheap ones. Bring me three you found out there, coating on. Not scratched, not bought off some idiot. I know the difference.",
+    "success": "Three, all clean. You didn't peek. Good. Peeking is for amateurs.",
+    "objectives": [
+      {"type": "hand_in", "item": "ticket_lucky_scratch", "count": 3, "fir": true}
+    ],
+    "rewards": {"roubles": 30000, "xp": 700, "reputation": 0.02, "items": [{"item": "cigarettes", "count": 2}]}
+  },
+  {
+    "id": "mole_silver_lining",
+    "name": "Silver Lining",
+    "trader": "mole",
+    "chain": "mid",
+    "requires": ["mole_small_change"],
+    "level": 12,
+    "description": "Now the better cards. Two silver ones and one red-and-gold, found in a raid, unscratched. I have a man who buys them by the box. He thinks he has a system. Let him think it.",
+    "success": "He'll lose it all on these, you know. That's not my problem, and now it isn't yours.",
+    "objectives": [
+      {"type": "hand_in", "item": "ticket_silver_rush", "count": 2, "fir": true},
+      {"type": "hand_in", "item": "ticket_gold_jackpot", "count": 1, "fir": true}
+    ],
+    "rewards": {"roubles": 70000, "xp": 1100, "reputation": 0.02, "items": [{"item": "multitool", "count": 1}]}
+  },
+  {
+    "id": "mole_house_always_wins",
+    "name": "The House Always Wins",
+    "trader": "mole",
+    "chain": "mid",
+    "requires": ["mole_silver_lining"],
+    "level": 22,
+    "description": "The blue foil ones, the Diamond cards. They sold them behind the counter to people with too much money. Find me one in a raid, coating on, and I'll show you who really wins at this game.",
+    "success": "Never scratch it. Never. A card nobody has scratched is worth whatever the next fool believes. That's the whole trick.",
+    "objectives": [
+      {"type": "hand_in", "item": "ticket_diamond_fortune", "count": 1, "fir": true}
+    ],
+    "rewards": {"roubles": 100000, "xp": 1700, "reputation": 0.02, "items": [{"item": "gold_coin", "count": 1}]}
   }
 ]

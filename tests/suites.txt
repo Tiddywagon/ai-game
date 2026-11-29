@@ -12,3 +12,4 @@ quest_content
 skills
 operations
 cosmetics
+lottery

@@ -18,25 +18,27 @@ const SYMBOLS: Array[String] = ["coin", "bag", "crown", "drop", "crate", "gem", 
 ## A range of roubles is rolled in steps of this many.
 const ROUBLE_STEP := 100
 
-## Tests point it at a broken copy, then call reload().
-static var path := PATH
+## Tests point it at a broken copy: the next config() reads it (and they set it back after).
+static var config_path := PATH
 static var _data := {}
-static var _loaded := false
+## The file _data was read from ("": not read yet).
+static var _loaded_from := ""
 static var _pools := {}
 static var _expected := {}
 
 
-static func reload() -> void:
-	_data = {}
-	_loaded = false
-	_pools = {}
-	_expected = {}
+## Forgets what was read and worked out, so the next config() reads the file again. (Through a script
+## object from load(), call clear() rather than reload(): that name is the engine's own Script.reload().)
+static func clear() -> void:
+	_loaded_from = ""
 
 
 static func config() -> Dictionary:
-	if not _loaded:
-		_loaded = true
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	if _loaded_from != config_path:
+		_loaded_from = config_path
+		_pools = {}
+		_expected = {}
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(config_path)) if FileAccess.file_exists(config_path) else null
 		_data = parsed if parsed is Dictionary else {}
 	return _data
 
@@ -238,25 +240,25 @@ static func problems() -> Array[String]:
 	var found: Array[String] = []
 	var data := config()
 	if data.is_empty():
-		found.append("%s is missing or not a JSON object" % path)
+		found.append("%s is missing or not a JSON object" % config_path)
 		return found
 	for key: String in ["max_sell_share", "near_miss"]:
 		var value: Variant = data.get(key)
 		if not (value is float or value is int) or float(value) <= 0.0 or float(value) > 1.0:
-			found.append("%s: %s must be a number above 0, at most 1" % [path, key])
+			found.append("%s: %s must be a number above 0, at most 1" % [config_path, key])
 	var screen_block: Variant = data.get("screen")
 	if not screen_block is Dictionary or float(screen_block.get("brush", 0)) <= 0.0 or float(screen_block.get("reveal_share", 0)) <= 0.0 \
 			or float(screen_block.get("reveal_share", 0)) > 1.0:
-		found.append("%s: screen needs a brush above 0 and a reveal_share above 0, at most 1" % path)
+		found.append("%s: screen needs a brush above 0 and a reveal_share above 0, at most 1" % config_path)
 	if not data.get("tickets") is Dictionary or (data.tickets as Dictionary).is_empty():
-		found.append("%s: tickets must list a prize table per ticket" % path)
+		found.append("%s: tickets must list a prize table per ticket" % config_path)
 		return found
 	for data_item in ItemDB.all_items():
 		if is_ticket(data_item) and not tickets().has(data_item.id):
-			found.append("%s: ticket %s has no prize table" % [path, data_item.id])
+			found.append("%s: ticket %s has no prize table" % [config_path, data_item.id])
 	var previous := -1.0
 	for id in tickets():
-		var where := "%s: %s" % [path, id]
+		var where := "%s: %s" % [config_path, id]
 		if not ItemDB.has_item(id) or not is_ticket(ItemDB.get_item(id)):
 			found.append("%s isn't a ticket item (category \"ticket\")" % where)
 			continue
