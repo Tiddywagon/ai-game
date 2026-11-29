@@ -8,14 +8,14 @@ enum Kind { CONCRETE, WOOD, METAL, FLESH }
 
 ## Per kind: particle colour, count, speed range (m/s), lifetime (s) and gravity scale.
 const STYLES := {
-	Kind.CONCRETE: {"color": Color(1.0, 0.9, 0.62), "amount": 12, "speed": Vector2(2.0, 4.5), "lifetime": 0.32, "gravity": 0.6},
+	Kind.CONCRETE: {"color": Color(1.0, 0.9, 0.62), "amount": 14, "speed": Vector2(2.5, 5.5), "lifetime": 0.32, "gravity": 0.6},
 	Kind.WOOD: {"color": Color(0.55, 0.38, 0.2), "amount": 10, "speed": Vector2(2.0, 4.0), "lifetime": 0.4, "gravity": 1.0},
-	Kind.METAL: {"color": Color(1.0, 0.85, 0.45), "amount": 16, "speed": Vector2(3.5, 8.0), "lifetime": 0.28, "gravity": 0.8},
+	Kind.METAL: {"color": Color(1.0, 0.85, 0.45), "amount": 18, "speed": Vector2(4.0, 9.0), "lifetime": 0.28, "gravity": 0.8},
 	Kind.FLESH: {"color": Color(0.5, 0.04, 0.04), "amount": 12, "speed": Vector2(1.0, 2.5), "lifetime": 0.3, "gravity": 0.5},
 }
 ## Particles leave within this angle of the surface normal.
 const SPREAD_DEGREES := 40.0
-const PARTICLE_SIZE := Vector2(0.035, 0.07)
+const PARTICLE_SIZE := Vector2(0.05, 0.11)
 
 static var _mesh: BoxMesh
 static var _shrink: Curve
