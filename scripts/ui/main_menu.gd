@@ -171,6 +171,9 @@ func _check_insurance(delta: float) -> void:
 	if GameState.faction != GameState.Faction.NONE and GameState.raid.is_empty() and not Operations.is_current():
 		Operations.update()  # The day or week turned over while the menu was open.
 		SaveManager.save_game()
+	elif GameState.faction != GameState.Faction.NONE and GameState.raid.is_empty() and not GameState.operations.get("owed", []).is_empty() \
+			and Operations.deliver_owed() > 0:
+		SaveManager.save_game()  # Owed task rewards and lottery prizes, once the stash has room.
 	_ops_label.text = Operations.menu_text() if GameState.faction != GameState.Faction.NONE else ""
 	if GameState.faction == GameState.Faction.NONE:
 		_insurance_label.text = ""

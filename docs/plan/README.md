@@ -20,7 +20,7 @@ behaves; these files say what is left to build and how the work is done, so the 
 | E13 | Levels 1-60, skills that grow by use, lifetime stats, character screen: [E13_levels_skills.md](E13_levels_skills.md) (suite `tests/skills_test.gd`) | done |
 | E14 | Daily and weekly operational tasks: [E14_operations.md](E14_operations.md) (suite `tests/operations_test.gd`) | done |
 | E15 | Drip economy, cosmetic slot machine, skins, Cosmetics tab: [E15_drip_cosmetics.md](E15_drip_cosmetics.md) (suite `tests/cosmetics_test.gd`) | done |
-| E16 | Scratch-off lottery tickets: [E16_lottery_tickets.md](E16_lottery_tickets.md) (suite `tests/lottery_test.gd`) | next |
+| E16 | Scratch-off lottery tickets: [E16_lottery_tickets.md](E16_lottery_tickets.md) (suite `tests/lottery_test.gd`) | done |
 | | **The first batch (through E9) is complete**: every step is done and no known bug is open | |
 
 The tables the original requests referred to ("the 6 loadouts from the table", the barter table) never came

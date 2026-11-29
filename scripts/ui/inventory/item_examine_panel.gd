@@ -11,7 +11,9 @@ extends PanelContainer
 ## (TAKE OFF out of raid); upgradable gear its level, and out of raid UPGRADE opens GearUpgradePanel.
 ## Meds, stims, food and drink (DESIGN.md §13.7) show what they treat, their HP pool or uses left, use
 ## time, energy and hydration and their effects and side effects; USE uses one (in a raid: on you,
-## over its use time; out of raid: food and drink only). Disabled, its tooltip says why.
+## over its use time; out of raid: food and drink only). Disabled, its tooltip says why. A lottery ticket
+## (DESIGN.md §6.8) shows its tier, "Unscratched", what it sells for and to whom and "Scratch it outside a
+## raid to win a prize", and SCRATCH in USE's place (in a raid: disabled, "Scratch it after the raid").
 ## Barter goods and valuables show their group and tags (DESIGN.md §6.5). Anything a quest, hideout
 ## upgrade, barter, craft or gear upgrade takes shows "Needed for" with a summary; hover it for the
 ## full list (ItemUses).
@@ -249,11 +251,13 @@ func show_item(examined: ItemInstance) -> void:
 		var reason := Selling.sell_block_reason(_sell_to, item)
 		_sell.disabled = reason != ""
 		_sell.tooltip_text = reason if reason != "" else "The best price among the traders who deal with you"
-	_use.visible = use_check.is_valid() and Consumables.is_consumable(data)
+	var ticket := LotteryTable.is_ticket(data)
+	_use.visible = use_check.is_valid() and (Consumables.is_consumable(data) or ticket)
+	_use.text = "SCRATCH" if ticket else "USE"
 	if _use.visible:
 		var reason: String = use_check.call(item)
 		_use.disabled = reason != ""
-		_use.tooltip_text = reason if reason != "" else "Takes %.1f s" % Consumables.use_time(data)
+		_use.tooltip_text = reason if reason != "" else ("Scratch one: drag over the panels to win a prize" if ticket else "Takes %.1f s" % Consumables.use_time(data))
 	_hotkey.visible = can_set_hotkey and Player.hotkey_usable(data)
 	if _hotkey.visible:
 		_hotkey.select(GameState.hotkey_of(data.id) + 1)
@@ -508,6 +512,8 @@ static func stat_lines(examined: ItemInstance) -> Array:
 		lines.append(["Value", UiFormat.money(examined.value())])
 	if data.max_stack > 1:
 		lines.append(["Stack", "%d / %d" % [examined.count, data.max_stack]])
+	if LotteryTable.is_ticket(data):
+		lines.append_array(Lottery.item_lines(examined))
 	if data.group != "":
 		lines.append(["Group", data.group])
 	if not data.tags.is_empty():

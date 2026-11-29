@@ -18,6 +18,9 @@ extends MenuScreen
 ## raid the player uses it over its use time (the header shows progress; the game goes on); out of
 ## raid food and drink go straight to the profile's energy and hydration. The header shows both, and
 ## hovering a food or drink previews what one use would do under them ("Crackers: Energy 62 → 77 (+15)  ·  ...").
+## A lottery ticket has SCRATCH there instead (DESIGN.md §6.8): out of raid it takes one ticket, rolls and
+## saves its card and opens the scratch screen (ScratchScreen) in %Overlay, a modal: trap_focus() keeps the
+## keys and the controller inside it, and Esc goes to it; in a raid SCRATCH says to scratch it after.
 ## Ctrl-click quick-moves an item to the stash (or the container or body being searched), or back onto
 ## you from there. Pressing 1-5 over a med, stim, food, drink, grenade or flare puts it on that hotkey.
 ## Every device works it (DESIGN.md §17.1): on touch, a finger is the mouse (tap, drag and drop),
@@ -167,7 +170,7 @@ func _update_stash_title() -> void:
 ## True when the controller cursor may work the screen (nothing open over the grids, and the filter bar
 ## doesn't have the keys).
 func cursor_allowed() -> bool:
-	if _examine.visible or get_node_or_null("WeaponModScreen") or (%FilterBar as StashFilterBar).has_focus_inside():
+	if _examine.visible or get_node_or_null("WeaponModScreen") or (%FilterBar as StashFilterBar).has_focus_inside() or scratch_open():
 		return false
 	var upgrade_panel := %Overlay.get_node_or_null("GearUpgradePanel") as GearUpgradePanel
 	return not (upgrade_panel and upgrade_panel.visible)
@@ -268,6 +271,13 @@ func _update_loot_title() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	var scratch := scratch_screen()
+	if scratch:
+		# The scratch card has the screen: Esc / B or Tab is its (scratch it all, or close once paid).
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause") or event.is_action_pressed("toggle_inventory"):
+			scratch.call("_on_cancel")
+			get_viewport().set_input_as_handled()
+		return
 	var filter_bar := %FilterBar as StashFilterBar
 	if filter_bar.visible and filter_bar.has_focus_inside():
 		# Typing a search (or picking with a controller): keys are for the bar; Esc / B leaves it first.
@@ -469,8 +479,12 @@ func unload(gun: ItemInstance) -> void:
 
 
 ## Uses a med, stim, food or drink: in a raid, the player starts using it (the examine panel closes);
-## out of raid, food and drink feed the profile at once (and the game is saved).
+## out of raid, food and drink feed the profile at once (and the game is saved). A lottery ticket is
+## scratched (open_scratch()).
 func use_item(item: ItemInstance) -> void:
+	if Lottery.is_ticket(item):
+		open_scratch(item)
+		return
 	if user:
 		if user.start_use(item):
 			_examine.close()
@@ -503,7 +517,61 @@ func assign_hotkey(item: ItemInstance, index: int) -> bool:
 	return true
 
 
+## Scratches one of the tickets `ticket` (out of raid, from the stash or what you carry): its card is
+## rolled and saved (Lottery.scratch()), then the scratch screen opens over everything as a modal. Null
+## (and the reason shown) if it can't be scratched.
+func open_scratch(ticket: ItemInstance) -> ScratchScreen:
+	var holder := _holder_of(ticket)
+	var reason := Lottery.scratch_block_reason(ticket, holder)
+	if reason != "":
+		_show_use_message(reason)
+		return null
+	var card := Lottery.scratch(ticket, holder)
+	_examine.close()
+	inventory.changed.emit()
+	var screen := ScratchScreen.create(card)
+	%Overlay.add_child(screen)
+	trap_focus(true, screen)
+	screen.closed.connect(func() -> void:
+		trap_focus(false, screen)
+		_on_inventory_changed()
+		if stash:
+			stash.changed.emit())  # A prize item in the stash.
+	return screen
+
+
+## The scratch screen while it's open, else null.
+func scratch_screen() -> ScratchScreen:
+	var screen := %Overlay.get_node_or_null("ScratchScreen") as ScratchScreen
+	return screen if screen and not screen.is_queued_for_deletion() else null
+
+
+func scratch_open() -> bool:
+	return scratch_screen() != null
+
+
+## While a modal panel is open (`on`: the scratch card, LOADOUT's auto-equip summary and quick-buy dialog;
+## `keep` is it, or its shade, in %Overlay), nothing under it takes the keyboard or controller focus: the
+## screen's own content and the rest of %Overlay are FOCUS_BEHAVIOR_DISABLED, so the arrows, Tab and the
+## d-pad only move between its buttons. Off gives the focus back.
+func trap_focus(on: bool, keep: Control) -> void:
+	var behavior := Control.FOCUS_BEHAVIOR_DISABLED if on else Control.FOCUS_BEHAVIOR_INHERITED
+	for child in get_children() + %Overlay.get_children():
+		if child is Control and child != %Overlay and child != keep:
+			(child as Control).focus_behavior_recursive = behavior
+
+
+## The grid holding `item`: on the character, else in the stash (null for neither).
+func _holder_of(item: ItemInstance) -> InventoryGrid:
+	var holder := inventory.holder_of(item)
+	if holder == null and stash:
+		holder = stash.find_holder(item)
+	return holder
+
+
 func _use_reason(item: ItemInstance) -> String:
+	if Lottery.is_ticket(item):
+		return Lottery.scratch_block_reason(item, _holder_of(item)) if stash or user else "Can't be scratched here"
 	if user:
 		return user.use_block_reason(item)
 	return Consumables.profile_block_reason(item) if stash else "Can't be used here"

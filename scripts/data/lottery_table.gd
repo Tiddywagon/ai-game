@@ -13,8 +13,9 @@ const KINDS: Array[String] = ["nothing", "roubles", "drip", "item", "spin", "ski
 const KIND_KEYS := {"nothing": [], "roubles": ["amount", "min", "max"], "drip": ["amount"], "item": ["item", "pick", "count"],
 	"spin": ["count"], "skin": ["rarity"]}
 const PICK_KEYS := ["rarity", "category", "group", "tag"]
-## Symbols drawn on the panels (ScratchScreen draws each). The last four are only ever decoys.
+## Symbols drawn on the panels (ScratchScreen draws each). The DECOYS are only ever decoys.
 const SYMBOLS: Array[String] = ["coin", "bag", "crown", "drop", "crate", "gem", "star", "mask", "clover", "horseshoe", "bell", "cherry"]
+const DECOYS: Array[String] = ["clover", "horseshoe", "bell", "cherry"]
 ## A range of roubles is rolled in steps of this many.
 const ROUBLE_STEP := 100
 
@@ -115,6 +116,20 @@ static func symbol(row: Dictionary) -> String:
 		"skin":
 			return "mask"
 	return ""
+
+
+## The symbols a ticket's panels may show: its prizes' symbols and the DECOYS (never a symbol for a prize
+## it doesn't have, so a Lucky Scratch never teases a crown).
+static func symbols_of(ticket_id: String) -> Array[String]:
+	var result: Array[String] = []
+	for row: Variant in prizes(ticket_id):
+		var each := symbol(row) if row is Dictionary else ""
+		if each != "" and not each in result:
+			result.append(each)
+	for each in DECOYS:
+		if not each in result:
+			result.append(each)
+	return result
 
 
 ## The items a row's "pick" can give: of its rarity, and its category, group or tag; worth something, found

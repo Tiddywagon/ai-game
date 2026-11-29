@@ -220,7 +220,7 @@ func tabs_allowed() -> bool:
 	if _typing_box() != null or (%FilterBar as StashFilterBar).has_focus_inside() or get_viewport().gui_is_dragging():
 		return false
 	if _examine.visible or get_node_or_null("WeaponModScreen") or not _windows.is_empty() or summary_open() or quick_buy.dialog_open() \
-			or %Overlay.get_node_or_null("SkinsScreen"):
+			or %Overlay.get_node_or_null("SkinsScreen") or scratch_open():
 		return false
 	var upgrade_panel := %Overlay.get_node_or_null("GearUpgradePanel") as GearUpgradePanel
 	return not (upgrade_panel and upgrade_panel.visible)
@@ -866,17 +866,6 @@ func _fit_summary() -> void:
 func _hide_summary() -> void:
 	_summary_shade.hide()
 	trap_focus(false, _summary_shade)
-
-
-## While a modal panel is open (`on`: the auto-equip summary, the quick-buy dialog; `keep` is its shade
-## in %Overlay), nothing under it takes the keyboard or controller focus: the screen's own content and the
-## rest of %Overlay are FOCUS_BEHAVIOR_DISABLED, so the arrows, Tab and the d-pad only move between its
-## buttons. Off gives the focus back.
-func trap_focus(on: bool, keep: Control) -> void:
-	var behavior := Control.FOCUS_BEHAVIOR_DISABLED if on else Control.FOCUS_BEHAVIOR_INHERITED
-	for child in get_children() + %Overlay.get_children():
-		if child is Control and child != %Overlay and child != keep:
-			(child as Control).focus_behavior_recursive = behavior
 
 
 ## The text of the summary's lines, in order (tests and tools).

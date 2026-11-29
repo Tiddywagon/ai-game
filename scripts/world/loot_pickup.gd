@@ -7,7 +7,8 @@ extends Node3D
 ## `spawn_chance` of the time. Inside a point of interest a rolled spot is one of the POI's spawn points
 ## instead (DESIGN.md §5.2): the POI decides whether it has anything this raid, and it rolls from the
 ## POI's focus items most of the time (PoiConfig.focus_share), with the POI's tier multipliers. Hidden
-## while out of sight, like enemies. A small box the size of the item, in its rarity colour, for now.
+## while out of sight, like enemies. A small box the size of the item, in its rarity colour, for now; a
+## lottery ticket is a flat card in its own colours (DESIGN.md §6.8).
 
 ## A set item, or "" to roll one from `loot_table`.
 @export var item_id := ""
@@ -40,6 +41,13 @@ func _ready() -> void:
 	material.albedo_color = Palette.rarity_color(item.data.rarity)
 	material.emission_enabled = true
 	material.emission = Palette.rarity_color(item.data.rarity) * 0.25
+	if LotteryTable.is_ticket(item.data):  # A flat card, face up, a little turned.
+		box.size = Vector3(0.16, 0.008, 0.24)
+		_mesh.position.y = 0.004
+		_mesh.rotation.y = 0.35
+		material.albedo_texture = item.data.get_icon()
+		material.albedo_color = Color.WHITE
+		material.emission = Color.from_string(str(item.data.stats.get("ticket", {}).get("face", "335544")), Color.BLACK) * 0.3
 	_mesh.material_override = material
 	add_child(_mesh)
 

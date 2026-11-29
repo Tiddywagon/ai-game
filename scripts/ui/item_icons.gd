@@ -2,7 +2,9 @@ class_name ItemIcons
 extends RefCounted
 ## Placeholder inventory icons (DESIGN.md §6.2, §7) until real art exists: a dark box tinted with the
 ## item's rarity colour, a border in that colour and a simple symbol for its category (a rifle, rounds,
-## a cross for meds...). Sized to the item's grid footprint, PIXELS_PER_CELL per cell. Follows the
+## a cross for meds...). A lottery ticket (DESIGN.md §6.8) is drawn as its card: its own face and accent
+## colours (its "ticket" stats) under a border in its rarity's colour, a title band, a row of panels with
+## the coating half scratched off one, and its motif. Sized to the item's grid footprint, PIXELS_PER_CELL per cell. Follows the
 ## colorblind palette; generated once per item and palette, then cached.
 
 const PIXELS_PER_CELL := 64
@@ -20,6 +22,8 @@ static func placeholder(item: ItemData) -> Texture2D:
 
 
 static func _draw_icon(item: ItemData, color: Color) -> Image:
+	if item.category == ItemData.Category.TICKET:
+		return _draw_ticket(item, color)
 	var size := item.size * PIXELS_PER_CELL
 	var image := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	image.fill(color.darkened(0.78))
@@ -100,6 +104,51 @@ static func _draw_icon(item: ItemData, color: Color) -> Image:
 			glyph.box(0.1, 0.25, 0.9, 0.9)  # A case.
 			glyph.clear(0.1, 0.42, 0.9, 0.46)
 			glyph.box(0.4, 0.12, 0.6, 0.25)  # Handle.
+	return image
+
+
+## A lottery ticket's card art, `rim` its rarity's colour.
+static func _draw_ticket(item: ItemData, rim: Color) -> Image:
+	var size := item.size * PIXELS_PER_CELL
+	var look: Dictionary = item.stats.get("ticket", {})
+	var face := Color.from_string(str(look.get("face", "335544")), Color(0.2, 0.4, 0.3))
+	var accent := Color.from_string(str(look.get("accent", "eedd66")), Color(0.95, 0.85, 0.4))
+	var image := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	var card := Rect2i(Vector2i(4, 9), size - Vector2i(8, 18))
+	image.fill_rect(card, rim)
+	image.fill_rect(card.grow(-2), face)
+	image.fill_rect(Rect2i(card.position + Vector2i(2, 2), Vector2i(card.size.x - 4, 10)), face.lightened(0.18))
+	image.fill_rect(Rect2i(card.position + Vector2i(8, 5), Vector2i(card.size.x - 16, 3)), accent)  # The title.
+	var panel := Vector2i(14, 14)
+	for i in 3:
+		var at := Vector2i(card.position.x + 6 + i * (panel.x + 3), card.position.y + 18)
+		image.fill_rect(Rect2i(at, panel), Color(0.96, 0.93, 0.84))
+		if i > 0:  # Still coated; the first is scratched to its symbol.
+			image.fill_rect(Rect2i(at, panel), Color(0.72, 0.74, 0.79))
+			if i == 1:
+				image.fill_rect(Rect2i(at + Vector2i(2, 6), Vector2i(7, 6)), Color(0.96, 0.93, 0.84))
+		else:
+			image.fill_rect(Rect2i(at + Vector2i(4, 4), Vector2i(6, 6)), accent.darkened(0.2))
+	var glyph := Glyph.new(image, Rect2(Vector2(card.position) + Vector2(card.size.x * 0.36, card.size.y * 0.66), Vector2(card.size.x * 0.28, card.size.y * 0.3)), accent)
+	match str(look.get("motif", "")):
+		"clover":
+			for spot: Vector2 in [Vector2(0.5, 0.25), Vector2(0.25, 0.5), Vector2(0.75, 0.5), Vector2(0.5, 0.75)]:
+				glyph.disc(spot.x, spot.y, 0.22, false)
+		"gem":
+			glyph.diamond(0.5, 0.5, 0.5)
+		"crown":
+			glyph.box(0.05, 0.45, 0.95, 0.95)
+			for x: float in [0.05, 0.4, 0.75]:
+				glyph.box(x, 0.1, x + 0.2, 0.5)
+		"bars":
+			glyph.box(0.0, 0.55, 0.45, 0.95)
+			glyph.box(0.55, 0.55, 1.0, 0.95)
+			glyph.box(0.28, 0.1, 0.72, 0.5)
+		_:
+			glyph.box(0.45, 0.0, 0.62, 0.55)  # A bolt.
+			glyph.box(0.3, 0.45, 0.7, 0.6)
+			glyph.box(0.38, 0.5, 0.55, 1.0)
 	return image
 
 

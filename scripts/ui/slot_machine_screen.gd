@@ -1,8 +1,8 @@
 class_name SlotMachineScreen
 extends MenuScreen
 ## The Drip slot machine (DESIGN.md §6.7, §16.1), opened from the Slot Machine's panel in the hideout. Three
-## reels behind a ring of lights; SPIN (100 Drip), SPIN ×10 (900) and FREE SPIN (the Oddities set's spin
-## a day); the pity counter ("Epic or better within 23 spins"), the season in the machine and the time it
+## reels behind a ring of lights; SPIN (100 Drip), SPIN ×10 (900), FREE SPIN (the Oddities set's spin
+## a day) and BANKED SPIN (free spins won on lottery tickets, DESIGN.md §6.8); the pity counter ("Epic or better within 23 spins"), the season in the machine and the time it
 ## has left, the Drip you have, and ODDS (every rarity's chance, the Drip a duplicate pays back, the wear
 ## bands). A spin is paid, rolled and saved first (Cosmetics.spin()); then the reels spin and stop one
 ## after another, ticking, with a thunk per reel and a sting by rarity (SlotSounds), the lights chasing and
@@ -42,6 +42,7 @@ var _status: Label
 var _spin: Button
 var _spin_ten: Button
 var _free: Button
+var _banked: Button
 var _skip: Button
 var _odds_button: Button
 var _odds: PanelContainer
@@ -162,9 +163,10 @@ func _machine() -> VBoxContainer:
 	_spin = _button("SpinButton", "SPIN  ·  %s" % UiFormat.drip(SkinTable.price(1)), func() -> void: spin(1))
 	_spin_ten = _button("SpinTenButton", "SPIN ×10  ·  %s" % UiFormat.drip(SkinTable.price(10)), func() -> void: spin(10))
 	_free = _button("FreeSpinButton", "FREE SPIN", func() -> void: spin(1, true))
+	_banked = _button("BankedSpinButton", "BANKED SPIN", func() -> void: spin(1, false, true))
 	_skip = _button("SkipButton", "SKIP", skip)
 	_odds_button = _button("OddsButton", "ODDS", func() -> void: _odds.visible = not _odds.visible)
-	for button: Button in [_spin, _spin_ten, _free, _skip, _odds_button]:
+	for button: Button in [_spin, _spin_ten, _free, _banked, _skip, _odds_button]:
 		buttons.add_child(button)
 	_pity = Label.new()
 	_pity.name = "Pity"
@@ -287,20 +289,25 @@ func refresh() -> void:
 	_free.visible = Figures.free_spins_a_day() > 0
 	_free.disabled = animating or Cosmetics.spin_block_reason(1, true) != ""
 	_free.text = "FREE SPIN  ·  %d left today" % Figures.free_spins_left()
+	_banked.visible = Cosmetics.banked_spins() > 0
+	_banked.disabled = animating or Cosmetics.spin_block_reason(1, false, true) != ""
+	_banked.text = "BANKED SPIN  ·  %d" % Cosmetics.banked_spins()
+	_banked.tooltip_text = "Free spins won on lottery tickets"
 	_skip.visible = animating
 	if not animating:
 		_status.text = block if block != "" else "Skins only change how things look."
 
 
-## Spins `count` times (`free`: today's free spin): paid, rolled and saved at once, then shown.
-func spin(count: int, free := false) -> void:
+## Spins `count` times (`free`: today's free spin; `banked`: one won on a lottery ticket): paid, rolled
+## and saved at once, then shown.
+func spin(count: int, free := false, banked := false) -> void:
 	if animating:
 		return
-	var reason := Cosmetics.spin_block_reason(count, free)
+	var reason := Cosmetics.spin_block_reason(count, free, banked)
 	if reason != "":
 		_status.text = reason
 		return
-	results = Cosmetics.spin(count, free)
+	results = Cosmetics.spin(count, free, banked)
 	var best := _best(results)
 	_plan(best)
 	animating = true

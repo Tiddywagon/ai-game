@@ -1,6 +1,6 @@
 extends "res://tests/test_base.gd"
 ## Menus and raids (needs a display): every screen of the main menu opens and closes through its
-## buttons (LOADOUT with AUTO-EQUIP and UNDO and its QUICK BUY tab buying a card, CHARACTER and its COLLECTION, HIDEOUT's plan and station panel (a build, fuel, handing over, a craft collected, a cosmetic), the Collectors Shelf's 3D SHELF (place, move and remove with the mouse, keys, touch and its buttons; zoom and pan) and COLLECTION, TRADERS with every
+## buttons (LOADOUT with AUTO-EQUIP and UNDO and its QUICK BUY tab buying a card and a lottery ticket scratched, CHARACTER and its COLLECTION, HIDEOUT's plan and station panel (a build, fuel, handing over, a craft collected, a cosmetic), the Collectors Shelf's 3D SHELF (place, move and remove with the mouse, keys, touch and its buttons; zoom and pan) and COLLECTION, TRADERS with every
 ## trader's tabs, a purchase and a sale, FLEA MARKET locked before level 15, then browsing, filtering,
 ## buying, listing, a sale and COLLECT, and opened from TRADERS, ENTER RAID up to the loadout check, SETTINGS), then a seeded PMC
 ## raid on each map and a Scav run joined mid-raid, with the AI on. A Logger counts every error the
@@ -251,11 +251,100 @@ func _loadout() -> void:
 	check(not (_find(screen, "QuickBuyShade") as Control).visible and gs.inventory.equipment.pistol != null
 		and gs.inventory.equipment.pistol.data.id == "pm_pistol" and gs.roubles < roubles, "CONFIRM buys it: the PM is on, the money paid")
 	gs.roubles = roubles  # The screens below count on the money they started with.
+	await _scratch_card(screen)
 	await _cosmetics_tab(screen)
 	(_find(screen, "TabLoadout") as Button).pressed.emit()
 	await frames(2)
 	check(_find(screen, "Columns").visible and not tab.visible, "LOADOUT is back")
 	await _close(screen, "CloseButton", "LOADOUT")
+
+
+## A lottery ticket scratched from the stash on LOADOUT (DESIGN.md §6.8): SCRATCH in the examine panel opens
+## the card (rolled and saved), a mouse drag over a panel uncovers it, the focus stays on the card, SCRATCH
+## ALL pays and shows the prize line, Esc closes it once paid; a second card: Esc before it's paid scratches
+## it all rather than closing.
+func _scratch_card(screen: Node) -> void:
+	section("SCRATCH CARD")
+	(_find(screen, "TabLoadout") as Button).pressed.emit()
+	await frames(2)
+	var lottery: GDScript = load("res://scripts/progression/lottery.gd")
+	var number := 0
+	while not (lottery.roll("ticket_gold_jackpot", number, load("res://scripts/progression/hideout_work.gd").now()).prize.kind == "roubles"):
+		number += 1
+	gs.lottery.cards = number
+	var ticket: RefCounted = item("ticket_gold_jackpot", 2)
+	gs.stash.add(ticket)
+	screen.examine(ticket)
+	await frames(2)
+	var use: Button = _find(screen, "UseButton")
+	check(use.visible and use.text == "SCRATCH" and not use.disabled, "a ticket's examine panel has SCRATCH")
+	var roubles: int = gs.roubles
+	use.pressed.emit()
+	await frames(3)
+	var card_screen: Node = _find(screen, "ScratchScreen")
+	check(card_screen != null and ticket.count == 1 and not gs.lottery.card.paid and int(gs.lottery.card.number) == number and gs.roubles == roubles,
+		"SCRATCH opens the card: one ticket taken, the card rolled and saved unpaid")
+	var card: Control = card_screen.card_view()
+	check(get_root().gui_get_focus_owner() == card, "the card has the focus")
+	var panel: Rect2 = card_screen.panel_rect(0)
+	var to_screen := card.get_global_transform()
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = to_screen * (panel.position + Vector2(6, 8))
+	get_root().push_input(press, true)
+	var y := 8.0
+	var left := true
+	while y < panel.size.y:
+		var motion := InputEventMouseMotion.new()
+		motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+		motion.position = to_screen * (panel.position + Vector2(panel.size.x - 6 if left else 6, y))
+		get_root().push_input(motion, true)
+		y += 14.0
+		left = not left
+		await frames(1)
+	press = press.duplicate()
+	press.pressed = false
+	get_root().push_input(press, true)
+	await frames(2)
+	check(card.is_revealed(0) and card_screen.revealed_count() >= 1 and not card_screen.paid, "dragging the mouse over the first panel scratches it off (%d of %d uncovered)" % [card_screen.revealed_count(), card.panel_count()])
+	for i in 4:
+		var tab := InputEventAction.new()
+		tab.action = &"ui_focus_next"
+		tab.pressed = true
+		get_root().push_input(tab, true)
+		await frames(1)
+		var owner: Control = get_root().gui_get_focus_owner()
+		if not (owner != null and card_screen.is_ancestor_of(owner)):
+			check(false, "Tab keeps the focus inside the card screen (it went to %s)" % (owner.name if owner else "nothing"))
+			break
+	check(card_screen.is_ancestor_of(get_root().gui_get_focus_owner()), "the focus stays inside the scratch screen")
+	(_find(card_screen, "ScratchAllButton") as Button).pressed.emit()
+	await frames(3)
+	var prize: Dictionary = gs.lottery.card.prize
+	check(card_screen.paid and card_screen.revealed_count() == card.panel_count() and gs.lottery.card.paid and gs.roubles == roubles + int(prize.amount),
+		"SCRATCH ALL uncovers every panel and pays %s" % prize.text)
+	check(card_screen.prize_line().begins_with("You win %s" % prize.text) and get_root().gui_get_focus_owner() == _find(card_screen, "CollectButton"),
+		"the prize line says it (%s) and COLLECT has the focus" % card_screen.prize_line())
+	var escape := InputEventAction.new()
+	escape.action = &"ui_cancel"
+	escape.pressed = true
+	get_root().push_input(escape, true)
+	await frames(3)
+	check(not is_instance_valid(card_screen) and is_instance_valid(screen) and _find(screen, "Columns").visible, "Esc closes the paid card, back on LOADOUT")
+	screen.examine(ticket)
+	await frames(2)
+	(_find(screen, "UseButton") as Button).pressed.emit()
+	await frames(3)
+	card_screen = _find(screen, "ScratchScreen")
+	get_root().push_input(escape, true)
+	await frames(3)
+	check(is_instance_valid(card_screen) and card_screen.paid and gs.lottery.card.paid and gs.stash.count_of("ticket_gold_jackpot") == 0,
+		"on an unpaid card Esc scratches it all and pays instead of closing")
+	(_find(card_screen, "CollectButton") as Button).pressed.emit()
+	await frames(3)
+	check(not is_instance_valid(card_screen), "COLLECT / CLOSE closes it")
+	gs.roubles = roubles
 
 
 ## LOADOUT's COSMETICS tab (DESIGN.md §6.7): the character and the gear listed, a gun picked, a skin from

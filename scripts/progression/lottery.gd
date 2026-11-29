@@ -79,6 +79,7 @@ static func scratch(item: ItemInstance, holder: InventoryGrid) -> Dictionary:
 	if scratch_block_reason(item, holder) != "":
 		return {}
 	settle()
+	Operations.deliver_owed()
 	var ticket := item.data.id
 	var fir := item.fir
 	if item.count > 1:
@@ -139,8 +140,8 @@ static func roll(ticket_id: String, number: int, time: float) -> Dictionary:
 
 
 ## The panels of `card`: a win shows its prize's symbol on three of them, a loss never three of a kind (and
-## on LotteryTable.near_miss() of losses, two of the card's top symbol). The other panels show decoys, at
-## most two of each.
+## on LotteryTable.near_miss() of losses, two of the card's top symbol). The other panels show decoys from
+## the ticket's own symbols (LotteryTable.symbols_of()), at most two of each.
 static func _panels(rng: RandomNumberGenerator, ticket_id: String, card: Dictionary) -> Array:
 	var grid := LotteryTable.panels(ticket_id)
 	var count := grid.x * grid.y
@@ -163,7 +164,7 @@ static func _panels(rng: RandomNumberGenerator, ticket_id: String, card: Diction
 			symbols[order[i]] = top
 		used[top] = 2
 		taken = 2
-	var decoys: Array = Array(LotteryTable.SYMBOLS).filter(func(each: String) -> bool: return each != str(prize.get("symbol", "")))
+	var decoys: Array = LotteryTable.symbols_of(ticket_id).filter(func(each: String) -> bool: return each != str(prize.get("symbol", "")))
 	for i in range(taken, count):
 		var choices: Array = decoys.filter(func(each: String) -> bool: return int(used.get(each, 0)) < 2)
 		var picked: String = choices[rng.randi_range(0, choices.size() - 1)]
@@ -231,7 +232,7 @@ static func prize_text(prize: Dictionary) -> String:
 			return (data.display_name if data else "?") + (" ×%d" % int(prize.count) if int(prize.get("count", 1)) > 1 else "")
 		"spin":
 			var spins := int(prize.get("count", 1))
-			return "%d free spin%s on the slot machine" % [spins, "" if spins == 1 else "s"]
+			return "%d free spin%s" % [spins, "" if spins == 1 else "s"]
 		"skin":
 			var skin := SkinTable.find(str(prize.get("skin", "")))
 			return "%s skin: %s (%s)" % [Palette.RARITY_NAMES[int(prize.get("rarity", 0))], str(skin.get("name", "?")), SkinTable.wear_name(float(prize.get("wear", 0.0)))]
@@ -333,7 +334,9 @@ static func item_lines(item: ItemInstance) -> Array:
 	lines.append(["Ticket", "%s tier  ·  Unscratched  ·  %d panels" % [Palette.RARITY_NAMES[item.data.rarity], grid.x * grid.y]])
 	var trader := Selling.best_trader(item)
 	if trader != "":
-		lines.append(["Sells for", "%s at %s" % [UiFormat.money(Selling.price(trader, item), Selling.currency(trader)), TraderTable.display_name(trader)]])
+		var one := ItemInstance.create(item.data.id) if item.count > 1 else item
+		lines.append(["Sells for", "%s%s at %s" % [UiFormat.money(Selling.price(trader, one), Selling.currency(trader)), " each" if item.count > 1 else "",
+			TraderTable.display_name(trader)]])
 	lines.append(["Prize", "Scratch it outside a raid to win a prize"])
 	return lines
 

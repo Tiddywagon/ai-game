@@ -105,6 +105,9 @@ static func tooltip(item: ItemInstance) -> String:
 		lines.append("Durability %.1f / %.1f" % [item.durability, item.max_durability])
 	elif item.is_armor():
 		lines.append("Class %d  ·  durability %.1f / %.1f" % [int(item.data.stats["class"]), item.durability, item.max_durability])
+	if LotteryTable.is_ticket(item.data):
+		for line: Array in Lottery.item_lines(item):
+			lines.append(str(line[1]))
 	var preview := Consumables.preview_text(item.data) if Consumables.is_consumable(item.data) else ""
 	if preview != "":
 		lines.append(preview + (" a use" if Consumables.max_charges(item.data) > 1.0 else ""))
