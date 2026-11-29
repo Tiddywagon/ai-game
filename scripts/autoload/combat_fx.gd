@@ -350,7 +350,7 @@ func make_glow_mesh(body: Node3D) -> MeshInstance3D:
 	if overlay == null:
 		return null
 	overlay.name = "TellGlow"
-	overlay.transform = overlay.transform.scaled_local(Vector3.ONE * 1.06)
+	overlay.transform = overlay.transform.scaled_local(Vector3.ONE * 1.15)  # A halo round the body.
 	overlay.material_override = _glow_material
 	return overlay
 

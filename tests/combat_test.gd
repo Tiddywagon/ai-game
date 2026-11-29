@@ -1123,6 +1123,8 @@ func _flip_cover() -> void:
 	check(stopped.hit == null and absf(stopped.position.z - board.global_position.z) < 0.2 and prop.hits_taken == 1, "a round (%.0f penetration) stops at it: hit %d of %d" % [ammo.stats.penetration, prop.hits_taken, prop.max_hits()])
 	var through: RefCounted = await shoot(shooter, Vector3.BACK, "ammo_545_bs", "ak_74n", 0.6)
 	check(through.passed_through == 1 and through.position.z > 0.5 and prop.hits_taken == 2, "a strong round (%.0f) goes through, weaker, and still counts a hit" % strong.stats.penetration)
+	var fresh: Color = load("res://scripts/world/cover_box.gd").COLORS[0]
+	check(prop._board_material.albedo_color.v < fresh.v, "the board darkens as its hits run out (%.2f from %.2f)" % [prop._board_material.albedo_color.v, fresh.v])
 	flipper.enter_cover(on_board[0])
 	for i in prop.max_hits() - 1 - prop.hits_taken:
 		projectiles.fire(shooter, origin, Vector3.BACK, ammo, origin, gun, 1.0, false)

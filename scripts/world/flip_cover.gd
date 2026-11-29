@@ -6,7 +6,8 @@ extends Node3D
 ## away from whoever flipped it (the nearest of its four sides). The flipped board is a wood CoverBox,
 ## so CoverSystem makes cover spots along it (roll-into-cover and the AI use it) and rounds are
 ## stopped by it, or pass through weaker by the wood rules (Projectiles). Every round that strikes it,
-## upright or flipped, counts one of its hits (data/config/flip_cover.json); after the last it breaks:
+## upright or flipped, counts one of its hits (data/config/flip_cover.json), the board darkening as they
+## run out; after the last it breaks:
 ## splinters, a few planks of debris on the floor (nothing that stops anyone), its cover spots go and
 ## whoever was in cover there is out. An AI PMC with no cover in a fight may flip one (Bot).
 ## Placed by data at raid start (spawn_for_map(), RaidLevel), after the navigation mesh is baked: the
@@ -32,6 +33,8 @@ var flipped_by: Actor
 var board: CoverBox
 
 var _upright: StaticBody3D
+## The board's own copy of the wood material, darkened as it takes hits.
+var _board_material: StandardMaterial3D
 var _debris: Array[MeshInstance3D] = []
 
 static var _data: Dictionary = {}
@@ -184,6 +187,11 @@ func flip(by: Actor, from := Vector3.INF) -> bool:
 	_upright.collision_layer = 0
 	_upright = null
 	add_child(board)
+	_board_material = CoverBox._material_for(CoverBox.CoverMaterial.WOOD).duplicate()
+	for child in board.get_children(true):
+		if child is MeshInstance3D:
+			child.material_override = _board_material
+	_show_wear()
 	is_flipped = true
 	flipped_by = by
 	remove_from_group("interactables")
@@ -201,6 +209,14 @@ func struck() -> void:
 	hits_taken += 1
 	if hits_taken >= max_hits():
 		break_apart()
+	else:
+		_show_wear()
+
+
+## The board darkens toward charred as its hits run out, so you can see how much it has left.
+func _show_wear() -> void:
+	if _board_material:
+		_board_material.albedo_color = CoverBox.COLORS[CoverBox.CoverMaterial.WOOD].lerp(Color(0.2, 0.13, 0.08), float(hits_taken) / max_hits())
 
 
 ## Breaks it: splinters, debris on the floor, its cover spots go and anyone in cover at it is out.
