@@ -168,7 +168,8 @@ func set_stance(speed_ratio: float, sprinting: bool, rolling: bool, aim_blend: f
 ## (burst_pending()): the holder calls this again with `continuing` for each. `extra_spread` is the
 ## shooter's own aim error in degrees. The shot's rounds leave as projectiles in the gun's spread
 ## pattern (pattern()). Returns true if a round went off.
-func pull_trigger(shooter: Actor, origin: Vector3, target: Vector3, extra_spread: float, continuing := false) -> bool:
+func pull_trigger(shooter: Actor, origin: Vector3, target: Vector3, extra_spread: float, continuing := false,
+		speed_scale := 1.0, size_scale := 1.0) -> bool:
 	if not has_gun() or is_reloading or is_clearing or on_hold or _cooldown > 0.0:
 		return false
 	var mode := data.fire_mode()
@@ -205,9 +206,9 @@ func pull_trigger(shooter: Actor, origin: Vector3, target: Vector3, extra_spread
 	var directions := pattern(direction, pellets, kind, arc, pellet_spread)
 	for i in directions.size():
 		var first := i == 0
-		var speed_scale := 1.0 - ProjectileTable.line_step() * i if kind == "line" else 1.0
+		var line_scale := 1.0 - ProjectileTable.line_step() * i if kind == "line" else 1.0
 		Projectiles.fire(shooter, origin, directions[i], ammo, muzzle.global_position, data,
-			damage_multiplier if first else 1.0, first, firing_trick_shot and first, maxf(speed_scale, 0.3))
+			damage_multiplier if first else 1.0, first, firing_trick_shot and first, maxf(line_scale, 0.3) * speed_scale, size_scale)
 	recoil_kick += WeaponStats.kick(data, _rng) * ammo_recoil(ammo) * (1.0 - clampf(recoil_control, 0.0, 1.0)) * recoil_multiplier
 	shot_bloom = minf(shot_bloom + data.bloom_per_shot, data.max_bloom)
 	_since_shot = 0.0
@@ -223,6 +224,29 @@ func pull_trigger(shooter: Actor, origin: Vector3, target: Vector3, extra_spread
 		is_jammed = true
 		_burst_left = 0
 		jammed.emit()
+	return true
+
+
+## An enemy pattern's volley (EnemyGunner, DESIGN.md §4.5): ONE round from the magazine sends a
+## projectile along each of `directions` from `origin`, each with the round's damage × `damage_scale`
+## and its speed and size × `speed_scale` and `size_scale` (the pattern's shape sets where they go: no
+## recoil or spread is added). The shot is heard once. False (nothing fired) if the gun can't fire now:
+## no gun, reloading, clearing a jam, held for a roll, empty, jammed or missing a part. The gun's own
+## fire rate doesn't limit volleys (the pattern's rate does).
+func fire_volley(shooter: Actor, origin: Vector3, directions: Array[Vector3], speed_scale := 1.0, size_scale := 1.0, damage_scale := 1.0) -> bool:
+	if not has_gun() or is_reloading or is_clearing or on_hold or rounds == 0 or is_jammed or data.missing_part != "" or directions.is_empty():
+		return false
+	rounds -= 1
+	for i in directions.size():
+		Projectiles.fire(shooter, origin, directions[i], ammo, muzzle.global_position, data, damage_scale, i == 0, false, speed_scale, size_scale)
+	shot_bloom = minf(shot_bloom + data.bloom_per_shot, data.max_bloom)
+	_since_shot = 0.0
+	_show_flash()
+	CombatFx.casing(global_position, directions[0], shooter.global_position.y, pellet_count(ammo) > 1)
+	_model.position.z = KICK_DISTANCE
+	if durability >= 0.0:
+		durability = maxf(durability - data.wear_per_shot(), 0.0)
+	fired.emit()
 	return true
 
 

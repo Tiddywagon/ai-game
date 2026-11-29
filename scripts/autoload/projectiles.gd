@@ -107,9 +107,10 @@ func _ready() -> void:
 ## its damage (the round's × `damage_multiplier`, a 360 trick shot's bonus, × CombatConfig.
 ## bullet_damage_scale, × pellet_damage_scale for a shot shell's pellets) and penetration. `sound`: the
 ## shot is heard (a shot shell's first pellet only). `trick`: a 360 trick shot (its hits count as one).
-## `speed_scale` multiplies the speed (a line pattern's later rounds). Returns the round.
+## `speed_scale` and `size_scale` multiply the speed and size (a line pattern's later rounds, an enemy
+## pattern's: EnemyGunner). Returns the round.
 func fire(shooter: Actor, origin: Vector3, direction: Vector3, ammo: ItemData, muzzle: Vector3, gun: WeaponData = null,
-		damage_multiplier := 1.0, sound := true, trick := false, speed_scale := 1.0) -> Round:
+		damage_multiplier := 1.0, sound := true, trick := false, speed_scale := 1.0, size_scale := 1.0) -> Round:
 	var config := shooter.config
 	var velocity := WeaponStats.shot_speed(gun, ammo)
 	var by_player := shooter.is_in_group("player")
@@ -127,7 +128,7 @@ func fire(shooter: Actor, origin: Vector3, direction: Vector3, ammo: ItemData, m
 	shot.gun = gun
 	shot.trick = trick
 	shot.exclude = [shooter.get_rid(), shooter.hitbox_rid()]
-	shot.size = ProjectileTable.size(gun, ammo)
+	shot.size = ProjectileTable.size(gun, ammo) * size_scale
 	var player := get_tree().get_first_node_in_group("player") as Actor
 	var kind := "player" if by_player else ("hostile" if player and shooter.is_hostile(player) else "neutral")
 	shot.color = ProjectileTable.color(kind)
@@ -147,7 +148,7 @@ func fire(shooter: Actor, origin: Vector3, direction: Vector3, ammo: ItemData, m
 	peak_live = maxi(peak_live, _live.size())
 	# Heard, and felt along its line: everyone it will pass near knows they're under fire now.
 	var path_end := _predicted_end(shooter, origin, shot.direction, shot.reach)
-	Ballistics.warn_nearby(shooter, origin, path_end, config.tracer_warn_distance if tracer != "" else Ballistics.NEAR_MISS_DISTANCE)
+	Ballistics.warn_nearby(shooter, origin, path_end, config.tracer_warn_distance if tracer != "" else Ballistics.NEAR_MISS_DISTANCE, shot)
 	Ballistics.show_incoming(shooter, muzzle, path_end, null)
 	if sound:
 		var loudness := (gun.noise_multiplier if gun else 1.0) * float(ammo.stats.get("noise", 1.0))
@@ -245,6 +246,8 @@ func _advance(shot: Round, space: PhysicsDirectSpaceState3D, delta: float) -> bo
 			_hit_actor(shot, target, hit)
 			return false
 		var material := Ballistics.material_of(collider)
+		if collider.has_meta(FlipCover.META):
+			(collider.get_meta(FlipCover.META) as FlipCover).struck()  # One of its hits.
 		ImpactEffects.spawn(get_tree(), hit.position, hit.normal, ImpactEffects.kind_for(material))
 		if material == CoverBox.CoverMaterial.WOOD and shot.penetration >= config.wood_min_penetration:
 			shot.exclude.append(hit.rid)

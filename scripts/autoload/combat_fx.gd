@@ -33,6 +33,20 @@ void fragment() {
 	ALPHA = clamp(flash, 0.0, 1.0);
 }
 """
+## An enemy's warning glow before it shoots (Bot.show_tell()): an additive rim-lit overlay.
+const GLOW_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_back;
+instance uniform float glow = 0.0;
+instance uniform vec4 glow_color : source_color = vec4(1.0, 0.4, 0.1, 1.0);
+void fragment() {
+	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	ALBEDO = glow_color.rgb * (0.7 + rim * 1.6);
+	ALPHA = clamp(glow, 0.0, 1.0) * (0.45 + rim * 0.55);
+}
+"""
+const WINDUP_PLAYERS := 3
+const WINDUP_RATE := 22050
 const GHOST_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_back;
@@ -54,6 +68,12 @@ var shake_total := 0.0
 var casings_thrown := 0
 
 var _flash_material: ShaderMaterial
+var _glow_material: ShaderMaterial
+## Wind-up tones played (the boss tells; the combat suite reads it).
+var windups := 0
+var _windup_players: Array[AudioStreamPlayer3D] = []
+var _windup_next := 0
+var _windup_streams := {}
 var _ghost_material: ShaderMaterial
 var _ghost_mesh: CapsuleMesh
 var _ghosts: Array[MeshInstance3D] = []
@@ -77,6 +97,16 @@ func _ready() -> void:
 	_flash_material.shader = Shader.new()
 	_flash_material.shader.code = FLASH_SHADER
 	_flash_material.render_priority = Material.RENDER_PRIORITY_MAX  # Over the fog of war (PlayerVision).
+	_glow_material = ShaderMaterial.new()
+	_glow_material.shader = Shader.new()
+	_glow_material.shader.code = GLOW_SHADER
+	_glow_material.render_priority = Material.RENDER_PRIORITY_MAX
+	for i in WINDUP_PLAYERS:
+		var tone := AudioStreamPlayer3D.new()
+		tone.unit_size = 10.0
+		tone.max_distance = 60.0
+		add_child(tone)
+		_windup_players.append(tone)
 	_ghost_material = ShaderMaterial.new()
 	_ghost_material.shader = Shader.new()
 	_ghost_material.shader.code = GHOST_SHADER
@@ -266,6 +296,63 @@ static func make_whoosh() -> AudioStreamWAV:
 	stream.stereo = false
 	stream.data = data
 	return stream
+
+
+# --- Enemy tells ----------------------------------------------------------------------------------
+
+## A boss's wind-up tone at `at`, `seconds` long (EnemyGunner): rising to the moment it fires.
+func windup(at: Vector3, seconds: float) -> void:
+	windups += 1
+	var key := snappedf(clampf(seconds, 0.2, 2.0), 0.05)
+	if not _windup_streams.has(key):
+		_windup_streams[key] = make_windup(key)
+	var tone := _windup_players[_windup_next]
+	_windup_next = (_windup_next + 1) % WINDUP_PLAYERS
+	tone.stream = _windup_streams[key]
+	tone.global_position = at
+	tone.volume_db = float(EnemyPatterns.tells().get("sound_db", -3.0))
+	tone.pitch_scale = float(EnemyPatterns.tells().get("sound_pitch", 1.0))
+	tone.play()
+
+
+## The wind-up, synthesized: a low hum whose pitch climbs an octave and a half over `seconds`, with a
+## thin layer of filtered noise swelling under it and a sharp click at the end (when it fires). 16-bit
+## mono.
+static func make_windup(seconds: float) -> AudioStreamWAV:
+	var count := int(seconds * WINDUP_RATE)
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	var phase := 0.0
+	var noise := 0.0
+	for i in count:
+		var t := float(i) / count
+		var pitch := 110.0 * pow(2.0, 1.5 * t * t)
+		phase += TAU * pitch / WINDUP_RATE
+		noise += (rng.randf_range(-1.0, 1.0) - noise) * 0.08
+		var tone := sin(phase) * 0.6 + sin(phase * 2.0) * 0.25 + sin(phase * 3.01) * 0.1
+		var envelope := minf(t * 6.0, 1.0) * (0.35 + 0.65 * t)
+		var click := (1.0 - (t - 0.96) / 0.04) * rng.randf_range(-1.0, 1.0) if t > 0.96 else 0.0
+		var sample := clampi(int((tone * envelope + noise * t * 0.8 + click * 0.7) * 0.7 * 32767.0), -32768, 32767)
+		data.encode_s16(i * 2, sample)
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = WINDUP_RATE
+	stream.stereo = false
+	stream.data = data
+	return stream
+
+
+## A glowing overlay copy of `body`'s main mesh (as make_flash_mesh()), hidden, for an enemy's tell.
+func make_glow_mesh(body: Node3D) -> MeshInstance3D:
+	var overlay := make_flash_mesh(body)
+	if overlay == null:
+		return null
+	overlay.name = "TellGlow"
+	overlay.transform = overlay.transform.scaled_local(Vector3.ONE * 1.06)
+	overlay.material_override = _glow_material
+	return overlay
 
 
 # --- White flash ---------------------------------------------------------------------------------

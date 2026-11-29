@@ -229,6 +229,12 @@ func on_bullet_near(_shooter: Actor) -> void:
 	pass
 
 
+## The round `shot` (a Projectiles.Round) was just fired along a line passing within
+## Ballistics.INCOMING_DISTANCE of this actor (Bot: may dodge-roll it).
+func on_round_incoming(_shot: RefCounted) -> void:
+	pass
+
+
 ## Called when one of this actor's bullets hits someone. Override for hit markers and the like.
 func on_hit_landed(_target: Actor, _damage: float, _position: Vector3, _outcome: Dictionary = {}) -> void:
 	pass
@@ -1082,6 +1088,12 @@ func _update_facing(delta: float) -> void:
 	if Vector2(to_aim.x, to_aim.z).length() < 0.2:
 		return  # Aim point is on the actor: keep the current facing.
 	rotation.y = rotate_toward(rotation.y, _yaw_toward(to_aim), deg_to_rad(turn_speed) * delta)
+
+
+## True if the body faces `point` closely enough to shoot at it (within MAX_AIM_ERROR_DEGREES).
+func faces(point: Vector3) -> bool:
+	var to_aim := point - global_position
+	return absf(angle_difference(rotation.y, _yaw_toward(to_aim))) <= deg_to_rad(MAX_AIM_ERROR_DEGREES)
 
 
 func _update_firing() -> void:

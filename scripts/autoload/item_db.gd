@@ -10,7 +10,8 @@ extends Node
 ## quests (QuestLog.problems()), the collectible figures (FigureTable.problems()), the skills (Skills.problems():
 ## every gun trains a weapon class skill), the cosmetic skins and slot machine (SkinTable.problems()) and
 ## the lottery tickets' prize tables (LotteryTable.problems()), and the projectiles and damage rules
-## (ProjectileTable.problems(), CombatBalance.problems(): every round's type, the no-one-shot rule).
+## (ProjectileTable.problems(), CombatBalance.problems(): every round's type, the no-one-shot rule), the
+## enemies' bullet patterns (EnemyPatterns.problems()) and the flippable cover (FlipCover.problems()).
 ## Usage: ItemDB.get_item("bandage").display_name
 
 const ITEMS_DIR := "res://data/items"
@@ -50,7 +51,7 @@ func _ready() -> void:
 		push_warning("SkinTable: " + problem)
 	for problem in LotteryTable.problems():
 		push_warning("LotteryTable: " + problem)
-	for problem in ProjectileTable.problems() + CombatBalance.problems():
+	for problem in ProjectileTable.problems() + CombatBalance.problems() + EnemyPatterns.problems() + FlipCover.problems():
 		push_warning("Projectiles: " + problem)
 
 

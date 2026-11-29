@@ -10,6 +10,8 @@ extends RefCounted
 const MAX_RANGE := 150.0
 ## Actors this close to a bullet's path are told they're under fire.
 const NEAR_MISS_DISTANCE := 2.0
+## A round whose line passes this close to an actor's chest is coming at it (warn_nearby()).
+const INCOMING_DISTANCE := 1.0
 ## Tracer rounds' colours (their trails), by their "tracer" stat.
 const TRACER_COLORS := {"red": Color(1.0, 0.25, 0.18), "green": Color(0.35, 1.0, 0.35)}
 
@@ -33,14 +35,20 @@ static func damage_kept(config: CombatConfig, distance: float, reach: float) -> 
 	return lerpf(1.0, config.range_damage_kept, clampf((distance - start) / maxf(reach - start, 0.01), 0.0, 1.0))
 
 
-static func warn_nearby(shooter: Actor, from: Vector3, to: Vector3, distance: float) -> void:
+## Everyone whose chest is within `distance` of the line from `from` to `to` is under fire
+## (Actor.on_bullet_near()); those within INCOMING_DISTANCE are told the round `shot` is coming at them
+## (Actor.on_round_incoming(): enemy dodge rolls look only at those, so nobody scans every round).
+static func warn_nearby(shooter: Actor, from: Vector3, to: Vector3, distance: float, shot: RefCounted = null) -> void:
 	for node in shooter.get_tree().get_nodes_in_group("actors"):
 		var actor := node as Actor
 		if actor == shooter or actor.is_dead:
 			continue
 		var chest := actor.chest_point()
-		if chest.distance_to(Geometry3D.get_closest_point_to_segment(chest, from, to)) <= distance:
+		var miss := chest.distance_to(Geometry3D.get_closest_point_to_segment(chest, from, to))
+		if miss <= distance:
 			actor.on_bullet_near(shooter)
+		if shot and miss <= INCOMING_DISTANCE:
+			actor.on_round_incoming(shot)
 
 
 ## A round from someone hostile to the player that hit them or passed within

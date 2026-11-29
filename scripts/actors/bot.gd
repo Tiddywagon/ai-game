@@ -2,8 +2,10 @@ class_name Bot
 extends Actor
 ## AI Scav or PMC (DESIGN.md §4). Sees (by the same vision rules as the player, DESIGN.md §13.6:
 ## its own cone, shorter at night, farther through a scope) and hears hostile actors, fights from the same cover points
-## the player uses (duck, peek, shoot, move on), and — with an advanced profile — combat-rolls to
-## dodge or to reach new cover when under fire.
+## the player uses (duck, peek, shoot, move on), shoots in bullet patterns with a warning glow before
+## each (EnemyGunner, DESIGN.md §4.5: a boss's signature patterns with a wind-up flash and tone), and
+## dodge-rolls rounds coming at it (by its profile's chance and cooldown) or rolls to reach new cover.
+## An AI PMC with no cover in a fight may flip a table or crate to make some (FlipCover).
 ## A simple state machine: IDLE (stands and looks around) and PATROL (walks to the next point: a random
 ## one of its zone's, `wander_points`, sometimes a hot point of interest, or the next stop of a fixed
 ## `patrol_points` route); INVESTIGATE a noise it heard (footsteps by how the actor moves: sprinting is
@@ -199,7 +201,13 @@ var _cover_retry := 0.0
 var _cover_timer := 0.0
 var _wants_peek := false
 var _peeks_left := 0
-var _burst_clock := 0.0
+## Set by _shoot_when_ready(): it may shoot this tick (EnemyGunner.update()).
+var _engaged := false
+var _gunner: EnemyGunner
+## A table or crate it's heading for to flip (an AI PMC with no cover, FlipCover).
+var _flip_target: FlipCover
+var _flip_retry := 0.0
+var _tell_mesh: MeshInstance3D
 var _outline: ShaderMaterial
 ## What the bot sees this perception tick.
 var _view: VisionView
@@ -336,6 +344,7 @@ func _ready() -> void:
 	NoiseSystem.noise_emitted.connect(_on_noise)
 	Settings.applied.connect(_update_outline)
 	_update_outline.call_deferred()  # After the player is in the tree.
+	gunner.call_deferred()  # Once its role is set: its shooting profile sets its turn rate.
 	_plan_extract.call_deferred()  # Once the raid has started.
 
 
@@ -668,6 +677,11 @@ func _think(delta: float) -> void:
 			_do_heal(delta)
 		State.AVOID:
 			_do_avoid(delta)
+	if _gunner or state == State.COMBAT:
+		gunner().update(delta, _engaged)
+		_gunner.update_dodge()
+	_engaged = false
+	sprint_burst = state == State.COMBAT  # In a fight it sprints in bursts, as you do.
 	if state != State.COMBAT and _look_timer <= 0.0 and not move_input.is_zero_approx():
 		aim_point = global_position + move_input * 5.0
 		has_aim = true
@@ -695,10 +709,41 @@ func on_bullet_near(shooter: Actor) -> void:
 		_enter_combat()
 	if shooter == target and not _sees_target:
 		_last_known = shooter.global_position
-	if cover and is_peeking:
+	if cover and is_peeking and not gunner().busy():
 		_duck()
-	elif cover == null and profile.can_roll and randf() < profile.dodge_chance:
-		_dodge(shooter.global_position)
+
+
+## A round on a line at it: its gunner decides whether to roll out of the way (EnemyGunner).
+func on_round_incoming(shot: RefCounted) -> void:
+	if ai_enabled and not is_dead:
+		gunner().note_incoming(shot)
+
+
+## Its shooting and dodging (EnemyGunner), made on first use (once its role is set).
+func gunner() -> EnemyGunner:
+	if _gunner == null:
+		var seed_value := hash([int(GameState.raid.get("seed", 0)), "gunner", str(get_path())]) if GameState.raid.has("seed") else randi()
+		_gunner = EnemyGunner.new(self, seed_value)
+	return _gunner
+
+
+## Shows the warning glow before it shoots: `amount` 0-1 in `color` (EnemyGunner). An additive
+## overlay on its body, hidden with it under the fog of war.
+func show_tell(amount: float, color: Color) -> void:
+	if _tell_mesh == null:
+		if amount <= 0.0:
+			return
+		_tell_mesh = CombatFx.make_glow_mesh(_body)
+		if _tell_mesh == null:
+			return
+	_tell_mesh.visible = amount > 0.0
+	_tell_mesh.set_instance_shader_parameter("glow", amount)
+	_tell_mesh.set_instance_shader_parameter("glow_color", color)
+
+
+## The warning glow showing now (0 when none).
+func tell_amount() -> float:
+	return _gunner.glow() if _gunner else 0.0
 
 
 ## Heads for a raid event at `point` (RaidEvents): it goes there and looks around (waiting up to PmcAi
@@ -2094,7 +2139,8 @@ func _do_combat(delta: float) -> void:
 		return
 	var threat := target.global_position if _sees_target else _last_known
 	var seen_point: Variant = visible_point_of(target) if _sees_target else null
-	aim_point = seen_point if seen_point != null else _last_known + Vector3.UP * 1.2
+	if not gunner().busy():
+		aim_point = seen_point if seen_point != null else _last_known + Vector3.UP * 1.2  # (A pattern aims itself.)
 	has_aim = true
 	if _sees_target:
 		_seen_time += delta
@@ -2105,6 +2151,10 @@ func _do_combat(delta: float) -> void:
 			_point_of_interest = _last_known
 			_leave_combat(State.SEARCH)
 			return
+	if gunner().rooted():
+		peek_input = cover != null  # A boss's signature: it stands its ground until it's done.
+		_shoot_when_ready(delta)
+		return
 	if not profile.uses_cover:
 		_shoot_when_ready(delta)
 	elif cover:
@@ -2129,6 +2179,8 @@ func _move_to_cover(delta: float, threat: Vector3) -> void:
 			next = _squad_cover(threat, null)
 		_set_goal_cover(next)
 	if _goal_cover == null:
+		if _flip_for_cover(delta, threat):
+			return  # Making some: an AI PMC flips a table or crate.
 		_shoot_when_ready(delta)  # Nowhere to hide: stand and fight.
 		return
 	var far := global_position.distance_to(_goal_cover.position) > SPRINT_DISTANCE
@@ -2145,13 +2197,48 @@ func _move_to_cover(delta: float, threat: Vector3) -> void:
 		_shoot_when_ready(delta)
 
 
+## An AI PMC (not a boss's squad) with no cover in reach may flip a table or crate within pmc_ai.json
+## shooting flip_cover radius (by its chance, tried every few seconds): it goes to the side away from
+## the threat and flips it so the board stands between them; then it takes cover behind it as it
+## would any other. True while it's busy with that.
+func _flip_for_cover(delta: float, threat: Vector3) -> bool:
+	if side != Side.PMC or is_boss() or is_guard():
+		return false
+	if _flip_target == null or not _flip_target.can_flip():
+		_flip_target = null
+		_flip_retry -= delta
+		if _flip_retry > 0.0:
+			return false
+		_flip_retry = COVER_RETRY_TIME * 4.0
+		var rules := PmcAi.dict(EnemyPatterns.profile("pmc").get("flip_cover"))
+		if _rng.randf() >= float(rules.get("chance", 0.0)):
+			return false
+		var best := float(rules.get("radius", 0.0))
+		for node in get_tree().get_nodes_in_group("flip_cover"):
+			var prop := node as FlipCover
+			var distance := prop.global_position.distance_to(global_position)
+			if prop.can_flip() and distance < best and prop.global_position.distance_to(threat) >= CoverSystem.MIN_THREAT_DISTANCE:
+				best = distance
+				_flip_target = prop
+		if _flip_target == null:
+			return false
+	var stand := _flip_target.flip_stand_point(threat)
+	if _flat_distance(stand) < 0.6 or _move_to(stand, _flat_distance(stand) > SPRINT_DISTANCE):
+		if _flat_distance(stand) < 1.2:
+			_flip_target.flip(self)
+			_cover_retry = 0.0  # Now there's cover here: look again.
+		_flip_target = null
+	return true
+
+
 ## Duck, peek and shoot, duck again; move to new cover when flanked or after a few peeks.
 ## Reloads happen ducked.
 func _fight_from_cover(delta: float, threat: Vector3) -> void:
 	if not CoverSystem.protects(cover, threat):
 		_reposition(threat)  # Flanked: this cover no longer hides us.
 		return
-	_cover_timer -= delta
+	if not gunner().busy():
+		_cover_timer -= delta  # Not ducking in the middle of a burst.
 	if _cover_timer <= 0.0:
 		if _wants_peek:
 			_duck()
@@ -2173,14 +2260,14 @@ func _fight_from_cover(delta: float, threat: Vector3) -> void:
 		_shoot_when_ready(delta)
 
 
-func _shoot_when_ready(delta: float) -> void:
+## It may shoot this tick if it sees its target, has had its reaction time and (in cover) has
+## stepped out steady: its gunner plays the patterns (EnemyGunner.update()).
+func _shoot_when_ready(_delta: float) -> void:
 	if not _sees_target or _seen_time < reaction_time():
-		_burst_clock = 0.0
 		return
-	if cover and speed_ratio() > PEEK_SETTLE_SPEED:
+	if cover and (speed_ratio() > PEEK_SETTLE_SPEED or not is_peeking):
 		return  # Still stepping out to peek: wait until steady, as moving adds spread.
-	_burst_clock += delta
-	fire_input = fmod(_burst_clock, profile.burst_time + profile.burst_pause) < profile.burst_time
+	_engaged = true
 
 
 # --- Fleeing -------------------------------------------------------------------------------
@@ -2388,19 +2475,6 @@ func _reposition(threat: Vector3) -> void:
 	_cover_retry = COVER_RETRY_TIME
 	if _goal_cover and profile.can_roll and randf() < profile.roll_to_cover_chance:
 		_roll_toward_cover()
-
-
-## Rolls into nearby cover if there is some, otherwise sideways out of the line of fire.
-func _dodge(threat: Vector3) -> void:
-	if _goal_cover == null:
-		_set_goal_cover(CoverSystem.find_cover(self, threat, config.roll_distance + 1.5))
-	if _roll_toward_cover():
-		return
-	var to_threat := threat - global_position
-	var sideways := Vector3(to_threat.z, 0.0, -to_threat.x).normalized() * (1.0 if randf() < 0.5 else -1.0)
-	if test_move(global_transform, sideways * config.roll_distance):
-		sideways = -sideways  # Blocked: roll the other way.
-	try_roll(sideways)
 
 
 ## Cover off to the side of `threat`: seen from the threat, 40-110° around from where the bot is now,

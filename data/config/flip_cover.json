@@ -1,0 +1,33 @@
+{
+  "_comment": "Flippable cover (DESIGN.md §13.3.1; read by FlipCover, checked when the items load: FlipCover.problems()). kinds: per kind its name, its upright size [width x, height y, depth z] in metres (a table on its legs, a tall crate on end), the cover it becomes when flipped ([length, height, thickness]; length -1: the length of the side it falls to; a table's top stands up along its far edge, a crate topples onto its side across the far edge: low wood cover facing away from whoever flipped it, a CoverBox registered with CoverSystem), hits (rounds that strike it, upright or flipped, before it breaks: each counts one, wood penetration rules unchanged) and its colour. reach: metres from it you can flip it (Interact). noise: how far the flip and the break are heard. debris: pieces of broken wood left on the floor. maps: per map scene the placements: kind, at [x, z] on the floor, yaw in degrees (turns the upright prop; the board falls to the side facing away from the flipper). A placement that overlaps a wall is skipped with a warning.",
+  "kinds": {
+    "table": {"name": "table", "upright": [1.6, 0.78, 0.9], "flipped": [-1, 0.95, 0.12], "hits": 14, "color": [0.55, 0.38, 0.22]},
+    "crate": {"name": "crate", "upright": [0.75, 1.45, 0.75], "flipped": [1.45, 0.75, 0.75], "hits": 22, "color": [0.62, 0.5, 0.3]}
+  },
+  "reach": 1.8,
+  "noise": 14.0,
+  "debris": 5,
+  "maps": {
+    "test_yard": [
+      {"kind": "table", "at": [-6.3, 5.3], "yaw": 0},
+      {"kind": "crate", "at": [11.6, -11.8], "yaw": 0},
+      {"kind": "table", "at": [6.5, 0.8], "yaw": 90},
+      {"kind": "crate", "at": [-16.0, -18.1], "yaw": 0},
+      {"kind": "table", "at": [-9.5, -6.4], "yaw": 0},
+      {"kind": "table", "at": [15.8, 7.7], "yaw": 90},
+      {"kind": "crate", "at": [2.6, 16.5], "yaw": 0},
+      {"kind": "table", "at": [18.4, -5.1], "yaw": 0}
+    ],
+    "factory": [
+      {"kind": "table", "at": [6.7, 0.3], "yaw": 0},
+      {"kind": "crate", "at": [-25.8, 11.7], "yaw": 0},
+      {"kind": "table", "at": [-5.4, 1.1], "yaw": 90},
+      {"kind": "table", "at": [-12.3, -22.2], "yaw": 0},
+      {"kind": "crate", "at": [9.2, 21.5], "yaw": 0},
+      {"kind": "table", "at": [4.6, 13.2], "yaw": 0},
+      {"kind": "table", "at": [-15.9, 4.2], "yaw": 90},
+      {"kind": "crate", "at": [-18.9, -13.3], "yaw": 0},
+      {"kind": "table", "at": [5.7, -21.4], "yaw": 0}
+    ]
+  }
+}

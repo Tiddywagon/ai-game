@@ -27,13 +27,12 @@ extends Resource
 @export_range(0.0, 60.0, 1.0, "suffix:m") var alert_radius := 0.0
 
 @export_group("Shooting")
-## Aim error: random spread added to the gun's own spread and recoil.
+## Aim error: random spread added to the gun's own spread and recoil, until its shooting profile's
+## aim_error replaces it (EnemyGunner: enemy_patterns.json, pmc_ai.json shooting; how it fires, its
+## patterns and pauses, is there too).
 @export_range(0.0, 15.0, 0.1, "suffix:°") var spread_degrees: float
 ## Share of each recoil kick the bot fights off (0: none, 1: all of it).
 @export_range(0.0, 1.0, 0.05) var recoil_control: float
-## Fires for burst_time, then pauses for burst_pause.
-@export_range(0.05, 3.0, 0.05, "suffix:s") var burst_time: float
-@export_range(0.0, 3.0, 0.05, "suffix:s") var burst_pause: float
 
 @export_group("Cover")
 @export var uses_cover: bool
@@ -46,10 +45,9 @@ extends Resource
 @export_range(1, 20) var peeks_before_move: int
 
 @export_group("Advanced")
-## Advanced AI can combat-roll.
+## Advanced AI rolls into new cover. (Dodge rolls out of a round's way are its shooting profile's:
+## EnemyGunner.)
 @export var can_roll: bool
-## Chance to roll out of the line of fire when shot at in the open.
-@export_range(0.0, 1.0, 0.05) var dodge_chance: float
 ## Chance to roll into new cover when it's within a roll's reach.
 @export_range(0.0, 1.0, 0.05) var roll_to_cover_chance: float
 
