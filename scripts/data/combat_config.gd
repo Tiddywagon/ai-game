@@ -1,7 +1,33 @@
 class_name CombatConfig
 extends Resource
-## Tuning for the combat roll, cover and bullets (DESIGN.md §13). The values live in
-## data/config/combat.tres: edit it in Godot's Inspector or in any text editor.
+## Tuning for movement, the dodge roll, cover, bullets and combat feedback (DESIGN.md §13). The values
+## live in data/config/combat.tres: edit it in Godot's Inspector or in any text editor. Projectile
+## speeds, sizes and patterns are in data/config/projectiles.json (ProjectileTable).
+
+@export_group("Movement")
+## The player's speeds (AI use their BotProfile's).
+@export_range(1.0, 10.0, 0.1, "suffix:m/s") var walk_speed: float
+@export_range(1.0, 12.0, 0.1, "suffix:m/s") var sprint_speed: float
+@export_range(0.5, 5.0, 0.1, "suffix:m/s") var crouch_speed: float
+## Everyone (player and AI): seconds to reach sprint speed from standing still, and to stop from it.
+## Acceleration is sprint speed / accel_time whatever slows you down, so control stays tight when
+## weight or an injury lowers the top speed.
+@export_range(0.01, 1.0, 0.01, "suffix:s") var accel_time: float
+@export_range(0.01, 1.0, 0.01, "suffix:s") var stop_time: float
+## How fast the player's body turns to face the aim (near-instant; AI turn at their own rate).
+@export_range(90.0, 10000.0, 10.0, "suffix:°/s") var turn_speed: float
+## Move stick: tilt below this is ignored (radial); past it, speed grows with tilt to full at the rim.
+@export_range(0.0, 0.9, 0.01) var stick_deadzone: float
+## Sprinting with the stick needs at least this much tilt (after the deadzone).
+@export_range(0.0, 1.0, 0.05) var sprint_min_tilt: float
+
+@export_group("Sprint burst")
+## The player's sprint is a burst: at most this long per press of sprint...
+@export_range(0.2, 10.0, 0.05, "suffix:s") var sprint_burst_time: float
+## ...then this long at walking pace (from when the burst ends or sprint is let go) before the next.
+@export_range(0.0, 10.0, 0.05, "suffix:s") var sprint_rest_time: float
+## Stamina a second while sprinting.
+@export_range(0.0, 100.0, 0.5) var sprint_stamina_cost: float
 
 @export_group("Combat roll")
 @export_range(0.5, 10.0, 0.1, "suffix:m") var roll_distance: float

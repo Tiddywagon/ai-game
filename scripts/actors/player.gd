@@ -163,6 +163,13 @@ var use_time_total := 0.0
 
 func _ready() -> void:
 	super()
+	# Twin-stick movement (DESIGN.md §13.1): the speeds, the near-instant turn and the sprint burst.
+	walk_speed = config.walk_speed
+	sprint_speed = config.sprint_speed
+	crouch_speed = config.crouch_speed
+	turn_speed = config.turn_speed
+	sprint_cost = config.sprint_stamina_cost
+	sprint_burst = true
 	roll_finished.connect(_on_roll_finished)
 	cursor_position = get_viewport().get_visible_rect().size * Vector2(0.5, 0.38)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -286,10 +293,13 @@ func _think(delta: float) -> void:
 	move_input = _input_direction()
 	var moving := not move_input.is_zero_approx()
 	if Settings.is_toggle("sprint_mode"):
-		_sprint_toggled = _sprint_toggled and moving  # Stopping ends a toggled sprint.
+		# Stopping ends a toggled sprint, and so does its burst running out.
+		_sprint_toggled = _sprint_toggled and moving and not sprint_burst_spent()
 		sprint_input = _sprint_toggled
 	else:
 		sprint_input = Input.is_action_pressed("sprint")
+	if move_input.length() < config.sprint_min_tilt:
+		sprint_input = false  # A light stick tilt walks.
 	if not Settings.is_toggle("crouch_mode") and cover == null:
 		set_crouching(Input.is_action_pressed("crouch") and not (sprint_input and moving))
 	fire_input = Input.is_action_pressed("shoot") and not using_binoculars and not ui_open
@@ -994,15 +1004,26 @@ func _move_cursor(motion: Vector2) -> void:
 	cursor_position = (cursor_position + motion).clamp(Vector2.ZERO, get_viewport().get_visible_rect().size)
 
 
-## WASD as a direction on the ground, relative to the screen: W always moves up the screen.
+## WASD or the left stick as a direction on the ground, relative to the screen: W always moves up the
+## screen. Keys give 8 directions at full speed (diagonals normalised); the stick moves at a speed set
+## by its tilt past a radial deadzone (shape_stick()).
 func _input_direction() -> Vector3:
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input := shape_stick(Input.get_vector("move_left", "move_right", "move_forward", "move_back", 0.0), config.stick_deadzone)
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return Vector3(input.x, 0.0, input.y)
 	var right := Vector3(camera.global_basis.x.x, 0.0, camera.global_basis.x.z).normalized()
 	var screen_up := Vector3(camera.global_basis.y.x, 0.0, camera.global_basis.y.z).normalized()
 	return right * input.x - screen_up * input.y
+
+
+## A raw move input (length 0-1) shaped by a radial `deadzone`: nothing inside it, then the length grows
+## from 0 at the deadzone to 1 at full tilt (keys are always full tilt), the direction kept.
+static func shape_stick(raw: Vector2, deadzone: float) -> Vector2:
+	var length := minf(raw.length(), 1.0)
+	if length <= deadzone or length <= 0.0:
+		return Vector2.ZERO
+	return raw.normalized() * clampf((length - deadzone) / maxf(1.0 - deadzone, 0.001), 0.0, 1.0)
 
 
 ## Aims at the chest of whoever is under the reticle, or else level with the gun at the ground point

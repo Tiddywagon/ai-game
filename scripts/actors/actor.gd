@@ -76,8 +76,6 @@ const PARRY_SPEED := 0.5
 @export var walk_speed := 3.5
 @export var sprint_speed := 6.0
 @export var crouch_speed := 1.6
-## How quickly the actor speeds up and slows down (m/s²). Lower feels heavier.
-@export var acceleration := 25.0
 ## How fast the body turns toward the aim point (degrees per second).
 @export var turn_speed := 720.0
 
@@ -138,6 +136,12 @@ var auto_reload := true
 ## Its faction's voice (DESIGN.md §3), or null without a faction.
 var voice: Voice
 
+## Sprint is a short burst (the player's: Player sets it; AI sprint as long as they like): seconds left
+## in this burst, seconds of rest before the next, and true once a burst ran out until sprint is let go.
+var sprint_burst := false
+var _sprint_left := 0.0
+var _sprint_rest := 0.0
+var _sprint_spent := false
 var _roll_direction := Vector3.ZERO
 var _roll_time := 0.0
 var _roll_cooldown := 0.0
@@ -801,7 +805,7 @@ func _step_free(delta: float) -> void:
 	var sprint_held := moving and sprint_input and not fire_input and health.leg_problem() == "" and _can_sprint() and not is_overweight()
 	if sprint_held and is_crouching:
 		is_crouching = false
-	var sprinting := sprint_held and not is_exhausted
+	var sprinting := _sprint_burst(sprint_held and not is_exhausted, delta)
 	_update_stamina(sprinting, delta)
 
 	var speed := 0.0
@@ -826,11 +830,52 @@ func _step_free(delta: float) -> void:
 	speed *= _move_multiplier() * inventory_config.speed_multiplier(load_weight()) * health.speed_multiplier()
 	if parrying:
 		speed *= PARRY_SPEED
-	var horizontal := Vector3(velocity.x, 0.0, velocity.z).move_toward(move_input * speed, acceleration * delta)
-	velocity = Vector3(horizontal.x, velocity.y, horizontal.z)
+	velocity = snappy_velocity(velocity, move_input * speed, sprint_speed, config, delta)
 	_apply_gravity(delta)
 	move_and_slide()
 	_set_height(crouch_height if is_crouching else stand_height)
+
+
+## The next tick's velocity heading for `wanted` (horizontal): near-instant, at sprint speed / accel_time
+## when speeding up or turning and sprint speed / stop_time when braking (CombatConfig), so it reaches
+## any speed within accel_time and stops within stop_time. Vertical velocity is kept.
+static func snappy_velocity(current: Vector3, wanted: Vector3, top_speed: float, tuning: CombatConfig, delta: float) -> Vector3:
+	var flat := Vector3(current.x, 0.0, current.z)
+	wanted.y = 0.0
+	var braking := wanted.length_squared() < flat.length_squared() * 0.25 or wanted.dot(flat) < 0.0
+	var rate := top_speed / maxf(tuning.stop_time if braking else tuning.accel_time, 0.001)
+	flat = flat.move_toward(wanted, rate * delta)
+	return Vector3(flat.x, current.y, flat.z)
+
+
+## Whether sprinting goes ahead this tick (`wanted`: held, moving, allowed) given the burst: with
+## `sprint_burst` on, a sprint lasts CombatConfig.sprint_burst_time per press, then rests for
+## sprint_rest_time (from when it ran out or was let go) before the next can start.
+func _sprint_burst(wanted: bool, delta: float) -> bool:
+	if not sprint_burst:
+		return wanted
+	_sprint_rest = maxf(_sprint_rest - delta, 0.0)
+	if not wanted:
+		_sprint_spent = false
+		if _sprint_left > 0.0:
+			_sprint_left = 0.0
+			_sprint_rest = config.sprint_rest_time  # Let go early: the rest starts now.
+		return false
+	if _sprint_spent or _sprint_rest > 0.0:
+		return false
+	if _sprint_left <= 0.0:
+		_sprint_left = config.sprint_burst_time
+	_sprint_left -= delta
+	if _sprint_left <= 0.0:
+		_sprint_left = 0.0
+		_sprint_spent = true
+		_sprint_rest = config.sprint_rest_time
+	return true
+
+
+## True once this press's sprint burst has run out (until sprint is let go).
+func sprint_burst_spent() -> bool:
+	return _sprint_spent
 
 
 func _step_roll(delta: float) -> void:

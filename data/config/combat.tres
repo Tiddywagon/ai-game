@@ -4,6 +4,17 @@
 
 [resource]
 script = ExtResource("1_config")
+walk_speed = 4.2
+sprint_speed = 6.6
+crouch_speed = 1.8
+accel_time = 0.05
+stop_time = 0.04
+turn_speed = 2400.0
+stick_deadzone = 0.18
+sprint_min_tilt = 0.7
+sprint_burst_time = 1.2
+sprint_rest_time = 0.6
+sprint_stamina_cost = 18.0
 roll_distance = 3.0
 roll_duration = 0.5
 roll_stamina_cost = 20.0
