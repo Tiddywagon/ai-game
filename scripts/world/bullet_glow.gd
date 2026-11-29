@@ -3,7 +3,7 @@ extends Node2D
 ## Hostile rounds coming your way, glowing faintly through the dark (DESIGN.md §13.6). PlayerVision
 ## hands it each round that passes near the player (from the muzzle to where it passes or hits them);
 ## the stretches of its path you can't see right now are drawn as a soft streak over the fog, fading
-## out over VisionConfig.incoming_glow_time. Where you can see, the round's own tracer shows instead.
+## out over VisionConfig.incoming_glow_time. Where you can see, the projectile itself shows instead.
 ## Drawn on a canvas layer under the HUD, from the round's world positions, so it stays put as the
 ## camera moves.
 

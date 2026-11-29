@@ -756,7 +756,7 @@ Where: the trader and the loyalty level you need with them (Section 10; buy offe
 | Bleed L / H | Chance per hit that reaches flesh of a light / heavy bleed (heavy first, replacing a light one). Stopped rounds don't bleed |
 | Pellets, pellet spread | Shot shells: 8 pellets, each its own round, spread around the aim (chokes tighten it) |
 | Noise | Subsonic rounds are heard 60% as far |
-| Tracer | Red or green: a thick, bright streak that lasts 0.25 s, and anyone the round passes within 6 m of (instead of 2 m) learns where you are |
+| Tracer | Red or green: the projectile trails 3.6 m in that colour instead of 2.2 m in its side's (Section 13.4.3), and anyone the round passes within 6 m of (instead of 2 m) learns where you are |
 
 | Armor rule | Detail |
 |---|---|

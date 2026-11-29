@@ -9,14 +9,16 @@ extends Node3D
 ## actor in i-frames (Actor.is_dodging()) lets it pass. It lives until it has flown its range (range ÷
 ## speed). Drawn in batches (two MultiMeshes): a glowing core with a soft halo and a fading trail,
 ## coloured by who fired (ProjectileTable.color()), over the fog of war (PlayerVision renders one
-## priority below them) so incoming fire is always readable; walls still hide them (depth-tested). At fire time the shot is heard (NoiseSystem), and
-## everyone near its line is told they're under fire (Actor.on_bullet_near(): AI react to the shot as
-## before), and a hostile round's path glows through the fog where it will pass the player.
+## priority below them) so incoming fire is always readable; walls still hide them (depth-tested).
+## At fire time the shot is heard (NoiseSystem), everyone near its line is told they're under fire
+## (Actor.on_bullet_near(): AI react to the shot as before), and a hostile round's path glows through
+## the fog where it will pass the player.
 ## Speeds, sizes, patterns, colours and the live budget are in data/config/projectiles.json.
 
 ## A round stopped or ran out of range (tests listen; nothing in the game needs it).
 signal round_ended(round: RefCounted)
 
+## A var, not a const, so values changed while the game runs are read as they are (CombatFx.config).
 var config: CombatConfig = preload("res://data/config/combat.tres")
 ## Most surfaces (wood, near misses, rolling actors) one round can pass in one tick before it's spent.
 const MAX_SURFACES := 6
