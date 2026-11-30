@@ -20,10 +20,10 @@ const ICON_CELL := 22.0
 const ICON_MAX := Vector2(118, 50)
 const DIALOG_WIDTH := 900.0
 const DIALOG_MAX_HEIGHT := 0.62
-const AMBER := Color(0.95, 0.7, 0.3)
-const RED := Color(0.9, 0.38, 0.3)
-const DIM := Color(1, 1, 1, 0.55)
-const GREEN := Color(0.55, 0.85, 0.5)
+const AMBER := UiTheme.WARNING
+const RED := UiTheme.DANGER
+const DIM := UiTheme.TEXT_DIM
+const GREEN := UiTheme.GOOD
 ## The slots whose items a card shows as icons, in order.
 const ICON_SLOTS: Array[String] = ["primary", "secondary", "pistol", "armor", "rig", "helmet", "backpack"]
 
@@ -35,7 +35,7 @@ class Padlock extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		var colour := Color(0.95, 0.7, 0.3)
+		var colour := UiTheme.WARNING
 		draw_arc(Vector2(9, 9), 5.0, PI, TAU, 12, colour, 2.0)
 		draw_line(Vector2(4, 9), Vector2(4, 11), colour, 2.0)
 		draw_line(Vector2(14, 9), Vector2(14, 11), colour, 2.0)
@@ -182,12 +182,8 @@ func _card_view(plan: Dictionary) -> Control:
 	panel.name = "Card_" + str(card.id)
 	panel.set_meta("view_key", _view_key(plan))
 	panel.custom_minimum_size.x = CARD_WIDTH
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.075, 0.08, 0.96)
-	style.border_color = Color(1, 1, 1, 0.12) if plan.missing.is_empty() else Color(0.95, 0.7, 0.3, 0.35)
-	style.set_border_width_all(1)
-	style.set_content_margin_all(14)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", UiTheme.panel_style(UiTheme.PANEL_RAISED, 0.96,
+		UiTheme.BORDER if plan.missing.is_empty() else Color(UiTheme.WARNING, 0.35), 14.0))
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 8)
 	panel.add_child(rows)
@@ -213,7 +209,7 @@ func _card_view(plan: Dictionary) -> Control:
 	about.custom_minimum_size.x = CARD_WIDTH - 28.0
 	rows.add_child(about)
 	rows.add_child(_icons(plan))
-	var stats := _label("\n".join(stat_lines(plan)), 14, Color(1, 1, 1, 0.85))
+	var stats := _label("\n".join(stat_lines(plan)), 14, UiTheme.TEXT)
 	stats.name = "CardStats"
 	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stats.custom_minimum_size.x = CARD_WIDTH - 28.0
@@ -413,7 +409,7 @@ func _say(text: String, warning: bool) -> void:
 func _build_dialog() -> void:
 	_shade = ColorRect.new()
 	_shade.name = "QuickBuyShade"
-	_shade.color = Color(0, 0, 0, 0.66)
+	_shade.color = Color(UiTheme.BG, 0.66)
 	_shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade.hide()
@@ -424,12 +420,7 @@ func _build_dialog() -> void:
 	_dialog = PanelContainer.new()
 	_dialog.name = "QuickBuyDialog"
 	_dialog.custom_minimum_size.x = DIALOG_WIDTH
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.055, 0.06, 1.0)
-	style.border_color = Color(1, 1, 1, 0.18)
-	style.set_border_width_all(1)
-	style.set_content_margin_all(24)
-	_dialog.add_theme_stylebox_override("panel", style)
+	_dialog.add_theme_stylebox_override("panel", UiTheme.panel_style(UiTheme.PANEL, 1.0, UiTheme.BORDER_LIGHT, 24.0))
 	center.add_child(_dialog)
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 10)
@@ -507,7 +498,10 @@ func _show(plan: Dictionary, note: String) -> void:
 	if note != "":
 		lines.add_child(_dialog_line(note, AMBER))
 	for line: Dictionary in plan.lines:
-		lines.add_child(_dialog_line(line_text(line), AMBER if line.swap or line.left_out else Color(1, 1, 1, 0.92)))
+		var label := _dialog_line(line_text(line), AMBER)
+		if not line.left_out and ItemDB.has_item(str(line.item)):
+			Palette.paint_item(label, ItemDB.get_item(str(line.item)))  # A swap says "instead of" in words.
+		lines.add_child(label)
 	lines.add_child(_dialog_line("", DIM))
 	for text: String in plan.kit.placed:
 		lines.add_child(_dialog_line(text, DIM.lightened(0.2)))

@@ -28,7 +28,7 @@ const USED_COLOR := Color(0.72, 0.72, 0.68)
 
 
 static func draw(canvas: CanvasItem, item: ItemInstance, rect: Rect2, turned: bool, alpha := 1.0, count := -1) -> void:
-	var color := Palette.rarity_color(item.data.rarity)
+	var color := Palette.item_color(item)
 	canvas.draw_rect(rect, Color(color.darkened(0.7), 0.9 * alpha))
 	var icon := item.data.get_icon()
 	var fit := _fit(Vector2(icon.get_size()) if not turned else Vector2(icon.get_height(), icon.get_width()), rect.grow(-3.0))
@@ -47,7 +47,7 @@ static func draw(canvas: CanvasItem, item: ItemInstance, rect: Rect2, turned: bo
 	if rect.size.y >= 40.0:
 		canvas.draw_rect(Rect2(rect.position + Vector2(2, 2), Vector2(rect.size.x - 4, NAME_STRIP)), Color(0, 0, 0, 0.6 * alpha))
 		canvas.draw_string(font, rect.position + Vector2(5, 15), short_name(item.data.display_name, rect.size.x), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 8, 12, Color(TEXT_COLOR, alpha))
-	canvas.draw_string(font, rect.position + Vector2(5, rect.size.y - 5), Palette.RARITY_SHORT[item.data.rarity], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(color.lightened(0.2), alpha))
+	canvas.draw_string(font, rect.position + Vector2(5, rect.size.y - 5), Palette.item_letter(item), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(color.lightened(0.2), alpha))
 	if item.upgrade_level > 0:
 		canvas.draw_string(font, rect.position + Vector2(0, rect.size.y - 5), "+%d" % item.upgrade_level, HORIZONTAL_ALIGNMENT_CENTER,
 			rect.size.x, 12, Color(UPGRADE_COLOR, alpha))
@@ -100,7 +100,7 @@ static func draw_unknown(canvas: CanvasItem, rect: Rect2, progress := -1.0) -> v
 ## an item a trader wants this restock too ("Wanted by Doc Vera: +50% until restock", TraderStock).
 static func tooltip(item: ItemInstance) -> String:
 	var lines := [item.title() + (" ×%d" % item.count if item.count > 1 else ""),
-		"%s  ·  %s  ·  %s" % [Palette.RARITY_NAMES[item.data.rarity], Settings.format_weight(item.weight()), UiFormat.money(item.value())]]
+		"%s (%s)  ·  %s  ·  %s" % [Palette.RARITY_NAMES[item.data.rarity], Palette.item_letter(item), Settings.format_weight(item.weight()), UiFormat.money(item.value())]]
 	if item.is_gun():
 		lines.append("Durability %.1f / %.1f" % [item.durability, item.max_durability])
 	elif item.is_armor():
@@ -146,6 +146,27 @@ static func tooltip_at(item: ItemInstance, rect: Rect2, at: Vector2) -> String:
 		var more := ItemUses.needed_text(item.data.id)
 		return more if more != "" else "Needed for: " + ItemUses.summary(item.data.id)
 	return tooltip(item)
+
+
+## The hover box for `item` (DESIGN.md §6.2): when `text` starts with the item's name, that first line in
+## the item's rarity colour (Palette.paint_item()) over the rest; null (the plain tooltip) for anything else,
+## such as "Found in raid" over the checkmark.
+static func make_tooltip(text: String, item: ItemInstance) -> Control:
+	if item == null or not text.begins_with(item.title()):
+		return null
+	var lines := text.split("\n", true, 1)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	var name := Label.new()
+	name.name = "TooltipName"
+	name.text = lines[0]
+	Palette.paint_item(name, item)
+	box.add_child(name)
+	if lines.size() > 1:
+		var rest := Label.new()
+		rest.text = lines[1]
+		box.add_child(rest)
+	return box
 
 
 ## Where the needed-for icon goes in an item drawn in `rect`: the left edge, under the name strip (the

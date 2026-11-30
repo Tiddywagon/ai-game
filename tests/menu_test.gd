@@ -49,6 +49,7 @@ func run() -> void:
 	menu = current_scene
 	check(menu != null and menu.scene_file_path == "res://ui/main_menu.tscn" and _find(menu, "Menu").visible
 		and not _find(menu, "FactionPicker").visible, "the main menu opens on the profile")
+	_menu_order()
 	await _loadout()
 	await _character()
 	await _hideout()
@@ -66,6 +67,26 @@ func run() -> void:
 	await _raid({"side": "scav", "map": "test_yard", "loadout": gs.scav_loadout(), "seed": 4, "boss": false, "offset": 400}, MAPS[0][1], 10.0)
 	await _practice_raid()
 	OS.remove_logger(counter)
+
+
+## The main menu's order (DESIGN.md §16.1): ENTER RAID, LOADOUT, CHARACTER, TRADERS, FLEA MARKET, HIDEOUT,
+## QUESTS, a gap, QUIT; down from ENTER RAID walks them in that order (keyboard and controller).
+func _menu_order() -> void:
+	section("MAIN MENU")
+	var buttons := _find(menu, "Buttons")
+	var order: Array = buttons.get_children().filter(func(node: Node) -> bool: return node is Button).map(func(button: Button) -> String:
+		return button.text.get_slice("   ·", 0))
+	check(order == ["ENTER RAID", "LOADOUT", "CHARACTER", "TRADERS", "FLEA MARKET", "HIDEOUT", "QUESTS", "QUIT"], "the menu reads %s" % ", ".join(order))
+	var gap := _find(buttons, "Gap") as Control
+	check(gap != null and gap.get_index() == _find(buttons, "QuitButton").get_index() - 1 and gap.size_flags_vertical & Control.SIZE_EXPAND,
+		"a gap before QUIT")
+	var walked: Array[String] = []
+	var at := _find(menu, "EnterRaidButton") as Control
+	while at and at is Button and walked.size() < 10:
+		walked.append(at.name)
+		at = at.find_valid_focus_neighbor(SIDE_BOTTOM)
+	check(walked.slice(0, 8) == ["EnterRaidButton", "LoadoutButton", "CharacterButton", "TradersButton", "FleaButton", "HideoutButton", "QuestsButton", "QuitButton"],
+		"down from ENTER RAID walks the buttons in order: %s" % ", ".join(walked))
 
 
 func section(title: String) -> void:

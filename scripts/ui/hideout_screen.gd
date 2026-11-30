@@ -228,6 +228,7 @@ func _handover_row(which: Dictionary, wanted: Requirement) -> HBoxContainer:
 	row.add_child(cell)
 	var name := Label.new()
 	name.text = "%s ×%d" % [wanted.item_data().display_name, wanted.count]
+	Palette.paint_item(name, wanted.item_data())
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.clip_text = true
 	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -502,6 +503,7 @@ func _build_crafts(which: Dictionary, level: int) -> void:
 		result.add_child(cell)
 		var name := Label.new()
 		name.text = "%s%s\n%s" % [output.data.display_name, "  ×%d" % output.count if output.count > 1 else "", UiFormat.duration(HideoutWork.craft_seconds(recipe))]
+		Palette.paint_item(name, output)
 		result.add_child(name)
 		row.add_child(result)
 		var blocked := HideoutWork.craft_block_reason(which, recipe)

@@ -49,7 +49,7 @@ func _ready() -> void:
 	row.add_child(text)
 	var title := Label.new()
 	title.text = "%s  ·  %s" % [item.data.display_name, Palette.RARITY_SHORT[item.data.rarity]]
-	title.add_theme_color_override("font_color", Palette.rarity_color(item.data.rarity).lightened(0.2))
+	Palette.paint_item(title, item)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	text.add_child(title)
 	var effects := Label.new()

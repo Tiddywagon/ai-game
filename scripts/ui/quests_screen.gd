@@ -262,6 +262,9 @@ func _build_detail(quest: Dictionary) -> void:
 		_detail.add_child(_objective(quest, i, state))
 	_detail.add_child(_section("REWARDS"))
 	_detail.add_child(_wrapped("  ·  ".join(QuestLog.reward_lines(quest))))
+	var items: Array = quest.get("rewards", {}).get("items", []).map(func(reward: Dictionary) -> Array: return [reward.item, reward.get("count", 1)])
+	if not items.is_empty():
+		_detail.add_child(ItemCell.chips(items))
 	var unlocks := QuestLog.unlocks(quest)
 	if not unlocks.is_empty():
 		_detail.add_child(_section("UNLOCKS"))
@@ -364,6 +367,8 @@ func _build_task(task: Dictionary) -> void:
 	var rewards := _wrapped("  ·  ".join(Operations.reward_lines(task)))
 	rewards.name = "Rewards"
 	_detail.add_child(rewards)
+	if task.get("paid") is Dictionary and task.paid.has("item"):
+		_detail.add_child(ItemCell.chips([[task.paid.item, task.paid.get("count", 1)]]))
 	if kind == "daily":
 		var bonus: Dictionary = GameState.operations.daily.get("bonus", {})
 		var bonus_line := _line("All %d dailies: +%s  ·  +%s XP%s" % [Operations.tasks("daily").size(), UiFormat.money(int(bonus.get("roubles", 0))),

@@ -1,7 +1,7 @@
 extends Node
 ## Main menu (DESIGN.md §16): a slowly panning dusk scene with ambient music, the title top-left,
-## the main buttons stacked on the left (ENTER RAID, LOADOUT, HIDEOUT, CHARACTER, TRADERS, QUESTS (the quest log: QuestsScreen), FLEA MARKET (locked with "Level 15"
-## before then: FleaMarket), QUIT), the profile top-right (faction, "LEVEL 10 · 36,250 / 39,500
+## the main buttons stacked on the left (ENTER RAID, LOADOUT, CHARACTER, TRADERS, FLEA MARKET (locked with
+## "Level 15" before then: FleaMarket), HIDEOUT, QUESTS (the quest log: QuestsScreen), a gap, QUIT), the profile top-right (faction, "LEVEL 10 · 36,250 / 39,500
 ## XP" with a thin bar toward the next level, money) and Settings bottom-right.
 ## Each button opens a screen on top of the menu; screens emit `closed` when the player backs out.
 ## On first launch the player picks a faction, which creates the profile (each button says what the

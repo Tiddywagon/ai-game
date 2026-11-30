@@ -4,8 +4,8 @@ extends Button
 ## right and glows; hovering also takes keyboard focus, so mouse and controller never highlight two
 ## buttons at once. A `primary` button (ENTER RAID) is larger and highlighted all the time.
 
-const ACCENT := Color(0.88, 0.64, 0.23)
-const TEXT := Color(0.85, 0.84, 0.78)
+const ACCENT := UiTheme.AMBER
+const TEXT := UiTheme.TEXT
 const SLIDE := 18.0
 const MARGIN := 20.0
 const ANIMATION_TIME := 0.12
@@ -28,11 +28,12 @@ func _ready() -> void:
 	_style.shadow_offset = Vector2.ZERO
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		add_theme_stylebox_override(state, _style)
-	add_theme_font_override("font", get_theme_font("font", "HeadingLabel"))
+	add_theme_font_override("font", UiTheme.DISPLAY_FONT)
 	add_theme_font_size_override("font_size", font_size)
 	add_theme_color_override("font_color", ACCENT if primary else TEXT)
 	for state in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		add_theme_color_override(state, Color.WHITE)
+		add_theme_color_override(state, UiTheme.TEXT_BRIGHT)
+	add_theme_color_override("font_disabled_color", UiTheme.TEXT_DISABLED)
 	mouse_entered.connect(func() -> void:
 		if not disabled:
 			grab_focus())

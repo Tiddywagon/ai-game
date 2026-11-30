@@ -35,6 +35,8 @@ var _watched: InventoryGrid
 var _dragging := false
 ## The part of a pixel dragged but not scrolled yet (fingers move in fractions of a pixel).
 var _drag_rest := 0.0
+## The item under the pointer when the tooltip was asked for (its name is painted in its rarity colour).
+var _tip_item: ItemInstance
 
 
 func _ready() -> void:
@@ -131,10 +133,15 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+func _make_custom_tooltip(for_text: String) -> Object:
+	return ItemDraw.make_tooltip(for_text, _tip_item)
+
+
 func _get_tooltip(at_position: Vector2) -> String:
 	for item in GameState.stash.items:
 		var rect := _rect_of(item)
 		if rect.has_point(at_position):
+			_tip_item = item
 			if ItemDraw.has_fir_mark(item) and ItemDraw.fir_mark_rect(rect).grow(3.0).has_point(at_position):
 				return FoundInRaid.status_text(item)
 			var lines := ItemDraw.tooltip(item).split("\n")

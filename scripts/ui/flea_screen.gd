@@ -192,6 +192,7 @@ func _listing_row(listing: Dictionary) -> Control:
 	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var title := Label.new()
 	title.text = "%s%s" % [piece.title(), "  ×%d" % piece.count if piece.count > 1 else ""]
+	Palette.paint_item(title, piece)
 	info.add_child(title)
 	var details: Array[String] = ["%s  ★ %.1f" % [listing.seller, float(listing.rating)]]
 	if piece.has_durability():
@@ -301,6 +302,7 @@ func _fill_stash() -> void:
 		row.add_child(_cell(piece))
 		var label := Label.new()
 		label.text = "%s%s\n%s   ·   market %s" % [piece.title(), "  ×%d" % piece.count if piece.count > 1 else "", entry.where, UiFormat.money(FleaMarket.market_price(piece))]
+		Palette.paint_item(label, piece)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(label)
@@ -350,6 +352,7 @@ func _build_form() -> void:
 	top.add_child(_cell(_picked))
 	var name := Label.new()
 	name.text = _picked.title() + ("  ×%d" % _picked.count if _picked.count > 1 else "")
+	Palette.paint_item(name, _picked)
 	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(name)
 	_form.add_child(top)
@@ -491,6 +494,7 @@ func _fill_mine() -> void:
 		var info := Label.new()
 		info.text = "%s%s\n%s asked (%.2f× the market price then)   ·   fee %s paid" % [piece.title(), "  ×%d" % piece.count if piece.count > 1 else "",
 			UiFormat.money(int(listing.price)), float(listing.price) / maxf(float(listing.market), 1.0), UiFormat.money(int(listing.fee))]
+		Palette.paint_item(info, piece)
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(info)

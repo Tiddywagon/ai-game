@@ -6,8 +6,8 @@ extends HBoxContainer
 ## count the stash only, and only whole food, drink and meds (`stash_only`), and end the row with a green
 ## check or a red cross (MetMark).
 
-const MET_COLOR := Color(0.55, 0.9, 0.55)
-const MISSING_COLOR := Color(0.9, 0.45, 0.35)
+const MET_COLOR := UiTheme.GOOD
+const MISSING_COLOR := UiTheme.DANGER
 
 var requirement: Requirement
 
@@ -25,6 +25,8 @@ static func create(wanted: Requirement, handed := -1, stash_only := false) -> Re
 	row.add_child(cell)
 	var name := Label.new()
 	name.text = "%s  ×%d" % [wanted.title(), wanted.count]
+	if cell.item:
+		Palette.paint_item(name, cell.item)
 	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(name)
 	if wanted.fir:

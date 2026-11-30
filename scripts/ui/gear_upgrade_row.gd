@@ -47,7 +47,7 @@ func _build() -> void:
 	var max_level := GearUpgrades.max_level(item.data)
 	var title := Label.new()
 	title.text = "%s%s" % [item.title(), "   →   +%d" % (item.upgrade_level + 1) if item.upgrade_level < max_level else "   ·   fully upgraded"]
-	title.add_theme_color_override("font_color", Palette.rarity_color(item.data.rarity).lightened(0.25))
+	Palette.paint_item(title, item)
 	info.add_child(title)
 	var limit := GearUpgrades.source_max_level(source)
 	var where := _dim("%s  ·  level +%d of +%d (%s)  ·  %s" % [GearUpgrades.source_name(source).to_upper(), item.upgrade_level, max_level,

@@ -83,7 +83,7 @@ func close() -> void:
 ## Rebuilds everything from the gun as it is now.
 func refresh() -> void:
 	_title.text = "MODDING  ·  %s" % gun.data.display_name.to_upper()
-	_title.add_theme_color_override("font_color", Palette.rarity_color(gun.data.rarity).lightened(0.25))
+	Palette.paint_item(_title, gun)
 	var missing := WeaponMods.missing_part(gun)
 	_subtitle.text = "%s  ·  %d parts  ·  %s  ·  %s" % [Palette.RARITY_NAMES[gun.data.rarity], WeaponMods.installed(gun).size(),
 		Settings.format_weight(gun.weight_without_rounds()), UiFormat.money(gun.value())]
@@ -426,7 +426,7 @@ func _build_slots() -> void:
 		effects.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if part:
 			title.text = part.data.display_name
-			title.add_theme_color_override("font_color", Palette.rarity_color(part.data.rarity).lightened(0.2))
+			Palette.paint_item(title, part)
 			effects.text = ModPartRow.summary(part.data)
 		else:
 			title.text = "Empty"

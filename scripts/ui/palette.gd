@@ -5,6 +5,10 @@ extends RefCounted
 
 const RARITY_NAMES := ["Common", "Uncommon", "Rare", "Ultra Rare", "Epic", "Legendary"]
 const RARITY_SHORT := ["C", "U", "R", "UR", "E", "L"]
+## How much an item's name is lightened from its rarity colour.
+const NAME_LIFT := 0.15
+## A dimmed item name's opacity.
+const DIMMED_ALPHA := 0.5
 ## Indexed by ItemData.Rarity.
 const RARITY_COLORS := {
 	"none": [Color("9a9a96"), Color("5fae5a"), Color("4a8fd8"), Color("9b59d0"), Color("e08a2e"), Color("e8c23a")],
@@ -19,6 +23,41 @@ const RARITY_COLORS := {
 static func rarity_color(rarity: int) -> Color:
 	var mode: String = Settings.get_value("interface", "colorblind_mode")
 	return RARITY_COLORS.get(mode, RARITY_COLORS.none)[clampi(rarity, 0, 5)]
+
+
+## The one rarity function every item view uses (DESIGN.md §6.2, "Where rarity colours appear"):
+## `item` is an ItemInstance, an ItemData or a rarity number. Returns its rarity (0-5).
+static func item_rarity(item: Variant) -> int:
+	if item is ItemInstance:
+		return clampi((item as ItemInstance).data.rarity, 0, 5)
+	if item is ItemData:
+		return clampi((item as ItemData).rarity, 0, 5)
+	return clampi(int(item), 0, 5)
+
+
+## An item's rarity colour in the current colorblind palette (cells, borders, swatches).
+static func item_color(item: Variant) -> Color:
+	return rarity_color(item_rarity(item))
+
+
+## An item's name colour: its rarity colour lifted a little, so a name reads on the dark panels.
+static func item_name_color(item: Variant) -> Color:
+	return item_color(item).lightened(NAME_LIFT)
+
+
+## An item's rarity letter (C, U, R, UR, E, L), shown next to the colour so colour is never the only cue.
+static func item_letter(item: Variant) -> String:
+	return RARITY_SHORT[item_rarity(item)]
+
+
+## Paints a label or button that names an item in the item's rarity colour (every state of a button), and
+## marks it with the rarity (meta "rarity"), which is how the UI suite finds item views. `dimmed` (sold
+## out, can't be sold, already insured) keeps the colour at half strength.
+static func paint_item(control: Control, item: Variant, dimmed := false) -> void:
+	var color := Color(item_name_color(item), DIMMED_ALPHA if dimmed else 1.0)
+	for state: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color", "default_color"]:
+		control.add_theme_color_override(state, color)
+	control.set_meta(&"rarity", item_rarity(item))
 
 
 ## How well a round does against an armor class (0-1 chance to penetrate), from good to bad, in the

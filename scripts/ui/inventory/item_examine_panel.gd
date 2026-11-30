@@ -206,7 +206,7 @@ func show_item(examined: ItemInstance) -> void:
 	var data := item.data
 	_icon.texture = data.get_icon()
 	_name.text = item.title()
-	_name.add_theme_color_override("font_color", Palette.rarity_color(data.rarity).lightened(0.15))
+	Palette.paint_item(_name, data)
 	_subtitle.text = "%s (%s)  ·  %s" % [Palette.RARITY_NAMES[data.rarity], Palette.RARITY_SHORT[data.rarity], data.category_name().capitalize()]
 	for child in _stats.get_children():
 		_stats.remove_child(child)

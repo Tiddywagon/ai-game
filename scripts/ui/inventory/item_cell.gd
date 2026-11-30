@@ -52,6 +52,10 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+func _make_custom_tooltip(for_text: String) -> Object:
+	return ItemDraw.make_tooltip(for_text, item)
+
+
 func _get_tooltip(at: Vector2) -> String:
 	if item == null:
 		return ""
@@ -59,3 +63,30 @@ func _get_tooltip(at: Vector2) -> String:
 	if lines.size() > 2 and lines[lines.size() - 1].begins_with("Right-click") and examine_requested.get_connections().is_empty():
 		lines.remove_at(lines.size() - 1)
 	return "\n".join(lines)
+
+
+## A wrapping row of item chips (DESIGN.md §6.2: where rarity colours appear): each item's cell and its
+## name in its rarity colour, "×2" for more than one. `entries` holds [item id, count] pairs; unknown ids
+## are left out. For reward lists: quests, operations, lottery prizes.
+static func chips(entries: Array) -> HFlowContainer:
+	var flow := HFlowContainer.new()
+	flow.name = "RewardItems"
+	flow.add_theme_constant_override("h_separation", 18)
+	flow.add_theme_constant_override("v_separation", 6)
+	for entry: Array in entries:
+		var item := ItemInstance.create(str(entry[0]), 1)
+		if item == null:
+			continue
+		var chip := HBoxContainer.new()
+		chip.add_theme_constant_override("separation", 8)
+		var cell := ItemCell.new()
+		cell.box = Vector2(36, 36)
+		cell.item = item
+		chip.add_child(cell)
+		var name := Label.new()
+		name.text = item.data.display_name + ("  ×%d" % int(entry[1]) if int(entry[1]) > 1 else "")
+		name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		Palette.paint_item(name, item)
+		chip.add_child(name)
+		flow.add_child(chip)
+	return flow

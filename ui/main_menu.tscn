@@ -77,8 +77,7 @@ theme_override_constants/separation = 4
 
 [node name="Name" type="Label" parent="UI/Menu/Title"]
 layout_mode = 2
-theme_type_variation = &"HeadingLabel"
-theme_override_font_sizes/font_size = 76
+theme_type_variation = &"TitleLabel"
 text = "HOW TO EXTRACT"
 
 [node name="Tagline" type="Label" parent="UI/Menu/Title"]
@@ -114,7 +113,6 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.75)
 theme_override_constants/outline_size = 6
-theme_override_colors/font_color = Color(0.85, 0.84, 0.78, 0.85)
 theme_override_font_sizes/font_size = 18
 horizontal_alignment = 2
 
@@ -161,13 +159,6 @@ size_flags_horizontal = 0
 text = "LOADOUT"
 script = ExtResource("4_entry")
 
-[node name="HideoutButton" type="Button" parent="UI/Menu/Buttons"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 0
-text = "HIDEOUT"
-script = ExtResource("4_entry")
-
 [node name="CharacterButton" type="Button" parent="UI/Menu/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -182,18 +173,25 @@ size_flags_horizontal = 0
 text = "TRADERS"
 script = ExtResource("4_entry")
 
-[node name="QuestsButton" type="Button" parent="UI/Menu/Buttons"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 0
-text = "QUESTS"
-script = ExtResource("4_entry")
-
 [node name="FleaButton" type="Button" parent="UI/Menu/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 0
 text = "FLEA MARKET"
+script = ExtResource("4_entry")
+
+[node name="HideoutButton" type="Button" parent="UI/Menu/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+text = "HIDEOUT"
+script = ExtResource("4_entry")
+
+[node name="QuestsButton" type="Button" parent="UI/Menu/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+text = "QUESTS"
 script = ExtResource("4_entry")
 
 [node name="Gap" type="Control" parent="UI/Menu/Buttons"]

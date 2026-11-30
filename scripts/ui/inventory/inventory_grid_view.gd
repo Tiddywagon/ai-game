@@ -56,6 +56,8 @@ var filter: Callable:
 		queue_redraw()
 
 var _hover := {}
+## The item under the pointer when the tooltip was asked for (its name is painted in its rarity colour).
+var _tip_item: ItemInstance
 
 
 func _ready() -> void:
@@ -146,8 +148,13 @@ func item_at_position(at: Vector2) -> ItemInstance:
 	return item if item and not item.hidden else null
 
 
+func _make_custom_tooltip(for_text: String) -> Object:
+	return ItemDraw.make_tooltip(for_text, _tip_item)
+
+
 func _get_tooltip(at: Vector2) -> String:
 	var item := grid.item_at(cell_at(at)) if grid else null
+	_tip_item = item if item and not item.hidden else null
 	if item and item.hidden:
 		return "Searching..." if search and search.current == item else "Not searched yet"
 	return ItemDraw.tooltip_at(item, _rect_of(item), at) if item else ""

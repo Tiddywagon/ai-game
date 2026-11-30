@@ -48,7 +48,7 @@ func _build() -> void:
 	var title := Label.new()
 	title.text = "UPGRADE  ·  %s" % item.title()
 	title.add_theme_font_size_override("font_size", 24)
-	title.add_theme_color_override("font_color", Palette.rarity_color(item.data.rarity).lightened(0.2))
+	Palette.paint_item(title, item)
 	_rows.add_child(title)
 	var max_level := GearUpgrades.max_level(item.data)
 	var note := Label.new()

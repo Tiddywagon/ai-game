@@ -90,6 +90,10 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+func _make_custom_tooltip(for_text: String) -> Object:
+	return ItemDraw.make_tooltip(for_text, item())
+
+
 func _get_tooltip(at: Vector2) -> String:
 	return ItemDraw.tooltip_at(item(), Rect2(Vector2.ZERO, size).grow(-2.0), at) if item() else "%s: empty" % title
 

@@ -404,6 +404,7 @@ func _build_buy(trader: Dictionary) -> void:
 			details.append("SOLD OUT  ·  restock in {clock}")
 			name.theme_type_variation = &"DimLabel"
 			_countdowns.append([name, "%s\n%s" % [heading, "   ·   ".join(details)]])
+		Palette.paint_item(name, item, left == 0)
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(name)
@@ -581,6 +582,7 @@ func _update_sell(trader: Dictionary) -> void:
 		var label := row.get_node("SellText") as Label
 		label.text = "%s%s\n%s" % [item.title(), "  ×%d" % item.count if item.count > 1 else "", "   ·   ".join(notes)]
 		label.theme_type_variation = &"DimLabel" if reason != "" else &""
+		Palette.paint_item(label, item, reason != "")
 		var sell_one := row.get_node("SellButton") as Button
 		sell_one.disabled = reason != ""
 		sell_one.tooltip_text = reason
@@ -635,6 +637,7 @@ func _fill_wanted(box: Control, trader: Dictionary) -> void:
 		var more := TraderStock.wanted_left(trader.id, id)
 		label.text = "%s\n%s  ·  %s" % [sample.data.display_name, UiFormat.money(Selling.price(trader.id, sample), Selling.currency(trader.id)),
 			"%d more" % more if more > 0 else "no more this restock"]
+		Palette.paint_item(label, sample)
 		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		cell.add_child(label)
 		strip.add_child(cell)
@@ -763,11 +766,12 @@ func _barter_row(trader: Dictionary, barter: Dictionary) -> Control:
 		name.name = "RewardName"
 		name.text = "%s%s%s" % ["Worn " if float(entry.get("durability", 1.0)) < 1.0 else "", sample.data.display_name,
 			"  ×%d" % int(entry.get("count", 1)) if int(entry.get("count", 1)) > 1 else ""]
+		Palette.paint_item(name, sample)
 		text.add_child(name)
 		var rarity := Label.new()
 		rarity.name = "RewardRarity"
-		rarity.text = Palette.RARITY_NAMES[sample.data.rarity]
-		rarity.add_theme_color_override("font_color", Palette.rarity_color(sample.data.rarity).lightened(0.15))
+		rarity.text = "%s (%s)" % [Palette.RARITY_NAMES[sample.data.rarity], Palette.item_letter(sample)]
+		Palette.paint_item(rarity, sample)
 		rarity.add_theme_font_size_override("font_size", 14)
 		text.add_child(rarity)
 		line.add_child(text)
@@ -1130,11 +1134,12 @@ func _build_insurance(trader: Dictionary) -> void:
 		name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if item.insured:
 			name.text = "%s\n%s  ·  insured with %s" % [item.data.display_name, entry.where, Insurance.insurer_name(item.insurer)]
-			name.theme_type_variation = &"DimLabel"
+			Palette.paint_item(name, item, true)
 			row.add_child(name)
 		else:
 			var price := Insurance.price(item, trader.id)
 			name.text = "%s\n%s  ·  %s" % [item.data.display_name, entry.where, UiFormat.money(price)]
+			Palette.paint_item(name, item)
 			row.add_child(name)
 			row.add_child(_action_button("INSURE", "Not enough roubles" if GameState.roubles < price else "",
 				func() -> String: return Insurance.insure([item], trader.id)))
