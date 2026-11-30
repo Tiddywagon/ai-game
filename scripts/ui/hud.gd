@@ -26,6 +26,10 @@ extends CanvasLayer
 ## (QuestTracker, live from the raid's QuestRaid), a toast when an objective moves or completes ("Kill
 ## Scavs: 3 / 5", "Objective complete: ..."), and while placing a quest item a PLACING countdown with a
 ## gold ring round you.
+## Layout (DESIGN.md §13.9): the compass at the top centre (Compass: heading, tracked quests' places, known
+## extracts), toasts and prompts in fixed rows (see "Fixed places"), the middle third of the screen kept
+## clear, loot toasts in the item's rarity colour over the ammo panel, a tick on the stamina bar per roll;
+## colours from UiTheme (DESIGN.md §16.7).
 ## HUD scale, opacity, units and reticle come from Settings.
 
 const NORMAL_COLOR := UiTheme.TEXT
