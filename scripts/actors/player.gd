@@ -41,6 +41,8 @@ signal hit_landed(target: Actor, damage: float, position: Vector3)
 signal loot_requested(title: String, loot: Variant, source: Node3D)
 ## Loot that just reached the inventory (pending found in raid until you extract).
 signal loot_claimed(items: Array[ItemInstance])
+## Something was picked up off the ground (the HUD's loot toast).
+signal picked_up(data: ItemData, count: int)
 ## Someone this player shot died (for raid XP).
 signal killed(target: Actor)
 ## A full spin opened a 360 trick shot window (DESIGN.md §13.4).
@@ -703,7 +705,10 @@ func open_loot(title: String, loot: Variant, source: Node3D = null) -> void:
 ## Picks `item` up off the ground into the pockets, rig or backpack. False (with a message) if it
 ## didn't all fit; what fit is taken, the rest stays.
 func pick_up(item: ItemInstance) -> bool:
+	var data := item.data
+	var count := item.count
 	if inventory.add(item):
+		picked_up.emit(data, count)
 		return true
 	action_blocked.emit("No room for %s" % item.data.display_name)
 	return false

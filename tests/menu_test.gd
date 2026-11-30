@@ -997,6 +997,7 @@ func _raid_quest_log() -> void:
 	await wait(0.6)
 	check(hud != null and hud.visible and hud.get_children().any(func(label: Node) -> bool: return label.text == "YARD SWEEP"),
 		"the HUD tracker shows the tracked Yard Sweep's raid objectives")
+	await _hud_layout()
 	var pause := _find(current_scene, "PauseMenu")
 	pause.open()
 	(_find(pause, "QuestsButton") as Button).pressed.emit()
@@ -1008,3 +1009,93 @@ func _raid_quest_log() -> void:
 		(_find(log, "BackButton") as Button).pressed.emit()
 		await frames(3)
 	pause.close()
+
+
+## The HUD (DESIGN.md §13.9): every part shown at once, at 1920 x 1080 and in a 1280 x 720 window, at
+## the default HUD scale and the largest: inside the screen, clear of the play area's middle third, the
+## top-centre and bottom-centre rows apart; the compass's heading turns with the player and its markers
+## sit on the bearings of a tracked quest's place and of the extracts you know.
+func _hud_layout() -> void:
+	section("HUD layout and compass")
+	var hud := _find(current_scene, "HUD")
+	var player: Node = root.get_tree().get_first_node_in_group("raid_controller").player
+	var settings := root.get_node("Settings")
+	hud.show_message("Can't roll: overweight", 5.0)
+	hud.show_quest_toast("Kill Scavs: 1 / 3", false)
+	hud.show_skill_toast("STRENGTH 3")
+	hud.show_loot_toast(db.get_item("bandage"), 2)
+	hud.announce("CORNER SHOP", "NEW AREA")
+	var parts: Dictionary = hud.layout_parts()
+	for name: String in ["ExtractCountdown", "TrickReady", "UseLabel"]:
+		(parts[name] as Label).text = "EXTRACTING  7.0"
+	check(parts.keys().all(func(name: String) -> bool: return parts[name] is Control), "the HUD has its parts: %s" % ", ".join(parts.keys()))
+	var scale_before: float = settings.get_value("interface", "hud_scale")
+	for window: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		DisplayServer.window_set_size(window)
+		for hud_scale: float in [1.0, 1.5]:
+			settings.set_value("interface", "hud_scale", hud_scale)
+			settings.applied.emit()
+			await frames(4)
+			var screen: Rect2 = root.get_visible_rect()
+			var middle := Rect2(screen.position + screen.size / 3.0, screen.size / 3.0)
+			var outside: Array[String] = []
+			var central: Array[String] = []
+			for name: String in parts:
+				var rect := _screen_rect(parts[name])
+				if not screen.grow(-8.0).encloses(rect):
+					outside.append("%s %s" % [name, rect])
+				if rect.intersects(middle):
+					central.append("%s %s" % [name, rect])
+			check(outside.is_empty(), "%dx%d, HUD scale %d%%: every part inside the screen%s" % [window.x, window.y, roundi(hud_scale * 100.0),
+				"" if outside.is_empty() else ": not " + ", ".join(outside)])
+			check(central.is_empty(), "%dx%d, HUD scale %d%%: nothing over the middle third%s" % [window.x, window.y, roundi(hud_scale * 100.0),
+				"" if central.is_empty() else ": " + ", ".join(central)])
+			for row: Array in [["Compass", "PoiLabel", "SkillToast", "QuestToast"], ["UseLabel", "UseBar", "ExtractCountdown", "TrickReady", "Prompt", "Message"]]:
+				var clash := ""
+				for i in row.size() - 1:
+					if _screen_rect(parts[row[i]]).end.y > _screen_rect(parts[row[i + 1]]).position.y + 0.5:
+						clash = "%s runs into %s" % [row[i], row[i + 1]]
+				check(clash == "", "%dx%d: %s each have their own row%s" % [window.x, window.y, ", ".join(row), "" if clash == "" else ": " + clash])
+	settings.set_value("interface", "hud_scale", scale_before)
+	settings.applied.emit()
+	DisplayServer.window_set_size(Vector2i(640, 360))
+	# The compass: heading from the facing; markers on the bearings of a tracked place and the known extracts.
+	var compass: Control = parts.Compass
+	var turned := []
+	player.set_physics_process(false)  # Nothing turns the body back toward the reticle meanwhile.
+	player.set_process(false)
+	for facing: Vector3 in [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT]:
+		player.look_at(player.global_position + facing, Vector3.UP)
+		player.aim_point = player.global_position + facing * 5.0  # The compass follows the reticle while there is one.
+		await frames(2)
+		turned.append(roundi(compass.heading) % 360)
+	player.set_physics_process(true)
+	player.set_process(true)
+	check(turned == [0, 90, 180, 270], "the compass turns with the player: north, east, south, west read %s" % str(turned))
+	check(compass.heading_text() == "W 270", "and reads W 270 facing west (%s)" % compass.heading_text())
+	var quests: GDScript = load("res://scripts/progression/quest_log.gd")
+	var saved_quests: Dictionary = gs.quests.duplicate(true)
+	var saved_tracked: Array[String] = gs.quest_tracked.duplicate()
+	gs.quests["zoya_shopkeeping"] = {"state": "active", "progress": [0, 0, 0]}
+	gs.quest_tracked.assign(["zoya_shopkeeping"])
+	compass.refresh_markers()
+	var shop: Node = root.get_tree().get_nodes_in_group("pois").filter(func(poi: Node) -> bool: return poi.poi_id == "corner_shop")[0]
+	var want: float = compass.bearing(player.global_position, shop.global_position)
+	var quest_marks: Array = compass.markers.filter(func(mark: Dictionary) -> bool: return mark.kind == "quest")
+	check(quests.tracked() == ["zoya_shopkeeping"] and quest_marks.any(func(mark: Dictionary) -> bool: return absf(mark.bearing - want) < 0.5),
+		"a tracked quest's place is marked on its bearing (%d°): %s" % [roundi(want), str(quest_marks.map(func(mark: Dictionary) -> int: return roundi(mark.bearing)))])
+	var raid: Node = root.get_tree().get_first_node_in_group("raid_controller")
+	var known: Array = raid.available_extracts().filter(func(zone: Node) -> bool: return zone.status_state(player) != "unknown")
+	var extract_marks: Array = compass.markers.filter(func(mark: Dictionary) -> bool: return mark.kind == "extract")
+	check(not known.is_empty() and extract_marks.size() == known.size() and known.all(func(zone: Node) -> bool:
+		return extract_marks.any(func(mark: Dictionary) -> bool: return mark.name == zone.extract_name and absf(mark.bearing - compass.bearing(player.global_position, zone.global_position)) < 0.5)),
+		"each extract you know is marked on its bearing (%d), none you don't" % extract_marks.size())
+	gs.quests = saved_quests
+	gs.quest_tracked.assign(saved_tracked)
+	compass.refresh_markers()
+
+
+## A HUD control's rectangle on the screen, with its scale.
+func _screen_rect(control: Control) -> Rect2:
+	var xform := control.get_global_transform()
+	return Rect2(xform.origin, control.size * xform.get_scale())

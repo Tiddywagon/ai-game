@@ -255,6 +255,10 @@ static func problems_of(table: Dictionary, pmc: Dictionary, bosses: Dictionary) 
 		found.append("enemy_patterns.json: ai_vs_ai_damage must be 1 or more")
 	if float(tell_table.get("strength", 0.0)) <= 0.0:
 		found.append("enemy_patterns.json: tells strength must be above 0")
+	if float(tell_table.get("halo_scale", 1.15)) < 1.0:
+		found.append("enemy_patterns.json: tells halo_scale must be at least 1 (the halo goes round the body)")
+	if float(tell_table.get("ring_radius", 0.0)) > 0.0 and float(tell_table.get("ring_width", 0.2)) >= float(tell_table.get("ring_radius", 0.0)):
+		found.append("enemy_patterns.json: tells ring_width must be less than ring_radius")
 	var profiles := PmcAi.dict(table.get("profiles"))
 	for id in PROFILE_IDS:
 		found.append_array(_profile_problems("enemy_patterns.json profile %s" % id, PmcAi.dict(profiles.get(id)), all, id == "boss"))

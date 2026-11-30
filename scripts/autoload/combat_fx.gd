@@ -350,8 +350,26 @@ func make_glow_mesh(body: Node3D) -> MeshInstance3D:
 	if overlay == null:
 		return null
 	overlay.name = "TellGlow"
-	overlay.transform = overlay.transform.scaled_local(Vector3.ONE * 1.15)  # A halo round the body.
+	var tells := EnemyPatterns.tells()
+	overlay.transform = overlay.transform.scaled_local(Vector3.ONE * float(tells.get("halo_scale", 1.15)))  # A halo round the body.
 	overlay.material_override = _glow_material
+	var radius := float(tells.get("ring_radius", 0.0))
+	if radius > 0.0:
+		# A ring on the ground round the enemy in the same glow (DESIGN.md §4.5): what reads at the default
+		# camera zoom, where the halo is only a little wider than the body. Under the halo, so it shows and
+		# fades with it (Bot.show_tell() sets both).
+		var ring := MeshInstance3D.new()
+		ring.name = "TellRing"
+		var torus := TorusMesh.new()
+		torus.outer_radius = radius
+		torus.inner_radius = maxf(radius - float(tells.get("ring_width", 0.2)), 0.05)
+		torus.rings = 32
+		torus.ring_segments = 6
+		ring.mesh = torus
+		ring.material_override = _glow_material
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.transform = overlay.transform.affine_inverse() * Transform3D(Basis().scaled(Vector3(1.0, 0.15, 1.0)), Vector3(0.0, 0.06, 0.0))
+		overlay.add_child(ring)
 	return overlay
 
 

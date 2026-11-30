@@ -16,6 +16,7 @@ const ART_SCRIPTS := ["ui_theme.gd", "palette.gd", "item_icons.gd", "skin_look.g
 
 func run() -> void:
 	_theme()
+	_compass()
 
 
 ## The project theme is the one theme, in UiTheme's palette, with the display font for headings.
@@ -51,3 +52,22 @@ func _theme() -> void:
 			"%s is a Label in the palette's colour" % variation[0])
 	var fill := theme.get_stylebox("fill", "ProgressBar") as StyleBoxFlat
 	check(fill != null and fill.content_margin_left == 0.0 and fill.content_margin_right == 0.0, "an empty progress bar draws nothing (no padding)")
+
+
+## The compass's arithmetic (DESIGN.md §13.9): north is -Z, bearings run clockwise, offsets wrap to
+## ±180, and a bearing lands on the strip in proportion.
+func _compass() -> void:
+	section("Compass")
+	var compass: GDScript = load("res://scripts/ui/compass.gd")
+	check([Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)].map(func(direction: Vector2) -> int: return roundi(compass.heading_of(direction))) == [0, 90, 180, 270],
+		"north, east, south and west face 0°, 90°, 180°, 270°")
+	check(roundi(compass.bearing(Vector3(10, 0, 10), Vector3(20, 0, 0))) == 45, "a point to the north-east bears 45°")
+	check(is_equal_approx(compass.offset(10.0, 350.0), 20.0) and is_equal_approx(compass.offset(350.0, 10.0), -20.0), "offsets wrap across north")
+	check(compass.point_name(44.0) == "NE" and compass.point_name(181.0) == "S" and compass.point_name(330.0) == "NW" and compass.point_name(340.0) == "N", "the eight-wind names")
+	var strip: Control = compass.new()
+	strip.size = Vector2(640, 82)
+	strip.heading = 350.0
+	check(is_equal_approx(strip.x_of(350.0), 320.0) and is_equal_approx(strip.x_of(80.0), 640.0) and is_equal_approx(strip.x_of(260.0), 0.0),
+		"straight ahead is the middle, 90° either way the ends")
+	check(strip.heading_text() == "N 350", "the readout: %s" % strip.heading_text())
+	strip.free()

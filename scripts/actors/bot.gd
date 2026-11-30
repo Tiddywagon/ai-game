@@ -737,8 +737,9 @@ func show_tell(amount: float, color: Color) -> void:
 		if _tell_mesh == null:
 			return
 	_tell_mesh.visible = amount > 0.0
-	_tell_mesh.set_instance_shader_parameter("glow", amount)
-	_tell_mesh.set_instance_shader_parameter("glow_color", color)
+	for mesh: Node in [_tell_mesh] + _tell_mesh.get_children():  # The halo and its ground ring.
+		(mesh as GeometryInstance3D).set_instance_shader_parameter("glow", amount)
+		(mesh as GeometryInstance3D).set_instance_shader_parameter("glow_color", color)
 
 
 ## The warning glow showing now (0 when none).

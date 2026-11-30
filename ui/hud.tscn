@@ -11,14 +11,19 @@ content_margin_left = 14.0
 content_margin_top = 10.0
 content_margin_right = 14.0
 content_margin_bottom = 10.0
-bg_color = Color(0, 0, 0, 0.55)
+bg_color = Color(0.0784, 0.0941, 0.0706, 0.62)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.2275, 0.2588, 0.1961, 0.7)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
-bg_color = Color(1, 1, 1, 0.15)
+bg_color = Color(0.2275, 0.2588, 0.1961, 0.9)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fill"]
 resource_local_to_scene = true
-bg_color = Color(0.85, 0.85, 0.75, 1)
+bg_color = Color(0.851, 0.8392, 0.7804, 1)
 
 [sub_resource type="Gradient" id="Gradient_pain"]
 offsets = PackedFloat32Array(0.7, 1)
@@ -33,7 +38,7 @@ fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(1, 0.5)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_reload"]
-bg_color = Color(0.95, 0.7, 0.3, 1)
+bg_color = Color(0.9098, 0.7216, 0.2431, 1)
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -94,7 +99,7 @@ theme_override_constants/separation = 6
 [node name="RaidInfo" type="Label" parent="HudRoot/TopRight/RaidBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85, 0.85, 0.75, 1)
+theme_override_colors/font_color = Color(0.851, 0.8392, 0.7804, 1)
 theme_override_font_sizes/font_size = 16
 horizontal_alignment = 2
 
@@ -127,7 +132,7 @@ alignment = 2
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.7, 0.3, 1)
+theme_override_colors/font_color = Color(0.9098, 0.7216, 0.2431, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 18
@@ -156,7 +161,7 @@ script = ExtResource("2_icon")
 [node name="CoverLabel" type="Label" parent="HudRoot/BottomLeft/CoverPanel/Row"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85, 0.85, 0.75, 1)
+theme_override_colors/font_color = Color(0.851, 0.8392, 0.7804, 1)
 theme_override_font_sizes/font_size = 16
 
 [node name="HealthPanel" type="PanelContainer" parent="HudRoot/BottomLeft"]
@@ -185,14 +190,14 @@ theme_override_constants/separation = 4
 [node name="HealthTotal" type="Label" parent="HudRoot/BottomLeft/HealthPanel/Row/Info"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85, 0.85, 0.75, 1)
+theme_override_colors/font_color = Color(0.851, 0.8392, 0.7804, 1)
 theme_override_font_sizes/font_size = 16
 text = "HP 440 / 440"
 
 [node name="StatusList" type="Label" parent="HudRoot/BottomLeft/HealthPanel/Row/Info"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.7, 0.3, 1)
+theme_override_colors/font_color = Color(0.9098, 0.7216, 0.2431, 1)
 theme_override_font_sizes/font_size = 14
 
 [node name="StaminaPanel" type="PanelContainer" parent="HudRoot/BottomLeft"]
@@ -207,7 +212,7 @@ theme_override_constants/separation = 6
 
 [node name="Title" type="Label" parent="HudRoot/BottomLeft/StaminaPanel/Rows"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85, 0.85, 0.75, 1)
+theme_override_colors/font_color = Color(0.851, 0.8392, 0.7804, 1)
 theme_override_font_sizes/font_size = 16
 text = "STAMINA"
 
@@ -224,7 +229,7 @@ show_percentage = false
 [node name="MoveState" type="Label" parent="HudRoot/BottomLeft/StaminaPanel/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85, 0.85, 0.75, 0.8)
+theme_override_colors/font_color = Color(0.851, 0.8392, 0.7804, 0.8)
 theme_override_font_sizes/font_size = 14
 
 [node name="BottomRight" type="PanelContainer" parent="HudRoot"]
@@ -252,7 +257,7 @@ theme_override_constants/separation = 2
 [node name="WeaponName" type="Label" parent="HudRoot/BottomRight/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85, 0.85, 0.75, 1)
+theme_override_colors/font_color = Color(0.851, 0.8392, 0.7804, 1)
 theme_override_font_sizes/font_size = 16
 text = "AK-74N"
 
@@ -264,7 +269,7 @@ theme_override_constants/separation = 8
 [node name="Rounds" type="Label" parent="HudRoot/BottomRight/Rows/Count"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85, 0.85, 0.75, 1)
+theme_override_colors/font_color = Color(0.851, 0.8392, 0.7804, 1)
 theme_override_font_sizes/font_size = 44
 text = "30"
 
@@ -272,7 +277,7 @@ text = "30"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 8
-theme_override_colors/font_color = Color(0.85, 0.85, 0.75, 0.6)
+theme_override_colors/font_color = Color(0.851, 0.8392, 0.7804, 0.6)
 theme_override_font_sizes/font_size = 20
 text = "/ 30"
 
@@ -286,21 +291,21 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 8
 tooltip_text = "Spare rounds"
-theme_override_colors/font_color = Color(0.85, 0.85, 0.75, 0.8)
+theme_override_colors/font_color = Color(0.851, 0.8392, 0.7804, 0.8)
 theme_override_font_sizes/font_size = 20
 text = "+60"
 
 [node name="AmmoType" type="Label" parent="HudRoot/BottomRight/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85, 0.85, 0.75, 0.8)
+theme_override_colors/font_color = Color(0.851, 0.8392, 0.7804, 0.8)
 theme_override_font_sizes/font_size = 14
 text = "5.45x39 PS  ·  pen 28  ·  auto"
 
 [node name="GearLine" type="Label" parent="HudRoot/BottomRight/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85, 0.85, 0.75, 0.65)
+theme_override_colors/font_color = Color(0.851, 0.8392, 0.7804, 0.65)
 theme_override_font_sizes/font_size = 14
 text = "Iron sights"
 

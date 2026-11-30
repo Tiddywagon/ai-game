@@ -28,19 +28,19 @@ extends CanvasLayer
 ## gold ring round you.
 ## HUD scale, opacity, units and reticle come from Settings.
 
-const NORMAL_COLOR := Color(0.85, 0.85, 0.75)
-const EXHAUSTED_COLOR := Color(0.85, 0.3, 0.25)
+const NORMAL_COLOR := UiTheme.TEXT
+const EXHAUSTED_COLOR := UiTheme.DANGER
 ## Shield colour while peeking, i.e. exposed.
-const PEEK_COLOR := Color(0.95, 0.7, 0.3)
+const PEEK_COLOR := UiTheme.WARNING
 ## Round count colours: a third of a magazine or less, and empty.
-const LOW_AMMO_COLOR := Color(0.95, 0.7, 0.3)
-const EMPTY_COLOR := Color(0.85, 0.3, 0.25)
+const LOW_AMMO_COLOR := UiTheme.WARNING
+const EMPTY_COLOR := UiTheme.DANGER
 const MESSAGE_TIME := 2.0
 ## Indexed by CoverBox.CoverMaterial.
 const MATERIAL_NAMES := ["wood", "concrete", "metal"]
-const EXTRACT_COLOR := Color(0.45, 0.95, 0.5)
-const EXTRACT_BLOCKED_COLOR := Color(0.95, 0.72, 0.3)
-const CLOSED_COLOR := Color(0.9, 0.35, 0.3)
+const EXTRACT_COLOR := UiTheme.GOOD
+const EXTRACT_BLOCKED_COLOR := UiTheme.WARNING
+const CLOSED_COLOR := UiTheme.DANGER
 ## The extract progress ring around the player, in pixels.
 const RING_RADIUS := 52.0
 const RING_WIDTH := 7.0
@@ -51,10 +51,10 @@ const TRICK_STING := preload("res://assets/audio/sfx/trick_sting.wav")
 ## How long the trick-shot kill banner stays up.
 const BANNER_TIME := 2.6
 const RAID_CONFIG: RaidConfig = preload("res://data/config/raid.tres")
-const BUFF_COLOR := Color(0.55, 0.9, 0.55)
-const DRAWBACK_COLOR := Color(0.95, 0.45, 0.4)
-const ENERGY_COLOR := Color(0.9, 0.78, 0.4)
-const HYDRATION_COLOR := Color(0.45, 0.7, 0.95)
+const BUFF_COLOR := UiTheme.GOOD
+const DRAWBACK_COLOR := UiTheme.DANGER
+const ENERGY_COLOR := UiTheme.KHAKI
+const HYDRATION_COLOR := UiTheme.INFO
 ## How often the E hint works out what it would use, in seconds.
 const HINT_INTERVAL := 0.25
 const BLUR_SHADER := preload("res://assets/shaders/depleted_blur.gdshader")
@@ -64,11 +64,32 @@ const BLUR_SHADER := preload("res://assets/shaders/depleted_blur.gdshader")
 
 ## How long the quest toast stays up, in seconds.
 const QUEST_TOAST_TIME := 3.0
-const QUEST_COLOR := Color(1.0, 0.82, 0.3)
-const QUEST_DONE_COLOR := Color(0.55, 0.9, 0.55)
+## Fixed places (DESIGN.md §13.9, 1920 x 1080 before HUD scale; the window keeps the aspect, so 1280 x 720
+## is the same layout two-thirds the size). Top centre, pixels from the top: the compass, the area / raid
+## event name under it, then the skill and quest toasts. Bottom centre, pixels from the bottom (negative):
+## the item-use line and bar, the extract countdown, TRICK SHOT READY, the F prompt, then short messages.
+## The middle third of the screen (CENTRE_ZONE, the player and the fight) is left clear.
+const COMPASS_TOP := 12.0
+const POI_ROW := 104.0
+const SKILL_TOAST_ROW := 184.0
+const QUEST_TOAST_ROW := 224.0
+const USE_ROW := -372.0
+const EXTRACT_ROW := -316.0
+const TRICK_ROW := -252.0
+const PROMPT_ROW := -194.0
+const MESSAGE_ROW := -146.0
+## The play area's centre, a share of the screen each way, that no HUD text or panel covers.
+const CENTRE_ZONE := Rect2(1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
+## The quest tracker's objective lines (its quest names are a size up).
+const TRACKER_FONT := 15
+## Loot toasts over the ammo panel: how many at once and how long each stays (fading over its last second).
+const LOOT_TOASTS := 4
+const LOOT_TOAST_TIME := 3.5
+const QUEST_COLOR := UiTheme.AMBER
+const QUEST_DONE_COLOR := UiTheme.GOOD
 ## The skill and level toast (DESIGN.md §12.3, §2.2): how long it stays up, its colour.
 const SKILL_TOAST_TIME := 3.5
-const SKILL_COLOR := Color(0.55, 0.8, 1.0)
+const SKILL_COLOR := UiTheme.INFO
 
 var _message_time := 0.0
 var _quest_toast: Label
@@ -113,6 +134,9 @@ var _hint_time := 0.0
 var _metabolism_warning: Label
 var _blur: ColorRect
 var _stim_icons: StimIcons
+var _compass: Compass
+var _loot_toasts: VBoxContainer
+var _roll_ticks: RollTicks
 
 @onready var _root: Control = %HudRoot
 @onready var _bottom_left: Control = %BottomLeft
@@ -139,8 +163,9 @@ func _ready() -> void:
 		player.trick_shot_hit.connect(_on_trick_shot_hit)
 	%SoundMarkers.player = player
 	_build_prompt()
-	_extract = _add_center_label(-470.0, 40, EXTRACT_COLOR)
-	_trick_ready = _add_center_label(-330.0, 34, Player.TRICK_COLOR)  # Below the player, above the F prompt.
+	_extract = _add_center_label(EXTRACT_ROW, 40, EXTRACT_COLOR)
+	_extract.name = "ExtractCountdown"
+	_trick_ready = _add_center_label(TRICK_ROW, 34, Player.TRICK_COLOR)  # Below the player, above the F prompt.
 	_trick_ready.name = "TrickReady"
 	_sting = AudioStreamPlayer.new()
 	_sting.stream = TRICK_STING
@@ -148,13 +173,18 @@ func _ready() -> void:
 	add_child(_sting)
 	_build_banner()
 	_build_poi_label()
-	_quest_toast = _add_center_label(-800.0, 26, QUEST_COLOR)  # Under the area name, clear of the player.
-	_quest_toast.name = "QuestToast"
-	_skill_toast = _add_center_label(-860.0, 24, SKILL_COLOR)
+	_skill_toast = _add_top_label(SKILL_TOAST_ROW, 24, SKILL_COLOR)  # Under the compass and the area name.
 	_skill_toast.name = "SkillToast"
+	_quest_toast = _add_top_label(QUEST_TOAST_ROW, 26, QUEST_COLOR)
+	_quest_toast.name = "QuestToast"
 	GameState.skill_levelled.connect(_on_skill_levelled)
 	_raid_level = GameState.level
+	for label: Label in [%Rounds, %WeaponName, %HealthTotal]:
+		label.add_theme_font_override("font", UiTheme.DISPLAY_FONT)
 	_build_tracker()
+	_build_compass()
+	_build_loot_toasts()
+	_place_message()
 	_connect_raid.call_deferred()
 	_build_consumables()
 	_extract_ring = Control.new()
@@ -192,7 +222,7 @@ func _build_poi_label() -> void:
 	_poi_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_poi_box.offset_left = -500.0
 	_poi_box.offset_right = 500.0
-	_poi_box.offset_top = 96.0
+	_poi_box.offset_top = POI_ROW
 	_poi_box.add_theme_constant_override("separation", 2)
 	_poi_box.modulate.a = 0.0
 	_root.add_child(_poi_box)
@@ -201,14 +231,14 @@ func _build_poi_label() -> void:
 	_poi_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_poi_title.add_theme_font_size_override("font_size", 34)
 	_poi_title.add_theme_constant_override("outline_size", 6)
-	_poi_title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_poi_title.add_theme_color_override("font_outline_color", Color(UiTheme.OUTLINE, 0.85))
 	_poi_box.add_child(_poi_title)
 	_poi_detail = Label.new()
 	_poi_detail.name = "Detail"
 	_poi_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_poi_detail.add_theme_font_size_override("font_size", 18)
 	_poi_detail.add_theme_constant_override("outline_size", 4)
-	_poi_detail.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_poi_detail.add_theme_color_override("font_outline_color", Color(UiTheme.OUTLINE, 0.85))
 	_poi_box.add_child(_poi_detail)
 
 
@@ -217,6 +247,7 @@ func _connect_raid() -> void:
 		_raid = get_tree().get_first_node_in_group("raid_controller") as RaidController
 	if _raid and not _raid.poi_entered.is_connected(_on_poi_entered):
 		_raid.poi_entered.connect(_on_poi_entered)
+	_compass.raid = _raid
 	if _raid and _raid.quest_raid and not _raid.quest_raid.progressed.is_connected(show_quest_toast):
 		_raid.quest_raid.progressed.connect(show_quest_toast)
 
@@ -266,13 +297,8 @@ func _build_tracker() -> void:
 	_tracker = VBoxContainer.new()
 	_tracker.name = "QuestTracker"
 	_tracker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tracker.add_theme_constant_override("separation", 2)
-	_tracker.anchor_left = 1.0
-	_tracker.anchor_right = 1.0
-	_tracker.offset_left = -470.0
-	_tracker.offset_right = -24.0
-	_tracker.offset_top = 210.0
-	_root.add_child(_tracker)
+	_tracker.add_theme_constant_override("separation", 1)
+	%TopRight.get_node("RaidBox").add_child(_tracker)
 
 
 ## The tracker's lines: each tracked quest's name, then its objectives on this map (or on any map) with
@@ -290,7 +316,7 @@ func tracker_lines() -> Array:
 				continue  # Another map's, or one done out of raid.
 			var count := QuestLog.objective_count(quest, i)
 			var done := raid.progress(quest, i) if raid else QuestLog.progress(quest, i)
-			rows.append(["  %s  %d / %d" % [QuestLog.objective_text(quest, i), done, count], QUEST_DONE_COLOR if done >= count else Color(0.92, 0.9, 0.8)])
+			rows.append(["  %s  %d / %d" % [QuestLog.objective_text(quest, i), done, count], QUEST_DONE_COLOR if done >= count else UiTheme.TEXT])
 		if not rows.is_empty():
 			lines.append([QuestLog.title(quest).to_upper(), QUEST_COLOR])
 			lines.append_array(rows)
@@ -307,10 +333,9 @@ func _update_tracker() -> void:
 		label.text = line[0]
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		label.add_theme_font_size_override("font_size", 17)
+		label.theme_type_variation = &"HudLabel"
+		label.add_theme_font_size_override("font_size", TRACKER_FONT if line[0].begins_with("  ") else TRACKER_FONT + 1)
 		label.add_theme_color_override("font_color", line[1])
-		label.add_theme_color_override("font_outline_color", Color.BLACK)
-		label.add_theme_constant_override("outline_size", 5)
 		_tracker.add_child(label)
 	_tracker.visible = not lines.is_empty()
 
@@ -334,7 +359,7 @@ func _on_poi_entered(poi: PointOfInterest, first_time: bool) -> void:
 
 
 ## Shows `title` and `detail` near the top for PoiConfig.label_seconds (a POI's name, a raid event).
-func announce(title: String, detail: String, color := Color(0.92, 0.9, 0.8)) -> void:
+func announce(title: String, detail: String, color := UiTheme.TEXT) -> void:
 	_poi_title.text = title
 	_poi_title.add_theme_color_override("font_color", color)
 	_poi_detail.text = detail
@@ -417,6 +442,12 @@ func _update_raid_prompts() -> void:
 	_prompt_row.visible = target != null and not InputHub.touch_controls_visible()  # On touch the Interact button says it.
 	if target:
 		_prompt.text = target.interact_text()
+		var loose := target as LootPickup
+		if loose and loose.item:
+			Palette.paint_item(_prompt, loose.item)
+		elif _prompt.has_meta(&"rarity"):
+			_prompt.remove_meta(&"rarity")
+			_prompt.add_theme_color_override("font_color", NORMAL_COLOR)
 	var left := _raid.extract_remaining() if _raid else -1.0
 	var blocked := _raid.extract_block() if _raid else ""
 	var site := placing_site()
@@ -445,7 +476,7 @@ func _draw_extract_ring() -> void:
 	var site := placing_site()
 	var progress := site.place_progress() if site else _raid.extract_progress()
 	var color := QUEST_COLOR if site else EXTRACT_COLOR
-	_extract_ring.draw_arc(centre, RING_RADIUS, 0.0, TAU, 64, Color(0, 0, 0, 0.55), RING_WIDTH + 4.0, true)
+	_extract_ring.draw_arc(centre, RING_RADIUS, 0.0, TAU, 64, Color(UiTheme.OUTLINE, 0.55), RING_WIDTH + 4.0, true)
 	_extract_ring.draw_arc(centre, RING_RADIUS, 0.0, TAU, 64, Color(color, 0.25), RING_WIDTH, true)
 	if progress > 0.0:
 		_extract_ring.draw_arc(centre, RING_RADIUS, -PI / 2.0, -PI / 2.0 + TAU * progress, 64, color, RING_WIDTH, true)
@@ -491,14 +522,14 @@ func _build_banner() -> void:
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.anchor_left = 0.0
 	_banner.anchor_right = 1.0
-	_banner.anchor_top = 0.24
-	_banner.anchor_bottom = 0.24
+	_banner.anchor_top = 0.22
+	_banner.anchor_bottom = 0.22
 	_banner.offset_bottom = 120.0
 	_banner.pivot_offset = Vector2(0, 60)
 	_banner.hide()
 	_root.add_child(_banner)
 	var band := ColorRect.new()
-	band.color = Color(0.06, 0.03, 0.08, 0.72)
+	band.color = Color(UiTheme.BG, 0.72)
 	band.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.add_child(band)
@@ -521,9 +552,9 @@ func _build_banner() -> void:
 	_banner_title.offset_bottom = 72.0
 	_banner_title.add_theme_font_size_override("font_size", 48)
 	_banner_title.add_theme_color_override("font_color", Player.TRICK_COLOR)
-	_banner_title.add_theme_color_override("font_outline_color", Color(0.3, 0.05, 0.25))
+	_banner_title.add_theme_color_override("font_outline_color", Color(UiTheme.OUTLINE, 0.9))
 	_banner_title.add_theme_constant_override("outline_size", 10)
-	_banner_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	_banner_title.add_theme_color_override("font_shadow_color", Color(UiTheme.OUTLINE, 0.6))
 	_banner_title.add_theme_constant_override("shadow_offset_x", 3)
 	_banner_title.add_theme_constant_override("shadow_offset_y", 3)
 	_banner.add_child(_banner_title)
@@ -534,7 +565,7 @@ func _build_banner() -> void:
 	_banner_detail.offset_top = 74.0
 	_banner_detail.offset_bottom = 110.0
 	_banner_detail.add_theme_font_size_override("font_size", 20)
-	_banner_detail.add_theme_color_override("font_color", Color(0.95, 0.92, 0.85))
+	_banner_detail.add_theme_color_override("font_color", UiTheme.TEXT_BRIGHT)
 	_banner.add_child(_banner_detail)
 
 
@@ -586,7 +617,7 @@ func _build_consumables() -> void:
 	_buffs = _info_label(info, "Buffs", BUFF_COLOR)
 	_drawbacks = _info_label(info, "Drawbacks", DRAWBACK_COLOR)
 	_treat_hint = _info_label(info, "TreatHint", Color(NORMAL_COLOR, 0.75))
-	_use_label = _add_center_label(-400.0, 24, NORMAL_COLOR)
+	_use_label = _add_center_label(USE_ROW, 24, NORMAL_COLOR)
 	_use_label.name = "UseLabel"
 	_use_bar = ProgressBar.new()
 	_use_bar.name = "UseBar"
@@ -599,14 +630,10 @@ func _build_consumables() -> void:
 	_use_bar.anchor_bottom = 1.0
 	_use_bar.offset_left = -170.0
 	_use_bar.offset_right = 170.0
-	_use_bar.offset_top = -356.0
-	_use_bar.offset_bottom = -346.0
-	var background := StyleBoxFlat.new()
-	background.bg_color = Color(0, 0, 0, 0.55)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = BUFF_COLOR
-	_use_bar.add_theme_stylebox_override("background", background)
-	_use_bar.add_theme_stylebox_override("fill", fill)
+	_use_bar.offset_top = USE_ROW + 42.0
+	_use_bar.offset_bottom = USE_ROW + 52.0
+	_use_bar.add_theme_stylebox_override("background", UiTheme.bar_style(Color(UiTheme.OUTLINE, 0.55)))
+	_use_bar.add_theme_stylebox_override("fill", UiTheme.bar_style(BUFF_COLOR))
 	_use_bar.hide()
 	_root.add_child(_use_bar)
 
@@ -628,12 +655,8 @@ func _metabolism_bar(parent: Control, title: String, color: Color) -> Array:
 	bar.custom_minimum_size = Vector2(0, 8)
 	bar.show_percentage = false
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var background := StyleBoxFlat.new()
-	background.bg_color = Color(0, 0, 0, 0.5)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = color
-	bar.add_theme_stylebox_override("background", background)
-	bar.add_theme_stylebox_override("fill", fill)
+	bar.add_theme_stylebox_override("background", UiTheme.bar_style(Color(UiTheme.OUTLINE, 0.5)))
+	bar.add_theme_stylebox_override("fill", UiTheme.bar_style(color))
 	box.add_child(bar)
 	return [label, bar]
 
@@ -659,8 +682,8 @@ func _build_prompt() -> void:
 	centre.anchor_right = 1.0
 	centre.anchor_top = 1.0
 	centre.anchor_bottom = 1.0
-	centre.offset_top = -214.0
-	centre.offset_bottom = -174.0
+	centre.offset_top = PROMPT_ROW
+	centre.offset_bottom = PROMPT_ROW + 40.0
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	centre.hide()
 	_root.add_child(centre)
@@ -676,11 +699,120 @@ func _build_prompt() -> void:
 	_prompt = Label.new()
 	_prompt.add_theme_font_size_override("font_size", 22)
 	_prompt.add_theme_color_override("font_color", NORMAL_COLOR)
-	_prompt.add_theme_color_override("font_outline_color", Color.BLACK)
+	_prompt.add_theme_color_override("font_outline_color", UiTheme.OUTLINE)
 	_prompt.add_theme_constant_override("outline_size", 6)
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(_prompt)
 	_prompt_row = centre
+
+
+## A label across the top centre, `from_top` pixels down (the toasts under the compass).
+func _add_top_label(from_top: float, size: int, color: Color) -> Label:
+	var label := _add_center_label(0.0, size, color)
+	label.anchor_top = 0.0
+	label.anchor_bottom = 0.0
+	label.offset_top = from_top
+	label.offset_bottom = from_top + size * 1.6
+	return label
+
+
+## The compass at the top centre (Compass): the player's heading, the tracked quests' objectives and the
+## extracts you know.
+func _build_compass() -> void:
+	_compass = Compass.new()
+	_compass.player = player
+	_compass.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_compass.offset_left = -_compass.custom_minimum_size.x * 0.5
+	_compass.offset_right = _compass.custom_minimum_size.x * 0.5
+	_compass.offset_top = COMPASS_TOP
+	_compass.offset_bottom = COMPASS_TOP + _compass.custom_minimum_size.y
+	_root.add_child(_compass)
+
+
+## Loot toasts: "+ Bandage ×2" in the item's rarity colour over the ammo panel when something is picked up
+## off the ground (newest at the bottom), and the ticks on the stamina bar for each roll it holds.
+func _build_loot_toasts() -> void:
+	_loot_toasts = VBoxContainer.new()
+	_loot_toasts.name = "LootToasts"
+	_loot_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_loot_toasts.add_theme_constant_override("separation", 0)
+	var rows: Control = %WeaponName.get_parent()
+	rows.add_child(_loot_toasts)
+	rows.move_child(_loot_toasts, 0)
+	if player:
+		player.picked_up.connect(show_loot_toast)
+	_roll_ticks = RollTicks.new()
+	_roll_ticks.name = "RollTicks"
+	_roll_ticks.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bar.add_child(_roll_ticks)
+
+
+## A loot toast for `count` of `item` (picked up off the ground).
+func show_loot_toast(item: ItemData, count: int) -> void:
+	var label := Label.new()
+	label.text = "+ %s%s  ·  %s" % [item.display_name, "  ×%d" % count if count > 1 else "", Palette.item_letter(item)]
+	label.theme_type_variation = &"HudLabel"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.clip_text = true
+	Palette.paint_item(label, item)
+	label.set_meta(&"left", LOOT_TOAST_TIME)
+	_loot_toasts.add_child(label)
+	while _loot_toasts.get_child_count() > LOOT_TOASTS:
+		var oldest := _loot_toasts.get_child(0)
+		_loot_toasts.remove_child(oldest)
+		oldest.queue_free()
+
+
+func _update_loot_toasts(delta: float) -> void:
+	for label: Label in _loot_toasts.get_children():
+		var left: float = label.get_meta(&"left") - delta
+		label.set_meta(&"left", left)
+		label.modulate.a = clampf(left, 0.0, 1.0)
+		if left <= 0.0:
+			_loot_toasts.remove_child(label)
+			label.queue_free()
+
+
+## Short messages ("Can't roll: overweight") have their own place at the bottom centre, under the prompt.
+func _place_message() -> void:
+	_message.reparent(_root, false)
+	_message.anchor_left = 0.0
+	_message.anchor_right = 1.0
+	_message.anchor_top = 1.0
+	_message.anchor_bottom = 1.0
+	_message.offset_left = 0.0
+	_message.offset_right = 0.0
+	_message.offset_top = MESSAGE_ROW
+	_message.offset_bottom = MESSAGE_ROW + 30.0
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+## The HUD's parts by name, for the layout check (DESIGN.md §13.9): the panels, the compass, the tracker,
+## the toasts and prompts in their places.
+func layout_parts() -> Dictionary:
+	return {"Compass": _compass, "TopRight": %TopRight, "QuestTracker": _tracker, "BottomLeft": _bottom_left, "BottomRight": %BottomRight,
+		"LootToasts": _loot_toasts, "PoiLabel": _poi_box, "SkillToast": _skill_toast, "QuestToast": _quest_toast, "Prompt": _prompt_row,
+		"ExtractCountdown": _extract, "TrickReady": _trick_ready, "UseLabel": _use_label, "UseBar": _use_bar, "Message": _message}
+
+
+## The ticks on the stamina bar, one for each roll's worth of stamina (DESIGN.md §13.2): the bar shows at a
+## glance how many rolls you have.
+class RollTicks extends Control:
+	var cost := 0.0
+	var maximum := 100.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if cost <= 0.0 or maximum <= 0.0:
+			return
+		var at := cost
+		while at < maximum - 0.01:
+			var x := roundf(size.x * at / maximum)
+			draw_line(Vector2(x, 0.0), Vector2(x, size.y), Color(UiTheme.OUTLINE, 0.8), 2.0)
+			at += cost
 
 
 func _add_center_label(from_bottom: float, size: int, color: Color) -> Label:
@@ -688,7 +820,7 @@ func _add_center_label(from_bottom: float, size: int, color: Color) -> Label:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_color_override("font_outline_color", UiTheme.OUTLINE)
 	label.add_theme_constant_override("outline_size", 6)
 	label.anchor_left = 0.0
 	label.anchor_right = 1.0
@@ -727,6 +859,7 @@ func _process(delta: float) -> void:
 	_check_raid_level(delta)
 	_skill_toast_left -= delta
 	_skill_toast.visible = _skill_toast_left > 0.0
+	_update_loot_toasts(delta)
 	_tracker_left -= delta
 	if _tracker_left <= 0.0:
 		_tracker_left = 0.5
@@ -738,7 +871,12 @@ func _process(delta: float) -> void:
 	_update_raid_prompts()
 	_bar.max_value = player.stamina_cap()
 	_bar.value = player.stamina
-	_fill.bg_color = EXHAUSTED_COLOR if player.is_exhausted else NORMAL_COLOR
+	var roll_cost: float = player.config.roll_stamina_cost if player.config else 0.0
+	_fill.bg_color = EXHAUSTED_COLOR if player.is_exhausted else (LOW_AMMO_COLOR if player.stamina < roll_cost else NORMAL_COLOR)
+	if _roll_ticks.cost != roll_cost or _roll_ticks.maximum != _bar.max_value:
+		_roll_ticks.cost = roll_cost
+		_roll_ticks.maximum = _bar.max_value
+		_roll_ticks.queue_redraw()
 	var text := "%s  ·  noise %s" % [_move_text(), Settings.format_distance(player.noise_radius)]
 	if player.is_exhausted:
 		text += "  ·  exhausted"
@@ -860,7 +998,7 @@ func _update_blind() -> void:
 	%BlindOverlay.visible = amount > 0.0
 	# "Reduce flashing effects": fade to dark instead of a white flash.
 	var reduced: bool = Settings.get_value("accessibility", "reduce_flashing")
-	%BlindOverlay.color = Color(0.03, 0.03, 0.03, amount * 0.92) if reduced else Color(1.0, 1.0, 0.97, amount)
+	%BlindOverlay.color = Color(UiTheme.BG, amount * 0.92) if reduced else Color(UiTheme.TEXT_BRIGHT, amount)
 
 
 func _update_ammo() -> void:

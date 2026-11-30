@@ -18,7 +18,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.02, 0.025, 0.02, 0.75)
+color = Color(0.0471, 0.0549, 0.0431, 0.75)
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -101,7 +101,7 @@ theme_type_variation = &"HeadingLabel"
 [node name="Greeting" type="Label" parent="Margin/Layout/Columns/Details/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.93, 0.86, 0.66, 1)
+theme_override_colors/font_color = Color(0.7882, 0.7255, 0.549, 1)
 autowrap_mode = 3
 
 [node name="TraderInfo" type="Label" parent="Margin/Layout/Columns/Details/Rows"]
