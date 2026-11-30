@@ -73,11 +73,13 @@ const COMPASS_TOP := 12.0
 const POI_ROW := 104.0
 const SKILL_TOAST_ROW := 184.0
 const QUEST_TOAST_ROW := 224.0
-const USE_ROW := -372.0
-const EXTRACT_ROW := -316.0
-const TRICK_ROW := -252.0
-const PROMPT_ROW := -194.0
-const MESSAGE_ROW := -146.0
+const USE_ROW := -356.0
+const EXTRACT_ROW := -300.0
+const TRICK_ROW := -234.0
+const PROMPT_ROW := -176.0
+const MESSAGE_ROW := -128.0
+## Full-width rows keep this far from the screen's sides.
+const ROW_INSET := 24.0
 ## The play area's centre, a share of the screen each way, that no HUD text or panel covers.
 const CENTRE_ZONE := Rect2(1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
 ## The quest tracker's objective lines (its quest names are a size up).
@@ -107,6 +109,8 @@ var _prompt: Label
 ## The prompt's button icon (keycap, controller button), and the row holding both.
 var _prompt_icon: PromptIcon
 var _prompt_row: Control
+## What the prompt was coloured for (an item on the ground is named in its rarity colour).
+var _prompt_target: Object
 var _extract: Label
 var _extract_ring: Control
 ## Seconds the extract list stays up.
@@ -442,6 +446,8 @@ func _update_raid_prompts() -> void:
 	_prompt_row.visible = target != null and not InputHub.touch_controls_visible()  # On touch the Interact button says it.
 	if target:
 		_prompt.text = target.interact_text()
+	if target != _prompt_target:  # Recoloured only when what's in reach changes.
+		_prompt_target = target
 		var loose := target as LootPickup
 		if loose and loose.item:
 			Palette.paint_item(_prompt, loose.item)
@@ -682,6 +688,8 @@ func _build_prompt() -> void:
 	centre.anchor_right = 1.0
 	centre.anchor_top = 1.0
 	centre.anchor_bottom = 1.0
+	centre.offset_left = ROW_INSET
+	centre.offset_right = -ROW_INSET
 	centre.offset_top = PROMPT_ROW
 	centre.offset_bottom = PROMPT_ROW + 40.0
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -781,8 +789,8 @@ func _place_message() -> void:
 	_message.anchor_right = 1.0
 	_message.anchor_top = 1.0
 	_message.anchor_bottom = 1.0
-	_message.offset_left = 0.0
-	_message.offset_right = 0.0
+	_message.offset_left = ROW_INSET
+	_message.offset_right = -ROW_INSET
 	_message.offset_top = MESSAGE_ROW
 	_message.offset_bottom = MESSAGE_ROW + 30.0
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -826,6 +834,8 @@ func _add_center_label(from_bottom: float, size: int, color: Color) -> Label:
 	label.anchor_right = 1.0
 	label.anchor_top = 1.0
 	label.anchor_bottom = 1.0
+	label.offset_left = ROW_INSET
+	label.offset_right = -ROW_INSET
 	label.offset_top = from_bottom
 	label.offset_bottom = from_bottom + size * 1.6
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE

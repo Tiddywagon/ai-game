@@ -105,8 +105,13 @@ func _open(button_name: String) -> Node:
 	return host.get_child(0) if host.get_child_count() == 1 else null
 
 
-## Presses `button_name` on `screen` and checks the menu is back.
+## Presses `button_name` on `screen` and checks the menu is back. First, every item view on it (all its
+## tabs: they are built at once) uses the rarity function (_item_views()).
 func _close(screen: Node, button_name: String, what: String) -> void:
+	var views := _item_views(screen)
+	if views.count > 0:
+		check(views.bad.is_empty(), "%s: every item named next to its cell is named in its rarity colour (%d item views)%s" % [what, views.count,
+			"" if views.bad.is_empty() else ": not " + ", ".join(views.bad.slice(0, 6))])
 	(_find(screen, button_name) as Button).pressed.emit()
 	await frames(3)
 	check(not is_instance_valid(screen) and _find(menu, "ScreenHost").get_child_count() == 0 and _find(menu, "Menu").visible,
@@ -927,10 +932,10 @@ func _settings() -> void:
 	screen = await _open("SettingsButton")
 	check((_find(screen, "Option_show_fps") as CheckButton).button_pressed and (_find(screen, "Option_units") as OptionButton).get_selected_metadata() == "imperial"
 		and is_equal_approx((_find(screen, "Option_music") as HSlider).value, 0.25), "reopened, the controls show the saved values")
+	await _close(screen, "BackButton", "SETTINGS")
 	settings.apply(before)
 	settings.save_settings()
 	DisplayServer.window_set_size(Vector2i(640, 360))  # APPLY sized the window to the resolution setting.
-	await _close(screen, "BackButton", "SETTINGS")
 
 
 ## The Shooting Range's practice raid played through: loot picked up, a Scav killed, a point of interest
@@ -1154,3 +1159,28 @@ func _hud_layout() -> void:
 func _screen_rect(control: Control) -> Rect2:
 	var xform := control.get_global_transform()
 	return Rect2(xform.origin, control.size * xform.get_scale())
+
+
+## The item views on `screen` (DESIGN.md §6.2): each ItemCell draws its item in the rarity colour
+## (ItemDraw); where a name stands beside it (a trader, flea, barter, hideout, quest or reward row), that
+## name carries the item's rarity and its colour (Palette.paint_item()). {"count", "bad": [item names]}.
+func _item_views(screen: Node) -> Dictionary:
+	var palette: GDScript = load("res://scripts/ui/palette.gd")
+	var cell_script: GDScript = load("res://scripts/ui/inventory/item_cell.gd")
+	var bad: Array[String] = []
+	var count := 0
+	for cell: Node in screen.find_children("*", "Control", true, false).filter(func(node: Node) -> bool: return node.get_script() == cell_script):
+		if cell.item == null or cell.get_parent() == null:
+			continue
+		var names: Array = cell.get_parent().find_children("*", "Label", true, false).filter(func(label: Label) -> bool:
+			return label.text.begins_with(cell.item.data.display_name) or label.text.begins_with("Worn " + cell.item.data.display_name))
+		if names.is_empty():
+			continue  # A cell on its own (an icon row, the raid result's loot): ItemDraw colours it.
+		count += 1
+		var want: Color = palette.item_name_color(cell.item)
+		var painted := false
+		for label: Label in names:
+			painted = painted or (label.get_meta(&"rarity", -1) == cell.item.data.rarity and Color(label.get_theme_color("font_color"), 1.0) == want)
+		if not painted:
+			bad.append(cell.item.data.display_name)
+	return {"count": count, "bad": bad}

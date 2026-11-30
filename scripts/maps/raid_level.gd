@@ -131,8 +131,9 @@ func fade_out(extracted: bool, then: Callable) -> void:
 	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 56)
-	title.add_theme_color_override("font_color", Color(0.45, 0.95, 0.5) if extracted else Color(0.9, 0.35, 0.3))
+	title.name = "Title"
+	UiTheme.display(title, 64)
+	title.add_theme_color_override("font_color", UiTheme.GOOD if extracted else UiTheme.DANGER)
 	title.modulate.a = 0.0
 	layer.add_child(title)
 	if extracted:
@@ -155,6 +156,9 @@ func _show_summary(outcome: RaidOutcome) -> void:
 	$InventoryLayer.close()
 	_hud.visible = false
 	get_tree().paused = true
+	var fade := get_node_or_null("ExtractFade/Title") as CanvasItem
+	if fade:
+		fade.hide()  # The summary says it now; it would show through the summary's backdrop.
 	var screen := RESULT_SCREEN.instantiate()
 	add_child(screen)
 	screen.show_outcome(outcome, _raid)

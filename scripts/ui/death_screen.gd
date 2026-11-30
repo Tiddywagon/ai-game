@@ -38,6 +38,7 @@ func show_death(player: Player, raid_seconds: float, outcome: RaidOutcome = null
 	_stat("Side", outcome.side_text() if outcome else side)
 	_stat("Time in raid", "%d:%02d" % [int(raid_seconds) / 60, int(raid_seconds) % 60])
 	_stat("Kills", outcome.kills_text() if outcome else str(player.kills))
+	_show_gear(player)
 	_has_summary = outcome != null
 	%MenuButton.text = "CONTINUE" if _has_summary else "BACK TO MENU"
 	%MenuButton.grab_focus()
@@ -94,6 +95,29 @@ static func describe(cause: Dictionary) -> Array[String]:
 
 static func _part_name(part: int) -> String:
 	return BodyHealth.PART_NAMES[part].to_lower() if part >= 0 else "body"
+
+
+## What you wore, left on your body (the secure container stays with you): each piece as a chip in its
+## rarity colour (DESIGN.md §6.2).
+func _show_gear(player: Player) -> void:
+	var worn: Array = []
+	for slot: String in player.inventory.equipment:
+		var piece: ItemInstance = player.inventory.equipment[slot]
+		if piece and slot != "secure":
+			worn.append([piece.data.id, 1])
+	if worn.is_empty():
+		return
+	var title := Label.new()
+	title.name = "GearTitle"
+	title.theme_type_variation = &"SectionLabel"
+	title.text = "LEFT ON YOUR BODY"
+	var at := %Stats.get_index() + 1
+	%Stats.get_parent().add_child(title)
+	%Stats.get_parent().move_child(title, at)
+	var chips := ItemCell.chips(worn)
+	chips.name = "Gear"
+	%Stats.get_parent().add_child(chips)
+	%Stats.get_parent().move_child(chips, at + 1)
 
 
 func _stat(name: String, value: String) -> void:

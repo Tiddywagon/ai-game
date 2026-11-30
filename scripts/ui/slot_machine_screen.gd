@@ -22,7 +22,7 @@ const STRIP := 40
 const STOP_INDEX := [22, 26, 30]
 ## The ten-spin row's cards appear this far apart.
 const ROW_STEP := 0.12
-const DIM := Color(0.6, 0.6, 0.58)
+const DIM := UiTheme.TEXT_DIM
 
 ## The last spin's results, as Cosmetics.spin() gave them (or the saved ones when the screen opens).
 var results: Array = []
@@ -62,7 +62,7 @@ func _ready() -> void:
 	name = "SlotMachineScreen"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.025, 0.035, 0.94)
+	dim.color = Color(UiTheme.BG, 0.94)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var margin := MarginContainer.new()
@@ -107,7 +107,7 @@ func _header() -> HBoxContainer:
 	header.add_child(title)
 	_season = Label.new()
 	_season.name = "Season"
-	_season.add_theme_color_override("font_color", Color(0.95, 0.75, 0.4))
+	_season.add_theme_color_override("font_color", UiTheme.WARNING)
 	header.add_child(_season)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -210,14 +210,14 @@ func _odds_panel() -> PanelContainer:
 	var odds := SkinTable.odds()
 	for index in 6:
 		grid.add_child(_cell(Palette.RARITY_NAMES[index], Palette.rarity_color(index)))
-		grid.add_child(_cell("%s%%" % String.num(odds[index] * 100.0, 1), Color.WHITE))
-		grid.add_child(_cell(UiFormat.drip(SkinTable.duplicate_drip(index)), Color.WHITE))
+		grid.add_child(_cell("%s%%" % String.num(odds[index] * 100.0, 1), Color.WHITE))  # art
+		grid.add_child(_cell(UiFormat.drip(SkinTable.duplicate_drip(index)), Color.WHITE))  # art
 	for band in SkinTable.wear_bands():
 		grid.add_child(_cell(str(band.name), DIM))
-		grid.add_child(_cell("%s%%" % String.num(float(band.chance) * 100.0, 0), Color.WHITE))
+		grid.add_child(_cell("%s%%" % String.num(float(band.chance) * 100.0, 0), Color.WHITE))  # art
 		grid.add_child(_cell("wear %.2f-%.2f" % [band.min, band.max], DIM))
 	grid.add_child(_cell("Pity", DIM))
-	grid.add_child(_cell("%d spins" % SkinTable.pity_spins(), Color.WHITE))
+	grid.add_child(_cell("%d spins" % SkinTable.pity_spins(), Color.WHITE))  # art
 	grid.add_child(_cell("%s or better guaranteed" % Palette.RARITY_NAMES[SkinTable.pity_rarity()], DIM))
 	return panel
 
@@ -238,6 +238,7 @@ func _result_card() -> VBoxContainer:
 	view.name = "ResultView"
 	view.stretch = true
 	view.custom_minimum_size = Vector2(380, 300)
+	view.modulate.a = 0.0  # An empty 3D view until a win shows its skin.
 	_card.add_child(view)
 	_card_view = SubViewport.new()
 	_card_view.own_world_3d = true
@@ -246,9 +247,9 @@ func _result_card() -> VBoxContainer:
 	var environment := WorldEnvironment.new()
 	environment.environment = Environment.new()
 	environment.environment.background_mode = Environment.BG_COLOR
-	environment.environment.background_color = Color(0.06, 0.055, 0.07)
+	environment.environment.background_color = Color(0.06, 0.055, 0.07)  # art
 	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.environment.ambient_light_color = Color(0.6, 0.58, 0.55)
+	environment.environment.ambient_light_color = Color(0.6, 0.58, 0.55)  # art
 	environment.environment.ambient_light_energy = 0.6
 	_card_view.add_child(environment)
 	var camera := Camera3D.new()
@@ -495,6 +496,7 @@ func _fill_card(result: Dictionary) -> void:
 	var skin := SkinTable.find(str(result.skin))
 	var model := SkinModel.for_skin(str(result.skin), float(result.wear))
 	_card_view.add_child(model)
+	(_card_view.get_parent() as Control).modulate.a = 1.0
 	var camera := _card_view.get_node("Camera") as Camera3D
 	var far := 2.7 if model.kind == "outfit" else 1.5
 	camera.look_at_from_position(Vector3(0, far * 0.18, far), Vector3(0, 0.05, 0))
@@ -511,10 +513,10 @@ func _fill_card(result: Dictionary) -> void:
 	var state := _card.get_node("ResultState") as Label
 	if result.get("duplicate", false):
 		state.text = "DUPLICATE: +%s back%s" % [UiFormat.drip(int(result.get("drip", 0))), "  ·  better wear: yours took it" if result.get("better", false) else ""]
-		state.add_theme_color_override("font_color", Color(0.95, 0.75, 0.4))
+		state.add_theme_color_override("font_color", UiTheme.WARNING)
 	else:
 		state.text = "NEW: in your collection"
-		state.add_theme_color_override("font_color", Color(0.55, 0.9, 0.55))
+		state.add_theme_color_override("font_color", UiTheme.GOOD)
 
 
 ## One card of the ten-spin row: the skin's swatch, its name in the rarity's colour, NEW or the Drip back.
@@ -552,7 +554,7 @@ class ReelView extends Control:
 	var reel_at := 1.0
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.92, 0.9, 0.84))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.92, 0.9, 0.84))  # art
 		var row := size.y / 3.0
 		var centre := size.y / 2.0
 		var font := get_theme_default_font()
@@ -568,12 +570,12 @@ class ReelView extends Control:
 			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.9, -r * 0.2), at + Vector2(0, r), at + Vector2(-r * 0.9, -r * 0.2)]), color)
 			draw_polyline(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.9, -r * 0.2), at + Vector2(0, r), at + Vector2(-r * 0.9, -r * 0.2), at + Vector2(0, -r)]),
 				color.darkened(0.5), 2.0)
-			draw_string(font, at + Vector2(-size.x / 2.0, r + 18.0), Palette.RARITY_SHORT[rarity], HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color(0.15, 0.14, 0.13))
-		draw_rect(Rect2(0, 0, size.x, row * 0.55), Color(0, 0, 0, 0.35))
-		draw_rect(Rect2(0, size.y - row * 0.55, size.x, row * 0.55), Color(0, 0, 0, 0.35))
-		draw_line(Vector2(0, centre - row / 2.0), Vector2(size.x, centre - row / 2.0), Color(0.8, 0.15, 0.1, 0.6), 2.0)
-		draw_line(Vector2(0, centre + row / 2.0), Vector2(size.x, centre + row / 2.0), Color(0.8, 0.15, 0.1, 0.6), 2.0)
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.2, 0.18, 0.16), false, 4.0)
+			draw_string(font, at + Vector2(-size.x / 2.0, r + 18.0), Palette.RARITY_SHORT[rarity], HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color(0.15, 0.14, 0.13))  # art
+		draw_rect(Rect2(0, 0, size.x, row * 0.55), Color(0, 0, 0, 0.35))  # art
+		draw_rect(Rect2(0, size.y - row * 0.55, size.x, row * 0.55), Color(0, 0, 0, 0.35))  # art
+		draw_line(Vector2(0, centre - row / 2.0), Vector2(size.x, centre - row / 2.0), Color(0.8, 0.15, 0.1, 0.6), 2.0)  # art
+		draw_line(Vector2(0, centre + row / 2.0), Vector2(size.x, centre + row / 2.0), Color(0.8, 0.15, 0.1, 0.6), 2.0)  # art
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.2, 0.18, 0.16), false, 4.0)  # art
 
 
 ## The ring of lights round the reels: idle, chasing while they spin, flashing in a rarity's colour.
@@ -583,7 +585,7 @@ class LightRing extends Control:
 	const FLASH := 2
 	const BULBS := 30
 	var mode := IDLE
-	var color := Color(0.95, 0.75, 0.4)
+	var color := Color(0.95, 0.75, 0.4)  # art
 	var flashes := 0
 	var _time := 0.0
 
@@ -599,12 +601,12 @@ class LightRing extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.16, 0.1, 0.14), true)
-		draw_rect(Rect2(Vector2(8, 8), size - Vector2(16, 16)), Color(0.45, 0.3, 0.12), false, 3.0)
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.16, 0.1, 0.14), true)  # art
+		draw_rect(Rect2(Vector2(8, 8), size - Vector2(16, 16)), Color(0.45, 0.3, 0.12), false, 3.0)  # art
 		for i in BULBS:
 			var at := _along(float(i) / BULBS)
 			var on := 0.35 + 0.15 * sin(_time * 2.0 + i * 0.4)
-			var lit := Color(1.0, 0.85, 0.5)
+			var lit := Color(1.0, 0.85, 0.5)  # art
 			if mode == CHASE:
 				var head := fmod(_time * 22.0, BULBS)
 				var behind := fposmod(head - i, BULBS)

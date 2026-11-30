@@ -6,11 +6,12 @@ extends "res://tests/test_base.gd"
 const UI_THEME := "res://scripts/ui/ui_theme.gd"
 const PALETTE := "res://scripts/ui/palette.gd"
 ## UI scripts whose colours are pictures, not the interface's look: placeholder item icons, 3D models
-## of figures and skins, the scratch card and slot machine art, the maps, the body silhouette's health
-## scale, the reticle (its colour is a setting), sound markers and the gun charts. The palettes
-## themselves live in ui_theme.gd and palette.gd.
+## of figures and skins, the maps, the body silhouette's health scale, the reticle (its colour is a
+## setting), sound markers and the gun charts. The palettes themselves live in ui_theme.gd and
+## palette.gd. Elsewhere a picture's line is marked "# art" (the scratch card, the slot machine's reels
+## and lights, the Collectors Shelf's wood and lamps).
 const ART_SCRIPTS := ["ui_theme.gd", "palette.gd", "item_icons.gd", "skin_look.gd", "skin_swatch.gd", "skin_model.gd", "figure_model.gd",
-	"scratch_screen.gd", "slot_machine_screen.gd", "slot_sounds.gd", "hideout_map.gd", "map_overlay.gd", "body_silhouette.gd", "reticle.gd",
+	"slot_sounds.gd", "hideout_map.gd", "map_overlay.gd", "body_silhouette.gd", "reticle.gd",
 	"sound_markers.gd", "recoil_pattern_view.gd", "spread_circle_view.gd", "stim_icons.gd", "cover_icon.gd", "met_mark.gd", "ammo_chart.gd"]
 
 

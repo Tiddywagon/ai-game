@@ -15,7 +15,7 @@ extends MenuScreen
 ## (it never closes an unpaid card); after, it closes. If the screen goes away unpaid (a scene change),
 ## the card is paid then (Lottery.settle()).
 
-const DIM := Color(0.02, 0.02, 0.03, 0.9)
+const DIM := Color(UiTheme.BG, 0.9)
 ## How long the prize takes to come in.
 const REVEAL_SECONDS := 0.6
 
@@ -201,7 +201,12 @@ func _finish() -> void:
 	_reveal_time = 0.0
 	_prize.text = str(result.get("text", Lottery.prize_text(card.prize)))
 	var win: bool = card.get("win", false)
-	_prize.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35) if win else Color(0.75, 0.75, 0.78))
+	_prize.add_theme_color_override("font_color", UiTheme.WARNING if win else UiTheme.TEXT)
+	var prize: Dictionary = card.get("prize", {})
+	if win and str(prize.get("kind", "")) == "item" and ItemDB.has_item(str(prize.get("item", ""))):
+		Palette.paint_item(_prize, ItemDB.get_item(str(prize.item)))  # An item prize in its rarity colour.
+	elif win and str(prize.get("kind", "")) == "skin":
+		Palette.paint_item(_prize, int(prize.get("rarity", 0)))
 	_prize.pivot_offset = _prize.size * 0.5
 	_prize.scale = Vector2(0.6, 0.6)
 	_prize.modulate.a = 0.0
@@ -268,9 +273,9 @@ class Card extends Control:
 	var data: ItemData
 	var grid := Vector2i(3, 1)
 	var finished := false
-	var face := Color(0.2, 0.4, 0.3)
-	var accent := Color(0.95, 0.85, 0.4)
-	var rim := Color.WHITE
+	var face := Color(0.2, 0.4, 0.3)  # art
+	var accent := Color(0.95, 0.85, 0.4)  # art
+	var rim := Color.WHITE  # art
 	var _mask: Image
 	var _texture: ImageTexture
 	var _dirty := false
@@ -292,8 +297,8 @@ class Card extends Control:
 		data = ticket
 		grid = LotteryTable.panels(ticket.id)
 		var look: Dictionary = ticket.stats.get("ticket", {})
-		face = Color.from_string(str(look.get("face", "335544")), face)
-		accent = Color.from_string(str(look.get("accent", "eedd66")), accent)
+		face = Color.from_string(str(look.get("face", "335544")), face)  # art
+		accent = Color.from_string(str(look.get("accent", "eedd66")), accent)  # art
 		rim = Palette.rarity_color(ticket.rarity)
 		var screen := LotteryTable.screen()
 		_brush = float(screen.brush)
@@ -333,7 +338,7 @@ class Card extends Control:
 	func _build_mask() -> void:
 		var mask_size := Vector2i(ceili(custom_minimum_size.x * MASK_SCALE), ceili(custom_minimum_size.y * MASK_SCALE))
 		_mask = Image.create(mask_size.x, mask_size.y, false, Image.FORMAT_RGBA8)
-		_mask.fill(Color(0, 0, 0, 0))
+		_mask.fill(Color(0, 0, 0, 0))  # art
 		_panel_of.resize(mask_size.x * mask_size.y)
 		_panel_of.fill(255)
 		_area.resize(panel_count())
@@ -351,7 +356,7 @@ class Card extends Control:
 					var edge := x == area.position.x or y == area.position.y or x == area.end.x - 1 or y == area.end.y - 1
 					var stripe := 0.05 if (x + y) % 9 < 2 else 0.0
 					var shade := 0.74 - float(y - area.position.y) / area.size.y * 0.12 - stripe + rng.randf_range(-0.035, 0.035)
-					var tone := Color(shade, shade + 0.01, shade + 0.04, 1.0) if not edge else Color(0.5, 0.52, 0.56, 1.0)
+					var tone := Color(shade, shade + 0.01, shade + 0.04, 1.0) if not edge else Color(0.5, 0.52, 0.56, 1.0)  # art
 					_mask.set_pixel(x, y, tone)
 					_panel_of[y * _mask.get_width() + x] = index
 			_area[index] = area.size.x * area.size.y
@@ -406,7 +411,7 @@ class Card extends Control:
 		if _revealed[index]:
 			return
 		_revealed[index] = true
-		_mask.fill_rect(_mask_rect(panel_rect(index)), Color(0, 0, 0, 0))
+		_mask.fill_rect(_mask_rect(panel_rect(index)), Color(0, 0, 0, 0))  # art
 		_cleared[index] = _area[index]
 		_dirty = true
 		queue_redraw()
@@ -416,7 +421,7 @@ class Card extends Control:
 		for index in panel_count():
 			if not _revealed[index]:
 				_revealed[index] = true
-				_mask.fill_rect(_mask_rect(panel_rect(index)), Color(0, 0, 0, 0))
+				_mask.fill_rect(_mask_rect(panel_rect(index)), Color(0, 0, 0, 0))  # art
 				_cleared[index] = _area[index]
 		_dirty = true
 		queue_redraw()
@@ -510,81 +515,81 @@ class Card extends Control:
 		var title := data.display_name.to_upper()
 		draw_string_outline(font, Vector2(0, 62), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 50, 8, face.darkened(0.5))
 		draw_string(font, Vector2(0, 62), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 50, accent)
-		draw_string(font, Vector2(0, 96), "MATCH 3 SYMBOLS  ·  WIN THAT PRIZE", HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, Color(1, 1, 1, 0.8))
+		draw_string(font, Vector2(0, 96), "MATCH 3 SYMBOLS  ·  WIN THAT PRIZE", HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, Color(1, 1, 1, 0.8))  # art
 		var motif := str(data.stats.get("ticket", {}).get("motif", "clover"))
 		draw_symbol(self, motif, Vector2(54, 54), 34.0, accent)
 		draw_symbol(self, motif, Vector2(size.x - 54, 54), 34.0, accent)
 		# The panels: a symbol and what it pays, then the coating over them.
 		for index in panel_count():
 			var rect := panel_rect(index)
-			draw_rect(rect, Color(0.96, 0.93, 0.84))
+			draw_rect(rect, Color(0.96, 0.93, 0.84))  # art
 			draw_rect(rect, face.darkened(0.3), false, 2.0)
 			var panel: Dictionary = card.panels[index] if index < card.get("panels", []).size() else {}
 			draw_symbol(self, str(panel.get("symbol", "")), rect.get_center() - Vector2(0, 14), 42.0)
 			draw_string(font, Vector2(rect.position.x, rect.end.y - 16), str(panel.get("text", "")), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 17,
-				Color(0.18, 0.14, 0.1))
+				Color(0.18, 0.14, 0.1))  # art
 		draw_texture_rect(_texture, Rect2(Vector2.ZERO, Vector2(_mask.get_size()) / MASK_SCALE), false)
 		# A win: the three matching panels pulse in gold once the card is done.
 		if finished and card.get("win", false):
-			var glow := Color(1.0, 0.82, 0.25, 0.55 + 0.45 * sin(_time * 6.0))
+			var glow := Color(1.0, 0.82, 0.25, 0.55 + 0.45 * sin(_time * 6.0))  # art
 			for index in panel_count():
 				if str(card.panels[index].symbol) == str(card.prize.symbol):
 					draw_rect(panel_rect(index).grow(4.0), glow, false, 5.0)
 		# The footer: the serial number and, once done, the result banner.
 		var footer_y := size.y - FOOTER
 		draw_string(font, Vector2(24, size.y - 18), "No. %06d-%02d" % [(int(card.get("number", 0)) * 7919 + 104729) % 1000000, int(card.get("number", 0)) % 100],
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.55))
-		draw_string(font, Vector2(0, size.y - 18), "NO CASH VALUE UNTIL SCRATCHED", HORIZONTAL_ALIGNMENT_RIGHT, size.x - 24, 15, Color(1, 1, 1, 0.55))
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.55))  # art
+		draw_string(font, Vector2(0, size.y - 18), "NO CASH VALUE UNTIL SCRATCHED", HORIZONTAL_ALIGNMENT_RIGHT, size.x - 24, 15, Color(1, 1, 1, 0.55))  # art
 		if finished:
 			var win: bool = card.get("win", false)
 			var banner := Rect2(40, footer_y + 6, size.x - 80, 34)
-			draw_rect(banner, Color(0.1, 0.08, 0.02, 0.85) if win else Color(0.08, 0.08, 0.1, 0.85))
+			draw_rect(banner, Color(0.1, 0.08, 0.02, 0.85) if win else Color(0.08, 0.08, 0.1, 0.85))  # art
 			draw_string(font, Vector2(banner.position.x, banner.position.y + 26), ("WIN  ·  " + Lottery.short_text(card.prize)) if win else "NO WIN",
-				HORIZONTAL_ALIGNMENT_CENTER, banner.size.x, 24, Color(1.0, 0.84, 0.35) if win else Color(0.7, 0.7, 0.74))
+				HORIZONTAL_ALIGNMENT_CENTER, banner.size.x, 24, Color(1.0, 0.84, 0.35) if win else Color(0.7, 0.7, 0.74))  # art
 		# The brush: a ring under the mouse, and the controller's cursor.
 		if not finished:
 			if _hover.x >= 0.0:
-				draw_arc(_hover, _brush, 0.0, TAU, 32, Color(1, 1, 1, 0.5), 2.0)
+				draw_arc(_hover, _brush, 0.0, TAU, 32, Color(1, 1, 1, 0.5), 2.0)  # art
 			if InputHub.is_controller() and has_focus():
-				draw_arc(_cursor, _brush, 0.0, TAU, 32, Color(1.0, 0.85, 0.3, 0.9), 3.0)
-				draw_circle(_cursor, 3.0, Color(1.0, 0.85, 0.3))
+				draw_arc(_cursor, _brush, 0.0, TAU, 32, Color(1.0, 0.85, 0.3, 0.9), 3.0)  # art
+				draw_circle(_cursor, 3.0, Color(1.0, 0.85, 0.3))  # art
 
 	## Draws symbol `id` (LotteryTable.SYMBOLS) centred on `at`, `radius` across, on `canvas`; in its own
 	## colours, or all in `tint` when given (the card's corner motifs).
-	static func draw_symbol(canvas: CanvasItem, id: String, at: Vector2, radius: float, tint := Color(0, 0, 0, 0)) -> void:
+	static func draw_symbol(canvas: CanvasItem, id: String, at: Vector2, radius: float, tint := Color(0, 0, 0, 0)) -> void:  # art
 		var r := radius
 		var own := tint.a <= 0.0
 		match id:
 			"coin":
-				canvas.draw_circle(at, r, Color(0.86, 0.66, 0.16) if own else tint)
-				canvas.draw_arc(at, r * 0.78, 0.0, TAU, 32, Color(0.6, 0.42, 0.08) if own else tint.darkened(0.3), r * 0.1)
-				canvas.draw_rect(Rect2(at - Vector2(r * 0.12, r * 0.42), Vector2(r * 0.24, r * 0.84)), Color(0.98, 0.84, 0.36) if own else tint.lightened(0.3))
+				canvas.draw_circle(at, r, Color(0.86, 0.66, 0.16) if own else tint)  # art
+				canvas.draw_arc(at, r * 0.78, 0.0, TAU, 32, Color(0.6, 0.42, 0.08) if own else tint.darkened(0.3), r * 0.1)  # art
+				canvas.draw_rect(Rect2(at - Vector2(r * 0.12, r * 0.42), Vector2(r * 0.24, r * 0.84)), Color(0.98, 0.84, 0.36) if own else tint.lightened(0.3))  # art
 			"bag":
-				var cloth := Color(0.58, 0.42, 0.24) if own else tint
+				var cloth := Color(0.58, 0.42, 0.24) if own else tint  # art
 				canvas.draw_circle(at + Vector2(0, r * 0.18), r * 0.82, cloth)
 				canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.32, -r * 0.62), at + Vector2(r * 0.32, -r * 0.62),
 					at + Vector2(r * 0.12, -r * 0.3), at + Vector2(-r * 0.12, -r * 0.3)]), cloth.darkened(0.15))
-				canvas.draw_line(at + Vector2(-r * 0.3, -r * 0.34), at + Vector2(r * 0.3, -r * 0.34), Color(0.9, 0.75, 0.3) if own else tint.lightened(0.3), r * 0.12)
-				canvas.draw_circle(at + Vector2(0, r * 0.24), r * 0.3, Color(0.9, 0.75, 0.3) if own else tint.lightened(0.3))
+				canvas.draw_line(at + Vector2(-r * 0.3, -r * 0.34), at + Vector2(r * 0.3, -r * 0.34), Color(0.9, 0.75, 0.3) if own else tint.lightened(0.3), r * 0.12)  # art
+				canvas.draw_circle(at + Vector2(0, r * 0.24), r * 0.3, Color(0.9, 0.75, 0.3) if own else tint.lightened(0.3))  # art
 			"crown":
-				var gold := Color(0.95, 0.75, 0.15) if own else tint
+				var gold := Color(0.95, 0.75, 0.15) if own else tint  # art
 				canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(-r, r * 0.6), at + Vector2(-r, -r * 0.5), at + Vector2(-r * 0.5, 0.0),
 					at + Vector2(0, -r * 0.8), at + Vector2(r * 0.5, 0.0), at + Vector2(r, -r * 0.5), at + Vector2(r, r * 0.6)]), gold)
 				for spot: Vector2 in [Vector2(-r * 0.5, r * 0.3), Vector2(0, r * 0.3), Vector2(r * 0.5, r * 0.3)]:
-					canvas.draw_circle(at + spot, r * 0.13, Color(0.8, 0.12, 0.2) if own else tint.darkened(0.4))
+					canvas.draw_circle(at + spot, r * 0.13, Color(0.8, 0.12, 0.2) if own else tint.darkened(0.4))  # art
 			"drop":
 				var water := Player.TRICK_COLOR if own else tint
 				canvas.draw_circle(at + Vector2(0, r * 0.25), r * 0.66, water)
 				canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.6, r * 0.05), at + Vector2(-r * 0.6, r * 0.05)]), water)
-				canvas.draw_circle(at + Vector2(-r * 0.22, r * 0.12), r * 0.14, Color(1, 1, 1, 0.6))
+				canvas.draw_circle(at + Vector2(-r * 0.22, r * 0.12), r * 0.14, Color(1, 1, 1, 0.6))  # art
 			"crate":
-				var wood := Color(0.62, 0.45, 0.26) if own else tint
+				var wood := Color(0.62, 0.45, 0.26) if own else tint  # art
 				canvas.draw_rect(Rect2(at - Vector2(r * 0.8, r * 0.8), Vector2(r * 1.6, r * 1.6)), wood)
 				for offset: float in [-0.3, 0.3]:
 					canvas.draw_line(at + Vector2(-r * 0.8, r * offset), at + Vector2(r * 0.8, r * offset), wood.darkened(0.35), r * 0.08)
 				canvas.draw_line(at + Vector2(-r * 0.8, -r * 0.8), at + Vector2(r * 0.8, r * 0.8), wood.darkened(0.35), r * 0.1)
 			"gem":
-				var stone := Color(0.4, 0.85, 0.95) if own else tint
+				var stone := Color(0.4, 0.85, 0.95) if own else tint  # art
 				canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.9, -r * 0.25), at + Vector2(-r * 0.45, -r * 0.7), at + Vector2(r * 0.45, -r * 0.7),
 					at + Vector2(r * 0.9, -r * 0.25), at + Vector2(0, r * 0.9)]), stone)
 				canvas.draw_line(at + Vector2(-r * 0.9, -r * 0.25), at + Vector2(r * 0.9, -r * 0.25), stone.darkened(0.3), 2.0)
@@ -595,39 +600,39 @@ class Card extends Control:
 				for i in 10:
 					var angle := -PI / 2.0 + i * PI / 5.0
 					points.append(at + Vector2(cos(angle), sin(angle)) * (r if i % 2 == 0 else r * 0.42))
-				canvas.draw_colored_polygon(points, Color(0.98, 0.82, 0.2) if own else tint)
+				canvas.draw_colored_polygon(points, Color(0.98, 0.82, 0.2) if own else tint)  # art
 			"mask":
-				var cloth := Color(0.55, 0.3, 0.75) if own else tint
+				var cloth := Color(0.55, 0.3, 0.75) if own else tint  # art
 				canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(-r, -r * 0.35), at + Vector2(r, -r * 0.35), at + Vector2(r * 0.85, r * 0.35),
 					at + Vector2(r * 0.15, r * 0.45), at + Vector2(0, r * 0.2), at + Vector2(-r * 0.15, r * 0.45), at + Vector2(-r * 0.85, r * 0.35)]), cloth)
-				canvas.draw_circle(at + Vector2(-r * 0.45, 0), r * 0.18, Color(0.96, 0.93, 0.84) if own else tint.darkened(0.5))
-				canvas.draw_circle(at + Vector2(r * 0.45, 0), r * 0.18, Color(0.96, 0.93, 0.84) if own else tint.darkened(0.5))
+				canvas.draw_circle(at + Vector2(-r * 0.45, 0), r * 0.18, Color(0.96, 0.93, 0.84) if own else tint.darkened(0.5))  # art
+				canvas.draw_circle(at + Vector2(r * 0.45, 0), r * 0.18, Color(0.96, 0.93, 0.84) if own else tint.darkened(0.5))  # art
 			"clover":
-				var leaf := Color(0.2, 0.62, 0.3) if own else tint
+				var leaf := Color(0.2, 0.62, 0.3) if own else tint  # art
 				for offset: Vector2 in [Vector2(0, -0.42), Vector2(0.42, 0), Vector2(0, 0.42), Vector2(-0.42, 0)]:
 					canvas.draw_circle(at + offset * r, r * 0.4, leaf)
 				canvas.draw_line(at, at + Vector2(r * 0.5, r), leaf.darkened(0.3), r * 0.12)
 			"horseshoe":
-				var iron := Color(0.55, 0.57, 0.62) if own else tint
+				var iron := Color(0.55, 0.57, 0.62) if own else tint  # art
 				canvas.draw_arc(at + Vector2(0, -r * 0.1), r * 0.7, PI * 0.85, PI * 2.15, 24, iron, r * 0.3)
 				for spot: Vector2 in [Vector2(-0.62, 0.15), Vector2(-0.66, -0.3), Vector2(0.62, 0.15), Vector2(0.66, -0.3)]:
 					canvas.draw_circle(at + spot * r, r * 0.06, iron.darkened(0.5))
 			"bell":
-				var brass := Color(0.92, 0.72, 0.22) if own else tint
+				var brass := Color(0.92, 0.72, 0.22) if own else tint  # art
 				canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.3, -r * 0.7), at + Vector2(r * 0.3, -r * 0.7), at + Vector2(r * 0.55, r * 0.2),
 					at + Vector2(r * 0.85, r * 0.55), at + Vector2(-r * 0.85, r * 0.55), at + Vector2(-r * 0.55, r * 0.2)]), brass)
 				canvas.draw_circle(at + Vector2(0, r * 0.72), r * 0.16, brass.darkened(0.3))
 			"cherry":
-				var stem := Color(0.25, 0.5, 0.2) if own else tint.darkened(0.3)
+				var stem := Color(0.25, 0.5, 0.2) if own else tint.darkened(0.3)  # art
 				canvas.draw_line(at + Vector2(-r * 0.4, r * 0.3), at + Vector2(r * 0.1, -r * 0.8), stem, r * 0.08)
 				canvas.draw_line(at + Vector2(r * 0.45, r * 0.3), at + Vector2(r * 0.1, -r * 0.8), stem, r * 0.08)
-				canvas.draw_circle(at + Vector2(-r * 0.4, r * 0.4), r * 0.36, Color(0.82, 0.1, 0.15) if own else tint)
-				canvas.draw_circle(at + Vector2(r * 0.45, r * 0.4), r * 0.36, Color(0.82, 0.1, 0.15) if own else tint)
+				canvas.draw_circle(at + Vector2(-r * 0.4, r * 0.4), r * 0.36, Color(0.82, 0.1, 0.15) if own else tint)  # art
+				canvas.draw_circle(at + Vector2(r * 0.45, r * 0.4), r * 0.36, Color(0.82, 0.1, 0.15) if own else tint)  # art
 			"bolt":
 				canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(r * 0.2, -r), at + Vector2(-r * 0.5, r * 0.1), at + Vector2(-r * 0.05, r * 0.1),
-					at + Vector2(-r * 0.25, r), at + Vector2(r * 0.5, -r * 0.15), at + Vector2(r * 0.05, -r * 0.15)]), Color(0.95, 0.9, 0.4) if own else tint)
+					at + Vector2(-r * 0.25, r), at + Vector2(r * 0.5, -r * 0.15), at + Vector2(r * 0.05, -r * 0.15)]), Color(0.95, 0.9, 0.4) if own else tint)  # art
 			"bars":
-				var gold := Color(0.95, 0.75, 0.2) if own else tint
+				var gold := Color(0.95, 0.75, 0.2) if own else tint  # art
 				for spot: Vector2 in [Vector2(-0.5, 0.35), Vector2(0.5, 0.35), Vector2(0.0, -0.3)]:
 					var centre := at + spot * r
 					canvas.draw_colored_polygon(PackedVector2Array([centre + Vector2(-r * 0.5, r * 0.25), centre + Vector2(r * 0.5, r * 0.25),

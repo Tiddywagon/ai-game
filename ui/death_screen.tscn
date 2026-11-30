@@ -40,6 +40,7 @@ layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="Title" type="Label" parent="Root/Center/Panel"]
+theme_type_variation = &"TitleLabel"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.8314, 0.3137, 0.2471, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
