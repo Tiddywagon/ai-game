@@ -14,10 +14,10 @@ signal install_requested(path: String, drag: InventoryDrag)
 signal remove_requested(path: String)
 
 const SIZE := Vector2(132, 58)
-const OK_COLOR := Color(0.35, 0.85, 0.4, 0.35)
-const BAD_COLOR := Color(0.95, 0.3, 0.25, 0.35)
-const REQUIRED_COLOR := Color(0.9, 0.35, 0.3, 0.8)
-const SELECTED_COLOR := Color(0.95, 0.78, 0.35, 0.9)
+const OK_COLOR := Color(UiTheme.GOOD, 0.35)
+const BAD_COLOR := Color(UiTheme.DANGER, 0.35)
+const REQUIRED_COLOR := Color(UiTheme.DANGER, 0.8)
+const SELECTED_COLOR := Color(UiTheme.WARNING, 0.9)
 
 var gun: ItemInstance
 var path := ""
@@ -125,7 +125,7 @@ func _get_tooltip(_at: Vector2) -> String:
 
 func _draw() -> void:
 	var rect := Rect2(Vector2.ZERO, size)
-	draw_rect(rect, Color(0, 0, 0, 0.4))
+	draw_rect(rect, Color(UiTheme.BG, 0.4))
 	var part := mod()
 	if part:
 		var lifted: bool = InventoryDrag.current != null and InventoryDrag.current.item == part and get_viewport().gui_is_dragging()
@@ -135,10 +135,10 @@ func _draw() -> void:
 		ItemDraw.draw(self, part, icon_rect, false, 0.3 if lifted else 1.0)
 	else:
 		var required: bool = slot.get("required", false)
-		draw_rect(rect.grow(-1.0), REQUIRED_COLOR if required else Color(1, 1, 1, 0.16), false, 1.0)
+		draw_rect(rect.grow(-1.0), REQUIRED_COLOR if required else Color(UiTheme.TEXT_BRIGHT, 0.16), false, 1.0)
 		var label := str(slot.get("name", path)).to_upper()
 		draw_string(get_theme_default_font(), Vector2(0, size.y / 2.0 + 4.0), label, HORIZONTAL_ALIGNMENT_CENTER, size.x, 11,
-			Color(REQUIRED_COLOR, 0.9) if required else Color(1, 1, 1, 0.28))
+			Color(REQUIRED_COLOR, 0.9) if required else Color(UiTheme.TEXT_BRIGHT, 0.28))
 	if is_selected:
 		draw_rect(rect.grow(-1.5), SELECTED_COLOR, false, 2.0)
 	if _hover != 0:

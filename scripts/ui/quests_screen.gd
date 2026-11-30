@@ -17,9 +17,9 @@ const COMPLETED := 2
 const OPERATIONS := 3
 const TAB_NAMES := ["ACTIVE", "AVAILABLE", "COMPLETED", "OPERATIONS"]
 const STATE_NAMES := {"locked": "LOCKED", "available": "AVAILABLE", "active": "ACTIVE", "ready": "READY TO TURN IN", "completed": "COMPLETED"}
-const DONE_COLOR := Color(0.55, 0.9, 0.55)
-const OPEN_COLOR := Color(0.92, 0.9, 0.8)
-const LOCKED_COLOR := Color(0.6, 0.6, 0.58)
+const DONE_COLOR := UiTheme.GOOD
+const OPEN_COLOR := UiTheme.TEXT_BRIGHT
+const LOCKED_COLOR := UiTheme.TEXT_DIM
 
 var tab := ACTIVE
 ## "" for every trader, else the trader id shown.
@@ -52,7 +52,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # It opens over a paused raid.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.025, 0.02, 0.9)
+	dim.color = Color(UiTheme.BG, 0.9)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var margin := MarginContainer.new()

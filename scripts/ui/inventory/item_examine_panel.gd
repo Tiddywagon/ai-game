@@ -78,8 +78,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = Vector2(460, 0)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.065, 0.07, 0.97)
-	style.border_color = Color(1, 1, 1, 0.15)
+	style.bg_color = Color(UiTheme.BG, 0.97)
+	style.border_color = Color(UiTheme.TEXT_BRIGHT, 0.15)
 	style.set_border_width_all(1)
 	style.set_content_margin_all(18)
 	add_theme_stylebox_override("panel", style)
@@ -223,7 +223,7 @@ func show_item(examined: ItemInstance) -> void:
 			value.tooltip_text = line[2]
 			value.mouse_filter = Control.MOUSE_FILTER_STOP
 			value.mouse_default_cursor_shape = Control.CURSOR_HELP
-			value.add_theme_color_override("font_color", Color(0.95, 0.8, 0.45))
+			value.add_theme_color_override("font_color", UiTheme.WARNING)
 		if line[0] == "Found in raid" and ItemDraw.has_fir_mark(item):
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 8)

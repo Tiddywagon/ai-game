@@ -8,8 +8,8 @@ extends MenuScreen
 ## all) and when it's in the machine (always, now with the time left, or the date it comes back). A
 ## dropdown shows one kind only. Opened from the hideout's Slot Machine (SKINS) and the COSMETICS tab.
 
-const OWNED := Color(0.55, 0.9, 0.55)
-const OFF := Color(0.6, 0.6, 0.58)
+const OWNED := UiTheme.GOOD
+const OFF := UiTheme.TEXT_DIM
 const CARD := Vector2(164, 0)
 
 ## The kind shown ("" for all).
@@ -27,7 +27,7 @@ func _ready() -> void:
 	name = "SkinsScreen"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var dim := ColorRect.new()
-	dim.color = Color(0.025, 0.025, 0.03, 0.95)
+	dim.color = Color(UiTheme.BG, 0.95)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var margin := MarginContainer.new()

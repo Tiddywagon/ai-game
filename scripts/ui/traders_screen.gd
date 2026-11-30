@@ -1176,17 +1176,17 @@ func _money_objective(quest: Dictionary, index: int, state: String) -> Control:
 ## What an objective counted in raids shows: its badge, its colour (white: none) and its tooltip.
 const RAID_OBJECTIVES := {
 	"trick_kill": ["360", Player.TRICK_COLOR, "Counted the moment it happens in a PMC raid, and kept if you die: spin a full 360° with a bolt-action rifle or DMR, then kill with the first shot"],
-	"kill": ["KILL", Color.WHITE, "Counted the moment it happens in a PMC raid, and kept if you die"],
-	"visit": ["GO", Color.WHITE, "Counted when you reach the place in a PMC raid"],
-	"place": ["PLACE", Color.WHITE, "Stand at the place in a PMC raid and hold the interact key: the item leaves your inventory"],
-	"mark": ["MARK", Color.WHITE, "Stand at the place in a PMC raid and hold the interact key to set the quest's marker"],
-	"extract": ["EXIT", Color.WHITE, "Counted when you extract from a PMC raid (a Run Through doesn't count)"],
-	"extract_with": ["CARRY", Color.WHITE, "Counted when you extract from a PMC raid with the item on you; you keep it"],
-	"explore": ["MAP", Color.WHITE, "Points of interest explored on the map, ever: those found before you took the task count too"],
-	"craft": ["CRAFT", Color.WHITE, "Counted when you collect the craft at the hideout"],
-	"upgrade": ["BUILD", Color.WHITE, "Done once the station is at that level (already built counts)"],
-	"level": ["LEVEL", Color.WHITE, "Done once you reach that player level"],
-	"loyalty": ["LL", Color.WHITE, "Done once you reach that loyalty level with the trader"],
+	"kill": ["KILL", UiTheme.TEXT_BRIGHT, "Counted the moment it happens in a PMC raid, and kept if you die"],
+	"visit": ["GO", UiTheme.TEXT_BRIGHT, "Counted when you reach the place in a PMC raid"],
+	"place": ["PLACE", UiTheme.TEXT_BRIGHT, "Stand at the place in a PMC raid and hold the interact key: the item leaves your inventory"],
+	"mark": ["MARK", UiTheme.TEXT_BRIGHT, "Stand at the place in a PMC raid and hold the interact key to set the quest's marker"],
+	"extract": ["EXIT", UiTheme.TEXT_BRIGHT, "Counted when you extract from a PMC raid (a Run Through doesn't count)"],
+	"extract_with": ["CARRY", UiTheme.TEXT_BRIGHT, "Counted when you extract from a PMC raid with the item on you; you keep it"],
+	"explore": ["MAP", UiTheme.TEXT_BRIGHT, "Points of interest explored on the map, ever: those found before you took the task count too"],
+	"craft": ["CRAFT", UiTheme.TEXT_BRIGHT, "Counted when you collect the craft at the hideout"],
+	"upgrade": ["BUILD", UiTheme.TEXT_BRIGHT, "Done once the station is at that level (already built counts)"],
+	"level": ["LEVEL", UiTheme.TEXT_BRIGHT, "Done once you reach that player level"],
+	"loyalty": ["LL", UiTheme.TEXT_BRIGHT, "Done once you reach that loyalty level with the trader"],
 }
 ## Survive-only objectives say so after their tooltip.
 const SURVIVE_NOTE := ". Survive-only: a raid's progress counts only if you extract"
@@ -1215,7 +1215,7 @@ func _raid_objective(quest: Dictionary, index: int, state: String) -> Control:
 		var count := Label.new()
 		count.text = "%d / %d %s" % [done, QuestLog.objective_count(quest, index), {"explore": "explored", "craft": "crafted", "upgrade": "level", "level": "level",
 			"loyalty": "LL"}.get(type, "in raids")]
-		count.add_theme_color_override("font_color", RequirementRow.MET_COLOR if done >= QuestLog.objective_count(quest, index) else Color(1, 1, 1, 0.7))
+		count.add_theme_color_override("font_color", RequirementRow.MET_COLOR if done >= QuestLog.objective_count(quest, index) else Color(UiTheme.TEXT_BRIGHT, 0.7))
 		line.add_child(count)
 	line.tooltip_text = look[2] + (SURVIVE_NOTE if quest.objectives[index].get("survive", false) else "")
 	return line

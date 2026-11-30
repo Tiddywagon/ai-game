@@ -10,10 +10,10 @@ extends Control
 ## mouse) scrolls the ScrollContainer it sits in. Moving items happens in the inventory (INVENTORY or Tab).
 
 const CELL := InventoryGridView.CELL
-const LINE_COLOR := Color(1, 1, 1, 0.07)
+const LINE_COLOR := Color(UiTheme.TEXT_BRIGHT, 0.07)
 ## How faded a dimmed item is, and the outline around a highlighted one.
 const DIM_ALPHA := 0.18
-const HIGHLIGHT_COLOR := Color(1.0, 0.84, 0.3)
+const HIGHLIGHT_COLOR := UiTheme.WARNING
 
 ## Says which items match (func(item: ItemInstance) -> bool; StashFilterBar.matches): the rest are
 ## dimmed. None (an empty Callable): nothing is.
@@ -67,7 +67,7 @@ func _on_stash_changed() -> void:
 func _draw() -> void:
 	var stash := GameState.stash
 	custom_minimum_size = Vector2(stash.size) * CELL
-	draw_rect(Rect2(Vector2.ZERO, custom_minimum_size), Color(0, 0, 0, 0.35))
+	draw_rect(Rect2(Vector2.ZERO, custom_minimum_size), Color(UiTheme.BG, 0.35))
 	for x in stash.size.x + 1:
 		draw_line(Vector2(x * CELL, 0), Vector2(x * CELL, stash.size.y * CELL), LINE_COLOR)
 	for y in stash.size.y + 1:

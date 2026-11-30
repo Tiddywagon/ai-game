@@ -18,7 +18,7 @@ extends Control
 
 const REPEAT_DELAY := 0.35
 const REPEAT_RATE := 0.09
-const COLOR := Color(0.95, 0.75, 0.3)
+const COLOR := UiTheme.WARNING
 ## How far a synthetic drag moves before coming back (so Godot starts dragging).
 const DRAG_NUDGE := 24.0
 ## Buttons and text boxes in this group (under `screen`) are cursor targets too.

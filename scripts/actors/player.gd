@@ -54,6 +54,8 @@ signal item_use_ended(item: ItemInstance, finished: bool, text: String)
 ## A trick shot hit `target` (and killed it, if `killed`).
 signal trick_shot_hit(target: Actor, damage: float, position: Vector3, killed: bool)
 
+## The slots "Auto-equip on pickup" fills (gear only: never what is in hand).
+const AUTO_EQUIP_SLOTS: Array[String] = ["helmet", "headset", "face_cover", "armor", "rig", "backpack"]
 ## Right stick: how far from the player it puts the reticle, and how fast the reticle gets there.
 const STICK_AIM_RADIUS := 360.0
 const STICK_AIM_SPEED := 2600.0
@@ -703,10 +705,18 @@ func open_loot(title: String, loot: Variant, source: Node3D = null) -> void:
 
 
 ## Picks `item` up off the ground into the pockets, rig or backpack. False (with a message) if it
-## didn't all fit; what fit is taken, the rest stays.
+## didn't all fit; what fit is taken, the rest stays. With "Auto-equip on pickup" (Settings, gameplay) a
+## helmet, headset, face cover, body armor, rig or backpack goes straight into its slot when that slot
+## is empty (DESIGN.md §17); guns and melee weapons always go in the bag, so what's in hand never changes.
 func pick_up(item: ItemInstance) -> bool:
 	var data := item.data
 	var count := item.count
+	if Settings.get_value("gameplay", "auto_equip"):
+		for slot: String in AUTO_EQUIP_SLOTS:
+			if inventory.equip(slot, item):
+				picked_up.emit(data, count)
+				action_blocked.emit("Equipped %s" % data.display_name)
+				return true
 	if inventory.add(item):
 		picked_up.emit(data, count)
 		return true

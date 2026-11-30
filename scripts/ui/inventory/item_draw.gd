@@ -10,21 +10,21 @@ extends RefCounted
 ## take it (ItemUses.marker()); hovering it says what for and how many more. Used by grids, equipment
 ## slots, the drag preview and item lists.
 
-const TEXT_COLOR := Color(0.92, 0.91, 0.86)
+const TEXT_COLOR := UiTheme.TEXT_BRIGHT
 const NAME_STRIP := 18.0
 ## The found-in-raid checkmark: size, colour, and how faded it is until you extract.
 const FIR_SIZE := 14.0
-const FIR_COLOR := Color(0.93, 0.96, 0.86)
+const FIR_COLOR := UiTheme.TEXT_BRIGHT
 const FIR_PENDING_ALPHA := 0.35
 ## The "+N" of an upgraded item.
-const UPGRADE_COLOR := Color(1.0, 0.82, 0.35)
+const UPGRADE_COLOR := UiTheme.WARNING
 ## The corner of insured gear, and its size.
-const INSURED_COLOR := Color(0.35, 0.65, 1.0)
+const INSURED_COLOR := UiTheme.INFO
 const INSURED_SIZE := 11.0
 ## The needed-for icon: its size, and its colours (needed by the hideout or a quest; only used).
 const NEEDED_SIZE := 11.0
-const NEEDED_COLOR := Color(1.0, 0.72, 0.25)
-const USED_COLOR := Color(0.72, 0.72, 0.68)
+const NEEDED_COLOR := UiTheme.WARNING
+const USED_COLOR := UiTheme.TEXT
 
 
 static func draw(canvas: CanvasItem, item: ItemInstance, rect: Rect2, turned: bool, alpha := 1.0, count := -1) -> void:
@@ -35,17 +35,17 @@ static func draw(canvas: CanvasItem, item: ItemInstance, rect: Rect2, turned: bo
 	if turned:
 		canvas.draw_set_transform(fit.get_center(), PI / 2.0)
 		var size := Vector2(fit.size.y, fit.size.x)
-		canvas.draw_texture_rect(icon, Rect2(-size / 2.0, size), false, Color(1, 1, 1, alpha))
+		canvas.draw_texture_rect(icon, Rect2(-size / 2.0, size), false, Color(UiTheme.UNTINTED, alpha))
 		canvas.draw_set_transform(Vector2.ZERO)
 	else:
-		canvas.draw_texture_rect(icon, fit, false, Color(1, 1, 1, alpha))
+		canvas.draw_texture_rect(icon, fit, false, Color(UiTheme.UNTINTED, alpha))
 	SkinLook.draw_icon_mark(canvas, item, rect, alpha)  # A skinned item shows its skin's colours in a corner.
 	canvas.draw_rect(rect, Color(color, alpha), false, 2.0)
 	var font := ThemeDB.fallback_font
 	if canvas is Control:
 		font = canvas.get_theme_default_font()
 	if rect.size.y >= 40.0:
-		canvas.draw_rect(Rect2(rect.position + Vector2(2, 2), Vector2(rect.size.x - 4, NAME_STRIP)), Color(0, 0, 0, 0.6 * alpha))
+		canvas.draw_rect(Rect2(rect.position + Vector2(2, 2), Vector2(rect.size.x - 4, NAME_STRIP)), Color(UiTheme.BG, 0.6 * alpha))
 		canvas.draw_string(font, rect.position + Vector2(5, 15), short_name(item.data.display_name, rect.size.x), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 8, 12, Color(TEXT_COLOR, alpha))
 	canvas.draw_string(font, rect.position + Vector2(5, rect.size.y - 5), Palette.item_letter(item), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(color.lightened(0.2), alpha))
 	if item.upgrade_level > 0:
@@ -72,7 +72,7 @@ static func draw(canvas: CanvasItem, item: ItemInstance, rect: Rect2, turned: bo
 		var baseline := rect.size.y - (FIR_SIZE + 7.0 if marked else 5.0)
 		var used := item.is_part_used()
 		canvas.draw_string(font, rect.position + Vector2(0, baseline), corner, HORIZONTAL_ALIGNMENT_RIGHT, rect.size.x - 5, 13,
-			Color(Color(1.0, 0.78, 0.45) if used else TEXT_COLOR, alpha))
+			Color(UiTheme.WARNING if used else TEXT_COLOR, alpha))
 	if item.contents and not item.contents.items.is_empty():
 		# A small dot: there's something inside.
 		canvas.draw_circle(rect.position + Vector2(rect.size.x - 8, NAME_STRIP + 10), 3.5, Color(TEXT_COLOR, 0.8 * alpha))
@@ -81,17 +81,17 @@ static func draw(canvas: CanvasItem, item: ItemInstance, rect: Rect2, turned: bo
 ## An item not searched yet: a dark cell with a question mark. With `progress` 0-1, it's the one being
 ## searched: a ring fills up around the mark.
 static func draw_unknown(canvas: CanvasItem, rect: Rect2, progress := -1.0) -> void:
-	canvas.draw_rect(rect, Color(0.07, 0.075, 0.08, 0.95))
-	canvas.draw_rect(rect, Color(1, 1, 1, 0.35 if progress >= 0.0 else 0.15), false, 1.0)
+	canvas.draw_rect(rect, Color(UiTheme.PANEL, 0.95))
+	canvas.draw_rect(rect, Color(UiTheme.TEXT_BRIGHT, 0.35 if progress >= 0.0 else 0.15), false, 1.0)
 	var font := ThemeDB.fallback_font
 	if canvas is Control:
 		font = canvas.get_theme_default_font()
 	var centre := rect.get_center()
 	var radius := minf(minf(rect.size.x, rect.size.y) * 0.32, 16.0)
-	canvas.draw_string(font, centre + Vector2(-radius, radius * 0.55), "?", HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, int(radius * 1.5), Color(1, 1, 1, 0.45))
+	canvas.draw_string(font, centre + Vector2(-radius, radius * 0.55), "?", HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, int(radius * 1.5), Color(UiTheme.TEXT_BRIGHT, 0.45))
 	if progress >= 0.0:
-		canvas.draw_arc(centre, radius + 3.0, 0.0, TAU, 32, Color(1, 1, 1, 0.12), 3.0, true)
-		canvas.draw_arc(centre, radius + 3.0, -PI / 2.0, -PI / 2.0 + TAU * progress, 32, Color(0.95, 0.78, 0.35), 3.0, true)
+		canvas.draw_arc(centre, radius + 3.0, 0.0, TAU, 32, Color(UiTheme.TEXT_BRIGHT, 0.12), 3.0, true)
+		canvas.draw_arc(centre, radius + 3.0, -PI / 2.0, -PI / 2.0 + TAU * progress, 32, UiTheme.WARNING, 3.0, true)
 
 
 ## Hover text for an item. Food, drinks and stims that change energy or hydration preview it, e.g.
@@ -184,7 +184,7 @@ static func draw_needed_icon(canvas: CanvasItem, box: Rect2, needed: bool, alpha
 	var p := box.position
 	var house := PackedVector2Array([p + Vector2(w * 0.5, 0), p + Vector2(w, h * 0.45), p + Vector2(w * 0.85, h * 0.45), p + Vector2(w * 0.85, h),
 		p + Vector2(w * 0.15, h), p + Vector2(w * 0.15, h * 0.45), p + Vector2(0, h * 0.45)])
-	canvas.draw_colored_polygon(house, Color(0, 0, 0, 0.55 * alpha))
+	canvas.draw_colored_polygon(house, Color(UiTheme.BG, 0.55 * alpha))
 	canvas.draw_set_transform(box.get_center(), 0.0, Vector2(0.8, 0.8))
 	var inner := PackedVector2Array()
 	for point in house:
@@ -205,7 +205,7 @@ static func fir_mark_rect(rect: Rect2) -> Rect2:
 ## The found-in-raid checkmark in `mark`: solid, or faded while `pending`.
 static func draw_fir_mark(canvas: CanvasItem, mark: Rect2, pending: bool, alpha := 1.0) -> void:
 	var a := alpha * (FIR_PENDING_ALPHA if pending else 1.0)
-	canvas.draw_rect(mark, Color(0.04, 0.05, 0.04, 0.85 * a))
+	canvas.draw_rect(mark, Color(UiTheme.BG, 0.85 * a))
 	canvas.draw_rect(mark, Color(FIR_COLOR, 0.8 * a), false, 1.0)
 	var points := PackedVector2Array([Vector2(0.22, 0.52), Vector2(0.42, 0.74), Vector2(0.8, 0.28)])
 	for i in points.size():

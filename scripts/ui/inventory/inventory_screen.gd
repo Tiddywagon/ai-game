@@ -37,10 +37,10 @@ const SLOT_COLUMNS := [
 ]
 ## Equipped items whose grids are shown under the pockets.
 const CONTAINER_SLOTS := [["rig", "TACTICAL RIG"], ["backpack", "BACKPACK"], ["secure", "SECURE CONTAINER"]]
-const HEAVY_COLOR := Color(0.95, 0.7, 0.3)
+const HEAVY_COLOR := UiTheme.WARNING
 ## Width of the energy / water status in the header.
 const BODY_STATUS_WIDTH := 430.0
-const OVERWEIGHT_COLOR := Color(0.9, 0.32, 0.25)
+const OVERWEIGHT_COLOR := UiTheme.DANGER
 ## The header's hint for each device (InputHub.Device order: keyboard and mouse, controller, touch).
 const HINTS := [
 	"Drag to move  ·  R: turn  ·  Shift-drag: split (wheel: how many)  ·  Right-click: examine  ·  Double-click: open  ·  Ctrl-click: quick move  ·  1-5 over a med: hotkey  ·  Checkmark: found in raid",
@@ -724,7 +724,7 @@ func _open_window(item: ItemInstance) -> void:
 		return
 	var window := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.065, 0.07, 0.97)
+	style.bg_color = Color(UiTheme.BG, 0.97)
 	style.border_color = Palette.rarity_color(item.data.rarity)
 	style.set_border_width_all(1)
 	style.set_content_margin_all(12)

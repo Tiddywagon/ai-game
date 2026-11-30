@@ -32,7 +32,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = Vector2(0, 66)
 	_style = StyleBoxFlat.new()
-	_style.bg_color = Color(1, 1, 1, 0.03)
+	_style.bg_color = Color(UiTheme.TEXT_BRIGHT, 0.03)
 	_style.set_content_margin_all(6)
 	add_theme_stylebox_override("panel", _style)
 	var row := HBoxContainer.new()
@@ -65,10 +65,10 @@ func _ready() -> void:
 	where.modulate.a = 0.7
 	text.add_child(where)
 	mouse_entered.connect(func() -> void:
-		_style.bg_color = Color(1, 1, 1, 0.08)
+		_style.bg_color = Color(UiTheme.TEXT_BRIGHT, 0.08)
 		hovered.emit(self))
 	mouse_exited.connect(func() -> void:
-		_style.bg_color = Color(1, 1, 1, 0.03)
+		_style.bg_color = Color(UiTheme.TEXT_BRIGHT, 0.03)
 		unhovered.emit(self))
 
 

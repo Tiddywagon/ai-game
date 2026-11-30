@@ -39,7 +39,7 @@ const COMPARE_WIDTH := 560.0
 const SUMMARY_WIDTH := 860.0
 ## The summary's list of changes scrolls past this share of the screen's height.
 const SUMMARY_MAX_HEIGHT := 0.6
-const DIM_COLOR := Color(1, 1, 1, 0.35)
+const DIM_COLOR := Color(UiTheme.TEXT_BRIGHT, 0.35)
 ## The energy and water line's width and the hint's here (narrower than in a raid: the tabs need the room).
 const TAB_STATUS_WIDTH := 330.0
 const TAB_HINT_WIDTH := 300.0
@@ -415,7 +415,7 @@ func compare_item(item: ItemInstance) -> void:
 		_compare_panel.hide()
 		return
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.055, 0.06, 1.0)
+	style.bg_color = Color(UiTheme.BG, 1.0)
 	style.border_color = Palette.rarity_color(item.data.rarity)
 	style.set_border_width_all(1)
 	style.set_content_margin_all(14)
@@ -457,9 +457,9 @@ func compare_item(item: ItemInstance) -> void:
 		grid.add_child(_compare_label(text, "", DIM_COLOR))
 	for row: Dictionary in result.rows:
 		var change := int(row.change)
-		var color := WeaponStatList.BETTER_COLOR if change > 0 else (WeaponStatList.WORSE_COLOR if change < 0 else Color.WHITE)
+		var color := WeaponStatList.BETTER_COLOR if change > 0 else (WeaponStatList.WORSE_COLOR if change < 0 else UiTheme.TEXT_BRIGHT)
 		grid.add_child(_compare_label(str(row.name), "Name_" + str(row.key), DIM_COLOR))
-		grid.add_child(_compare_label(str(row.now), "Now_" + str(row.key), Color.WHITE))
+		grid.add_child(_compare_label(str(row.now), "Now_" + str(row.key), UiTheme.TEXT_BRIGHT))
 		grid.add_child(_compare_label(str(row.new), "New_" + str(row.key), color))
 		var delta := str(row.delta)
 		if delta != "" and change != 0:
@@ -757,7 +757,7 @@ func _auto_message(text: String, warning: bool) -> void:
 func _build_summary() -> void:
 	_summary_shade = ColorRect.new()
 	_summary_shade.name = "AutoEquipShade"
-	_summary_shade.color = Color(0, 0, 0, 0.6)
+	_summary_shade.color = Color(UiTheme.BG, 0.6)
 	_summary_shade.mouse_filter = Control.MOUSE_FILTER_STOP  # Nothing under it moves while it's open.
 	_summary_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_summary_shade.hide()
@@ -770,8 +770,8 @@ func _build_summary() -> void:
 	_summary.name = "AutoEquipSummary"
 	_summary.custom_minimum_size.x = SUMMARY_WIDTH
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.055, 0.06, 1.0)
-	style.border_color = Color(1, 1, 1, 0.18)
+	style.bg_color = Color(UiTheme.BG, 1.0)
+	style.border_color = Color(UiTheme.TEXT_BRIGHT, 0.18)
 	style.set_border_width_all(1)
 	style.set_content_margin_all(24)
 	_summary.add_theme_stylebox_override("panel", style)

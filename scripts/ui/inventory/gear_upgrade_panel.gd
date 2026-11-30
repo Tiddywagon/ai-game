@@ -18,8 +18,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = Vector2(900, 0)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.065, 0.07, 0.98)
-	style.border_color = Color(1, 1, 1, 0.15)
+	style.bg_color = Color(UiTheme.BG, 0.98)
+	style.border_color = Color(UiTheme.TEXT_BRIGHT, 0.15)
 	style.set_border_width_all(1)
 	style.set_content_margin_all(22)
 	add_theme_stylebox_override("panel", style)

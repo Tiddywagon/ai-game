@@ -5,8 +5,8 @@ extends GridContainer
 ## new value with how much it changes, in green if it's better and red if it's worse, with ▲ / ▼ so
 ## colour is never the only cue. Rows come from WeaponStats.rows().
 
-const BETTER_COLOR := Color(0.45, 0.85, 0.45)
-const WORSE_COLOR := Color(0.95, 0.42, 0.36)
+const BETTER_COLOR := UiTheme.GOOD
+const WORSE_COLOR := UiTheme.DANGER
 const BAR_SIZE := Vector2(150, 8)
 const FONT_SIZE := 15
 
@@ -76,12 +76,12 @@ class StatBar:
 		if not visible_bar:
 			return
 		var rect := Rect2(Vector2.ZERO, size)
-		draw_rect(rect, Color(1, 1, 1, 0.08))
+		draw_rect(rect, Color(UiTheme.TEXT_BRIGHT, 0.08))
 		var now := clampf(value, 0.0, 1.0)
 		var then := clampf(preview, 0.0, 1.0)
-		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * minf(now, then), size.y)), Color(0.85, 0.85, 0.78, 0.75))
+		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * minf(now, then), size.y)), Color(UiTheme.TEXT, 0.75))
 		if then > now:
-			draw_rect(Rect2(Vector2(size.x * now, 0), Vector2(size.x * (then - now), size.y)), Color(0.85, 0.85, 0.78, 0.35))
+			draw_rect(Rect2(Vector2(size.x * now, 0), Vector2(size.x * (then - now), size.y)), Color(UiTheme.TEXT, 0.35))
 		elif then < now:
-			draw_rect(Rect2(Vector2(size.x * then, 0), Vector2(size.x * (now - then), size.y)), Color(0.85, 0.85, 0.78, 0.2))
-			draw_rect(Rect2(Vector2(size.x * then, 0), Vector2(size.x * (now - then), size.y)), Color(1, 1, 1, 0.3), false, 1.0)
+			draw_rect(Rect2(Vector2(size.x * then, 0), Vector2(size.x * (now - then), size.y)), Color(UiTheme.TEXT, 0.2))
+			draw_rect(Rect2(Vector2(size.x * then, 0), Vector2(size.x * (now - then), size.y)), Color(UiTheme.TEXT_BRIGHT, 0.3), false, 1.0)

@@ -893,6 +893,43 @@ func _settings() -> void:
 	section("SETTINGS")
 	var screen := await _open("SettingsButton")
 	check(screen != null and screen.scene_file_path == "res://ui/settings_menu.tscn" and _find(screen, "ApplyButton") != null, "SETTINGS opens")
+	var settings := root.get_node("Settings")
+	var missing: Array[String] = []
+	for tab: String in settings.SCHEMA:
+		for entry: Dictionary in settings.SCHEMA[tab]:
+			if entry.type in ["toggle", "choice", "slider"] and _find(screen, "Option_" + entry.key) == null:
+				missing.append(entry.key)
+	check(missing.is_empty(), "every option has its control%s" % ("" if missing.is_empty() else ": not " + ", ".join(missing)))
+	# Q / E (LB / RB) switch tabs and focus lands on the new tab's first control.
+	var tabs := _find(screen, "Tabs") as TabContainer
+	var next := InputEventAction.new()
+	next.action = "ui_tab_next"
+	next.pressed = true
+	screen._unhandled_input(next)
+	await frames(2)
+	var focused := screen.get_viewport().gui_get_focus_owner()
+	check(tabs.current_tab == 1 and focused != null and tabs.get_current_tab_control().is_ancestor_of(focused), "E goes to the next tab, focus on its first control")
+	# Edits through the controls, then APPLY: applied, saved, shown again after reopening.
+	var before: Dictionary = settings.values.duplicate(true)
+	(_find(screen, "Option_show_fps") as CheckButton).button_pressed = true
+	var units := _find(screen, "Option_units") as OptionButton
+	for i in units.item_count:
+		if units.get_item_metadata(i) == "imperial":
+			units.select(i)
+			units.item_selected.emit(i)
+	(_find(screen, "Option_music") as HSlider).value = 0.25
+	check(screen.is_dirty() and settings.get_value("interface", "show_fps") == false, "edits wait for APPLY")
+	(_find(screen, "ApplyButton") as Button).pressed.emit()
+	var saved: Dictionary = settings.load_settings()
+	check(settings.get_value("interface", "show_fps") and settings.get_value("gameplay", "units") == "imperial" and is_equal_approx(settings.get_value("audio", "music"), 0.25)
+		and saved.interface.show_fps and saved.gameplay.units == "imperial" and is_equal_approx(saved.audio.music, 0.25), "APPLY applies them and saves settings.cfg")
+	await _close(screen, "BackButton", "SETTINGS")
+	screen = await _open("SettingsButton")
+	check((_find(screen, "Option_show_fps") as CheckButton).button_pressed and (_find(screen, "Option_units") as OptionButton).get_selected_metadata() == "imperial"
+		and is_equal_approx((_find(screen, "Option_music") as HSlider).value, 0.25), "reopened, the controls show the saved values")
+	settings.apply(before)
+	settings.save_settings()
+	DisplayServer.window_set_size(Vector2i(640, 360))  # APPLY sized the window to the resolution setting.
 	await _close(screen, "BackButton", "SETTINGS")
 
 
@@ -926,8 +963,8 @@ func _practice_raid() -> void:
 	var fits: Array = pickups.filter(func(node: Node) -> bool:
 		return player.inventory.ammo_grids().any(func(grid: RefCounted) -> bool: return grid.has_room_for(node.item)))
 	var picked: RefCounted = fits[0].item if not fits.is_empty() else null
-	var held := func(id: String) -> int:
-		return player.inventory.ammo_grids().reduce(func(total: int, grid: RefCounted) -> int: return total + grid.count_of(id), 0)
+	var held := func(id: String) -> int:  # Anywhere on you: "Auto-equip on pickup" may have put gear in its slot.
+		return player.inventory.all_items().reduce(func(total: int, piece: RefCounted) -> int: return total + (piece.count if piece.data.id == id else 0), 0)
 	var carried: int = held.call(picked.data.id) if picked else 0
 	var amount: int = picked.count if picked else 0
 	if picked:
@@ -1033,7 +1070,7 @@ func _hud_layout() -> void:
 	for window: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
 		DisplayServer.window_set_size(window)
 		for hud_scale: float in [1.0, 1.5]:
-			settings.set_value("interface", "hud_scale", hud_scale)
+			settings.values.interface.hud_scale = hud_scale  # Only the HUD listens: the window keeps its test size.
 			settings.applied.emit()
 			await frames(4)
 			var screen: Rect2 = root.get_visible_rect()
@@ -1056,7 +1093,7 @@ func _hud_layout() -> void:
 					if _screen_rect(parts[row[i]]).end.y > _screen_rect(parts[row[i + 1]]).position.y + 0.5:
 						clash = "%s runs into %s" % [row[i], row[i + 1]]
 				check(clash == "", "%dx%d: %s each have their own row%s" % [window.x, window.y, ", ".join(row), "" if clash == "" else ": " + clash])
-	settings.set_value("interface", "hud_scale", scale_before)
+	settings.values.interface.hud_scale = scale_before
 	settings.applied.emit()
 	DisplayServer.window_set_size(Vector2i(640, 360))
 	# The compass: heading from the facing; markers on the bearings of a tracked place and the known extracts.
@@ -1093,6 +1130,24 @@ func _hud_layout() -> void:
 	gs.quests = saved_quests
 	gs.quest_tracked.assign(saved_tracked)
 	compass.refresh_markers()
+	# Picking up off the ground: a loot toast in the item's rarity colour; "Auto-equip on pickup" puts gear in
+	# an empty slot, and with it off the same gear goes in the bag.
+	var cover: RefCounted = player.inventory.unequip("face_cover")
+	var toasts: Node = _find(hud, "LootToasts")
+	var shemagh: RefCounted = item("shemagh")
+	check(player.pick_up(shemagh) and player.inventory.equipment.face_cover == shemagh, "auto-equip on pickup puts a face cover in its empty slot")
+	var toast: Label = toasts.get_child(toasts.get_child_count() - 1)
+	check(toast.text.begins_with("+ " + shemagh.data.display_name) and toast.get_meta(&"rarity") == shemagh.data.rarity
+		and toast.get_theme_color("font_color") == load("res://scripts/ui/palette.gd").item_name_color(shemagh), "a loot toast names it in its rarity colour: %s" % toast.text)
+	player.inventory.unequip("face_cover")
+	settings.values.gameplay.auto_equip = false
+	var second: RefCounted = item("shemagh")
+	check(player.pick_up(second) and player.inventory.equipment.face_cover == null and player.inventory.holder_of(second) != null,
+		"with auto-equip off it goes in the bag")
+	player.inventory.remove_item(second)
+	settings.values.gameplay.auto_equip = true
+	if cover:
+		player.inventory.equip("face_cover", cover)
 
 
 ## A HUD control's rectangle on the screen, with its scale.

@@ -8,7 +8,7 @@ extends MenuScreen
 
 const LABEL_WIDTH := 380
 const CONTROL_WIDTH := 440
-const WARNING_COLOR := Color(0.95, 0.6, 0.3)
+const WARNING_COLOR := UiTheme.AMBER
 
 var _pending := {}
 ## tab -> key -> the control showing that option.
@@ -116,11 +116,13 @@ func _make_control(tab: String, entry: Dictionary) -> Control:
 	match entry.type:
 		"toggle":
 			var check := CheckButton.new()
+			check.name = "Option_" + key
 			check.toggled.connect(func(on: bool) -> void: _set_value(tab, key, on))
 			_controls[tab][key] = check
 			return check
 		"choice":
 			var option := OptionButton.new()
+			option.name = "Option_" + key
 			option.custom_minimum_size.x = CONTROL_WIDTH
 			option.item_selected.connect(func(index: int) -> void: _set_value(tab, key, option.get_item_metadata(index)))
 			_controls[tab][key] = option
@@ -129,6 +131,7 @@ func _make_control(tab: String, entry: Dictionary) -> Control:
 			var box := HBoxContainer.new()
 			box.add_theme_constant_override("separation", 16)
 			var slider := HSlider.new()
+			slider.name = "Option_" + key
 			slider.custom_minimum_size = Vector2(CONTROL_WIDTH - 96, 28)
 			slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			slider.min_value = entry.min

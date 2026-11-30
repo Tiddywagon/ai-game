@@ -2,8 +2,8 @@ extends Button
 ## Square button showing a gear icon drawn in code (Settings, DESIGN.md §16). The gear turns a
 ## little and lights up while hovered or focused.
 
-const TEXT := Color(0.85, 0.84, 0.78)
-const ACCENT := Color(0.88, 0.64, 0.23)
+const TEXT := UiTheme.TEXT
+const ACCENT := UiTheme.AMBER
 const TEETH := 8
 
 var _angle := 0.0
@@ -48,4 +48,4 @@ func _draw() -> void:
 		var angle := _angle + TAU * (float(i) - 0.5) / (TEETH * 4)
 		points.append(center + Vector2.from_angle(angle) * radius)
 	draw_colored_polygon(points, _color)
-	draw_circle(center, inner * 0.45, Color(0.05, 0.055, 0.05))
+	draw_circle(center, inner * 0.45, UiTheme.BG)

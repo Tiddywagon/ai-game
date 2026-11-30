@@ -163,7 +163,7 @@ const SCHEMA := {
 		{"key": "auto_reload", "label": "Auto-reload", "type": "toggle", "default": true,
 			"note": "Reload by pulling the trigger on an empty magazine."},
 		{"key": "auto_equip", "label": "Auto-equip on pickup", "type": "toggle", "default": true,
-			"note": "Takes effect once looting is in the game."},
+			"note": "Gear picked up off the ground (helmet, headset, face cover, armor, rig, backpack) goes straight into its slot when it's empty."},
 		{"key": "confirm_sell_valuables", "label": "Confirm before selling valuables", "type": "toggle", "default": true,
 			"note": "Asks before selling Epic and Legendary items, valuables and insured gear to a trader."},
 		{"key": "language", "label": "Language", "type": "choice", "default": "en", "options": [["en", "English"]],
@@ -191,7 +191,7 @@ const SCHEMA := {
 	],
 	"accessibility": [
 		{"key": "reduce_flashing", "label": "Reduce flashing effects", "type": "toggle", "default": false,
-			"note": "A softer white flash on hits, a smaller muzzle flash without light, and no flashing hit markers."},
+			"note": "Half-strength white flash on hits and a boss's wind-up flash, a smaller muzzle flash without light, and no flashing hit markers."},
 		{"key": "screen_shake_off", "label": "Turn off screen shake", "type": "toggle", "default": false,
 			"note": "Overrides the Camera shake slider."},
 		{"key": "hit_stop_off", "label": "Turn off hit-stop", "type": "toggle", "default": false,

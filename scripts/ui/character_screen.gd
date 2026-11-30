@@ -8,9 +8,9 @@ extends MenuScreen
 ## stats up to date. "Items in stash" follows the stash (a sort, a
 ## delivery). The Scav karma row's cooldown counts down every second.
 
-const DIM := Color(1, 1, 1, 0.35)
+const DIM := Color(UiTheme.TEXT_BRIGHT, 0.35)
 ## Scav karma low enough that AI Scavs shoot you on sight.
-const KARMA_LOW := Color(0.95, 0.45, 0.35)
+const KARMA_LOW := UiTheme.DANGER
 const LOADOUT_SCENE := preload("res://ui/loadout_screen.tscn")
 ## The right-hand tabs.
 enum { SKILLS, STATS }
@@ -113,7 +113,7 @@ func show_tab(which: int) -> void:
 func _fill_stats() -> void:
 	var grid: GridContainer = %StatsGrid
 	_row(grid, "Faction", GameState.Faction.find_key(GameState.faction), MenuEntryButton.ACCENT)
-	_row(grid, "Level", "%d of %d" % [GameState.level, Progression.max_level()], Color.WHITE)
+	_row(grid, "Level", "%d of %d" % [GameState.level, Progression.max_level()], UiTheme.TEXT_BRIGHT)
 	var bar := ProgressBar.new()  # Toward the next level, beside the level.
 	bar.name = "XpBar"
 	bar.custom_minimum_size = Vector2(220, 8)
@@ -127,23 +127,23 @@ func _fill_stats() -> void:
 	grid.add_child(level_line)
 	_row(grid, "Experience", Progression.xp_text(GameState.xp, GameState.level) + ("  ·  %s more for level %d" % [
 		UiFormat.thousands(Progression.xp_for_level(GameState.level + 1) - GameState.xp), GameState.level + 1]
-		if GameState.level < Progression.max_level() else "  ·  the top level"), Color.WHITE).name = "XpText"
+		if GameState.level < Progression.max_level() else "  ·  the top level"), UiTheme.TEXT_BRIGHT).name = "XpText"
 	var health: HealthConfig = load("res://data/config/health.tres")
-	_row(grid, "Health", "%d HP over 7 body parts" % health.max_total(), Color.WHITE)
+	_row(grid, "Health", "%d HP over 7 body parts" % health.max_total(), UiTheme.TEXT_BRIGHT)
 	Consumables.recover_profile()
 	var tuning := Consumables.CONFIG
 	var low := GameState.energy <= tuning.low_threshold or GameState.hydration <= tuning.low_threshold
 	_row(grid, "Energy / water", "%d / %d  ·  %d / %d  (+%d an hour in the hideout)" % [ceili(GameState.energy), roundi(tuning.max_energy),
 		ceili(GameState.hydration), roundi(tuning.max_hydration), roundi(Consumables.hideout_recovery_rate() * 60.0)],
-		Color(0.95, 0.7, 0.3) if low else Color.WHITE)
-	_row(grid, "Roubles", UiFormat.money(GameState.roubles), Color.WHITE)
-	_row(grid, "Dollars", UiFormat.money(GameState.dollars, "USD"), Color.WHITE)
+		UiTheme.WARNING if low else UiTheme.TEXT_BRIGHT)
+	_row(grid, "Roubles", UiFormat.money(GameState.roubles), UiTheme.TEXT_BRIGHT)
+	_row(grid, "Dollars", UiFormat.money(GameState.dollars, "USD"), UiTheme.TEXT_BRIGHT)
 	_row(grid, "Drip", UiFormat.thousands(GameState.drip), Player.TRICK_COLOR)
-	_row(grid, "Scav karma", karma_text(), KARMA_LOW if ScavRuns.hostile(ScavRuns.karma()) else Color.WHITE).name = "ScavKarma"
+	_row(grid, "Scav karma", karma_text(), KARMA_LOW if ScavRuns.hostile(ScavRuns.karma()) else UiTheme.TEXT_BRIGHT).name = "ScavKarma"
 	var tricks: Dictionary = GameState.trick_shots
 	_row(grid, "Trick Shots", "%s kill%s  ·  %s hit%s (360)" % [UiFormat.thousands(tricks.kills), "" if tricks.kills == 1 else "s",
-		UiFormat.thousands(tricks.hits), "" if tricks.hits == 1 else "s"], Player.TRICK_COLOR if tricks.kills > 0 else Color.WHITE)
-	_stash_count = _row(grid, "Items in stash", str(GameState.stash.items.size()), Color.WHITE)
+		UiFormat.thousands(tricks.hits), "" if tricks.hits == 1 else "s"], Player.TRICK_COLOR if tricks.kills > 0 else UiTheme.TEXT_BRIGHT)
+	_stash_count = _row(grid, "Items in stash", str(GameState.stash.items.size()), UiTheme.TEXT_BRIGHT)
 	_stash_count.name = "StashCount"
 
 
@@ -182,7 +182,7 @@ func _fill_skills() -> void:
 		bonus.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bonus.text = Skills.bonuses_text(id) if Skills.level(id) > 0 else "At level 50: " + Skills.bonuses_text(id, Skills.MAX_LEVEL)
 		bonus.add_theme_font_size_override("font_size", 15)
-		bonus.add_theme_color_override("font_color", Color(1, 1, 1, 0.78) if Skills.level(id) > 0 else DIM)
+		bonus.add_theme_color_override("font_color", Color(UiTheme.TEXT_BRIGHT, 0.78) if Skills.level(id) > 0 else DIM)
 		row.add_child(bonus)
 		var info := Label.new()
 		info.name = "Info"
@@ -206,7 +206,7 @@ func _fill_lifetime() -> void:
 				label.text = text
 				label.theme_type_variation = &"AccentLabel"
 				grid.add_child(label)
-		_row(grid, row[1], row[2], Color.WHITE).name = ("Stat_" + str(row[1])).validate_node_name()
+		_row(grid, row[1], row[2], UiTheme.TEXT_BRIGHT).name = ("Stat_" + str(row[1])).validate_node_name()
 
 
 ## The Scav karma row again (every second: the Scav cooldown counts down while the screen is open).
@@ -217,7 +217,7 @@ func _update_karma() -> void:
 	var text := karma_text()
 	if row.text != text:
 		row.text = text
-	row.add_theme_color_override("font_color", (KARMA_LOW if ScavRuns.hostile(ScavRuns.karma()) else Color.WHITE).lerp(Color.WHITE, 0.25))
+	row.add_theme_color_override("font_color", (KARMA_LOW if ScavRuns.hostile(ScavRuns.karma()) else UiTheme.TEXT_BRIGHT).lerp(UiTheme.TEXT_BRIGHT, 0.25))
 
 
 ## The Scav karma row (DESIGN.md §2, ScavRuns): "+1.6 (Mole LL2)  ·  Standard kit  ·  Scav ready in 12:30".
@@ -235,7 +235,7 @@ func _row(grid: GridContainer, name: String, value: String, color: Color) -> Lab
 	label.text = name
 	var value_label := Label.new()
 	value_label.text = value
-	value_label.add_theme_color_override("font_color", color if color == DIM else color.lerp(Color.WHITE, 0.25))
+	value_label.add_theme_color_override("font_color", color if color == DIM else color.lerp(UiTheme.TEXT_BRIGHT, 0.25))
 	grid.add_child(label)
 	grid.add_child(value_label)
 	return value_label

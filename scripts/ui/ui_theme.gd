@@ -33,6 +33,8 @@ const TEXT_DIM := Color("8f8c80")
 const TEXT_DISABLED := Color("64625a")
 ## Outline behind text drawn over the 3D world (HUD).
 const OUTLINE := Color("000000")
+## White: a texture drawn as it is (an icon's modulate), never a text or panel colour.
+const UNTINTED := Color("ffffff")
 
 # States.
 const GOOD := Color("8cc05a")

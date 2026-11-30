@@ -64,7 +64,7 @@ func _build() -> void:
 	cost.custom_minimum_size.x = 300
 	var money := Label.new()
 	money.text = UiFormat.money(int(price.roubles))
-	money.add_theme_color_override("font_color", RequirementRow.MET_COLOR if GameState.roubles >= int(price.roubles) else Color(0.95, 0.45, 0.4))
+	money.add_theme_color_override("font_color", RequirementRow.MET_COLOR if GameState.roubles >= int(price.roubles) else UiTheme.DANGER)
 	cost.add_child(money)
 	for wanted: Requirement in price.requirements:
 		cost.add_child(RequirementRow.create(wanted))

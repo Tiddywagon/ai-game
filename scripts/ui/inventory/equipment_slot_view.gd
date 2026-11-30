@@ -11,9 +11,9 @@ signal examine_requested(item: ItemInstance)
 signal open_requested(item: ItemInstance)
 signal quick_move_requested(item: ItemInstance)
 
-const OK_COLOR := Color(0.35, 0.85, 0.4, 0.35)
-const BAD_COLOR := Color(0.95, 0.3, 0.25, 0.35)
-const COMBINE_COLOR := Color(0.95, 0.75, 0.3, 0.45)
+const OK_COLOR := Color(UiTheme.GOOD, 0.35)
+const BAD_COLOR := Color(UiTheme.DANGER, 0.35)
+const COMBINE_COLOR := Color(UiTheme.WARNING, 0.45)
 
 var inventory: Inventory
 var slot := ""
@@ -100,14 +100,14 @@ func _get_tooltip(at: Vector2) -> String:
 
 func _draw() -> void:
 	var rect := Rect2(Vector2.ZERO, size)
-	draw_rect(rect, Color(0, 0, 0, 0.35))
-	draw_rect(rect, Color(1, 1, 1, 0.12), false, 1.0)
+	draw_rect(rect, Color(UiTheme.BG, 0.35))
+	draw_rect(rect, Color(UiTheme.TEXT_BRIGHT, 0.12), false, 1.0)
 	var equipped := item()
 	if equipped:
 		var lifted: bool = InventoryDrag.current != null and InventoryDrag.current.item == equipped and get_viewport().gui_is_dragging()
 		ItemDraw.draw(self, equipped, rect.grow(-2.0), false, 0.3 if lifted else 1.0)
 	else:
-		draw_string(get_theme_default_font(), Vector2(0, size.y / 2.0 + 5.0), title.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color(1, 1, 1, 0.25))
+		draw_string(get_theme_default_font(), Vector2(0, size.y / 2.0 + 5.0), title.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color(UiTheme.TEXT_BRIGHT, 0.25))
 	if _hover != 0:
 		var color: Color = {1: OK_COLOR, 2: COMBINE_COLOR, -1: BAD_COLOR}[_hover]
 		draw_rect(rect, color)

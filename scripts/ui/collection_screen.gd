@@ -19,11 +19,11 @@ const BOARD_DEPTH := 0.5
 ## How near and far the camera goes (metres from the shelf), and the zoom step of a wheel notch.
 const ZOOM_RANGE := Vector2(1.2, 9.0)
 const ZOOM_STEP := 0.88
-const MARKER := Color(0.32, 0.3, 0.26)
-const MARKER_SELECTED := Color(1.0, 0.82, 0.35)
-const MARKER_MOVING := Color(0.45, 0.85, 1.0)
-const ON := Color(0.55, 0.9, 0.55)
-const OFF := Color(0.6, 0.6, 0.58)
+const MARKER := UiTheme.BORDER
+const MARKER_SELECTED := UiTheme.WARNING
+const MARKER_MOVING := UiTheme.INFO
+const ON := UiTheme.GOOD
+const OFF := UiTheme.TEXT_DIM
 
 var tab := SHELF
 ## The slot picked on the shelf, and the slot a MOVE started from (-1: none).
@@ -63,7 +63,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Figures.update_seen()
 	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.025, 0.02, 0.86)
+	dim.color = Color(UiTheme.BG, 0.86)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	_margin = MarginContainer.new()
@@ -189,9 +189,9 @@ func _shelf_page() -> HBoxContainer:
 	var environment := WorldEnvironment.new()
 	environment.environment = Environment.new()
 	environment.environment.background_mode = Environment.BG_COLOR
-	environment.environment.background_color = Color(0.06, 0.05, 0.045)
+	environment.environment.background_color = Color(0.06, 0.05, 0.045)  # art: the 3D shelf scene
 	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.environment.ambient_light_color = Color(0.5, 0.47, 0.42)
+	environment.environment.ambient_light_color = Color(0.5, 0.47, 0.42)  # art: the 3D shelf scene
 	environment.environment.ambient_light_energy = 0.45
 	_viewport.add_child(environment)
 	var sun := DirectionalLight3D.new()
@@ -231,7 +231,7 @@ func _build_shelf() -> void:
 	var shape := _layout()
 	var width := shape.x * SLOT_GAP + 0.3
 	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color(0.36, 0.25, 0.16)
+	wood.albedo_color = Color(0.36, 0.25, 0.16)  # art: the 3D shelf scene
 	wood.roughness = 0.8
 	var back := MeshInstance3D.new()
 	back.name = "Back"
@@ -240,7 +240,7 @@ func _build_shelf() -> void:
 	back.mesh = back_mesh
 	back.position = Vector3(0.0, BOARD_GAP / 2.0 - 0.1, -BOARD_DEPTH / 2.0 - 0.02)
 	var back_material := wood.duplicate()
-	back_material.albedo_color = Color(0.22, 0.16, 0.11)
+	back_material.albedo_color = Color(0.22, 0.16, 0.11)  # art: the 3D shelf scene
 	back.material_override = back_material
 	_world.add_child(back)
 	for board in shape.y:
@@ -255,7 +255,7 @@ func _build_shelf() -> void:
 		_world.add_child(plank)
 		var lamp := OmniLight3D.new()
 		lamp.name = "Lamp_%d" % board
-		lamp.light_color = Color(1.0, 0.88, 0.7)
+		lamp.light_color = Color(1.0, 0.88, 0.7)  # art: the 3D shelf scene
 		lamp.light_energy = 1.6
 		lamp.omni_range = width * 0.75
 		lamp.position = Vector3(0.0, y + BOARD_GAP * 0.8, 0.9)
@@ -618,9 +618,9 @@ func _card(data: ItemData, owned: int) -> PanelContainer:
 	var environment := WorldEnvironment.new()
 	environment.environment = Environment.new()
 	environment.environment.background_mode = Environment.BG_COLOR
-	environment.environment.background_color = Color(0.1, 0.105, 0.115) if owned == 0 else Color(0.05, 0.045, 0.04)
+	environment.environment.background_color = Color(0.1, 0.105, 0.115) if owned == 0 else Color(0.05, 0.045, 0.04)  # art: the 3D shelf scene
 	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.environment.ambient_light_color = Color(0.55, 0.52, 0.48)
+	environment.environment.ambient_light_color = Color(0.55, 0.52, 0.48)  # art: the 3D shelf scene
 	environment.environment.ambient_light_energy = 0.5
 	viewport.add_child(environment)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -652,6 +652,6 @@ func _card(data: ItemData, owned: int) -> PanelContainer:
 	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	state.custom_minimum_size.x = 176
 	state.text = "Missing" if owned == 0 else "Owned ×%d%s" % [owned, " · shown" if Figures.is_displayed(data.id) else ""]
-	state.add_theme_color_override("font_color", OFF if owned == 0 else ON if Figures.is_displayed(data.id) else Color.WHITE)
+	state.add_theme_color_override("font_color", OFF if owned == 0 else ON if Figures.is_displayed(data.id) else UiTheme.TEXT_BRIGHT)
 	rows.add_child(state)
 	return card

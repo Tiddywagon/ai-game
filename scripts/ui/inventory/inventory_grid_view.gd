@@ -19,10 +19,10 @@ const CELL := 52.0
 ## How far zoom() goes (pixels per cell).
 const MIN_CELL := 32.0
 const MAX_CELL := 96.0
-const LINE_COLOR := Color(1, 1, 1, 0.07)
-const FITS_COLOR := Color(0.35, 0.85, 0.4, 0.35)
-const BLOCKED_COLOR := Color(0.95, 0.3, 0.25, 0.35)
-const COMBINE_COLOR := Color(0.95, 0.75, 0.3, 0.45)
+const LINE_COLOR := Color(UiTheme.TEXT_BRIGHT, 0.07)
+const FITS_COLOR := Color(UiTheme.GOOD, 0.35)
+const BLOCKED_COLOR := Color(UiTheme.DANGER, 0.35)
+const COMBINE_COLOR := Color(UiTheme.WARNING, 0.45)
 ## How faded an item the filter doesn't match is.
 const DIM_ALPHA := 0.18
 
@@ -168,7 +168,7 @@ func _draw() -> void:
 	if grid == null:
 		return
 	var area := Vector2(grid.size) * cell_size
-	draw_rect(Rect2(Vector2.ZERO, area), Color(0, 0, 0, 0.35))
+	draw_rect(Rect2(Vector2.ZERO, area), Color(UiTheme.BG, 0.35))
 	for x in grid.size.x + 1:
 		draw_line(Vector2(x * cell_size, 0), Vector2(x * cell_size, area.y), LINE_COLOR)
 	for y in grid.size.y + 1:

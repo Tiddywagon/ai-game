@@ -11,8 +11,8 @@ extends HBoxContainer
 ## skin off; COLLECTION opens the skins collection (SkinsScreen). Every change saves.
 
 const CHARACTER := "character"
-const OFF := Color(0.6, 0.6, 0.58)
-const ON := Color(0.55, 0.9, 0.55)
+const OFF := UiTheme.TEXT_DIM
+const ON := UiTheme.GOOD
 const ZOOM_RANGE := Vector2(0.9, 4.0)
 
 ## The LOADOUT screen this tab is on (to redraw its grids after a change).
@@ -64,7 +64,7 @@ func _ready() -> void:
 	var middle := VBoxContainer.new()
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(middle)
-	_title = _label("", Color.WHITE)
+	_title = _label("", UiTheme.TEXT_BRIGHT)
 	_title.name = "TargetTitle"
 	_title.theme_type_variation = &"HeadingLabel"
 	middle.add_child(_title)
@@ -82,9 +82,9 @@ func _ready() -> void:
 	var environment := WorldEnvironment.new()
 	environment.environment = Environment.new()
 	environment.environment.background_mode = Environment.BG_COLOR
-	environment.environment.background_color = Color(0.07, 0.075, 0.08)
+	environment.environment.background_color = UiTheme.PANEL
 	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.environment.ambient_light_color = Color(0.6, 0.6, 0.58)
+	environment.environment.ambient_light_color = UiTheme.TEXT_DIM
 	environment.environment.ambient_light_energy = 0.55
 	_viewport.add_child(environment)
 	var light := DirectionalLight3D.new()

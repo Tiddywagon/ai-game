@@ -12,7 +12,7 @@ enum Step { MAP, SIDE, LOADOUT }
 
 const LOADING_SCENE := "res://ui/loading_screen.tscn"
 const LOADOUT_SCENE := preload("res://ui/loadout_screen.tscn")
-const WARNING_COLOR := Color(0.95, 0.6, 0.3)
+const WARNING_COLOR := UiTheme.AMBER
 
 var _step := Step.MAP
 var _maps: Array[MapInfo] = []
@@ -204,12 +204,12 @@ func _show_loadout() -> void:
 				text += "  · insured"
 			if item.contents:
 				text += "  (%s)" % _contents_text(item.contents)
-		_add_row(gear, slot[1], text, Palette.rarity_color(item.data.rarity) if item else Color(1, 1, 1, 0.35))
+		_add_row(gear, slot[1], text, Palette.rarity_color(item.data.rarity) if item else Color(UiTheme.TEXT_BRIGHT, 0.35))
 	var weapon_slot := _loadout.weapon_slot()
 	var gun: ItemInstance = _loadout.equipment[weapon_slot] if weapon_slot != "" else null
 	var ammo: ItemData = ItemDB.get_item(gun.loaded_ammo) if gun and gun.loaded_ammo != "" else null
-	_add_row(gear, "Loaded ammo", ammo.display_name if ammo else "—", Palette.rarity_color(ammo.rarity) if ammo else Color(1, 1, 1, 0.35))
-	_add_row(gear, "Pockets", _contents_text(_loadout.pockets), Color(1, 1, 1, 0.9))
+	_add_row(gear, "Loaded ammo", ammo.display_name if ammo else "—", Palette.rarity_color(ammo.rarity) if ammo else Color(UiTheme.TEXT_BRIGHT, 0.35))
+	_add_row(gear, "Pockets", _contents_text(_loadout.pockets), Color(UiTheme.TEXT_BRIGHT, 0.9))
 	var weight := _loadout.total_weight()
 	var config: InventoryConfig = load("res://data/config/inventory.tres")
 	%WeightLabel.text = "Carried weight: %s" % Settings.format_weight(weight)
@@ -338,7 +338,7 @@ func _add_row(grid: GridContainer, name: String, value: String, color: Color) ->
 	label.text = name
 	var item_label := Label.new()
 	item_label.text = value
-	item_label.add_theme_color_override("font_color", color.lerp(Color.WHITE, 0.25))
+	item_label.add_theme_color_override("font_color", color.lerp(UiTheme.TEXT_BRIGHT, 0.25))
 	grid.add_child(label)
 	grid.add_child(item_label)
 

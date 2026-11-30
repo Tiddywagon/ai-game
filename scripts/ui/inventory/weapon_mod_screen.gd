@@ -40,7 +40,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var background := ColorRect.new()
-	background.color = Color(0.045, 0.05, 0.055)
+	background.color = UiTheme.BG
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
@@ -520,7 +520,7 @@ func _slot_view(path: String) -> ModSlotView:
 
 func _say(text: String, ok := false) -> String:
 	_message.text = text
-	_message.add_theme_color_override("font_color", Color(0.85, 0.85, 0.78) if ok else Color(0.95, 0.62, 0.45))
+	_message.add_theme_color_override("font_color", UiTheme.TEXT if ok else UiTheme.AMBER)
 	return "" if ok else text
 
 
@@ -547,8 +547,8 @@ class DropPanel:
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color(0, 0, 0, 0.25)
-		style.border_color = Color(1, 1, 1, 0.08)
+		style.bg_color = Color(UiTheme.BG, 0.25)
+		style.border_color = Color(UiTheme.TEXT_BRIGHT, 0.08)
 		style.set_border_width_all(1)
 		style.set_content_margin_all(8)
 		add_theme_stylebox_override("panel", style)
