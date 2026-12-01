@@ -29,6 +29,9 @@ const GUARD_PROFILE := preload("res://data/bots/guard.tres")
 @export var health_scale := 1.0
 ## Seeds its rolls when not 0 (a floor's: from the run's seed and the floor).
 @export var spawn_seed := 0
+## Items the boss carries on top of its loot (a floor boss's key drop: FloorLoot.boss_keys()), put in
+## first so they always fit; listed last in boss_loot.
+@export var extra_loot: PackedStringArray = []
 
 ## This raid's boss and guards (null and empty if the boss didn't show), its entry, and the guaranteed
 ## loot it carries (its unique first).
@@ -70,7 +73,13 @@ func spawn(rng: RandomNumberGenerator) -> Array[Bot]:
 	var squad: Array[Bot] = []
 	boss = _make(BOSS_PROFILE, str(entry.name), BossTable.kit(entry.boss, rng), Vector3.ZERO)
 	boss.role = &"boss"
+	var extras: Array[ItemInstance] = []
+	for id in extra_loot:
+		var extra := ItemInstance.create(id)
+		if extra and boss.inventory.add(extra):
+			extras.append(extra)
 	boss_loot = BossTable.add_boss_loot(boss.inventory, entry, rng)
+	boss_loot.append_array(extras)
 	boss.wander_points = haunt()
 	squad.append(boss)
 	var spots := haunt().slice(1)

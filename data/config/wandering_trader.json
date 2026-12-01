@@ -1,0 +1,9 @@
+{
+  "_comment": "The Wandering Trader on a generated floor's trader room (DESIGN.md §5.3, §10; read by WanderingTrader, checked when the items load: WanderingTrader.problems()). name: what he's called. sell_markup: what he charges for an item is this times the more of its worth and the most any trader would ever pay for it (their top loyalty level, a Wanted bonus included, whole or in parts: Selling.best_resale() × the Wanted multiplier), rounded up, so nothing bought from him sells on at a profit, to him or to anyone (it isn't found in raid either, so it can't go on the flea market). buy_share: what he pays for your item is this share (below 1) of what the best-paying trader would pay you for it now, rounded down, so his prices are never above the best trader's and a buy-back never pays. stock: what he sells, rolled (seeded by the run, the floor and his room) from loose loot with the floor's rules: count [min, max] items, at least min rarity. barters: count [min, max] trades of one rolled item (at least min rarity) for a pile of one barter good (an item of these groups) worth at least markup times what the item could ever be sold for, in roubles at the best resale; at most max_count of the good.",
+  "name": "Wandering trader",
+  "sell_markup": 1.3,
+  "buy_share": 0.7,
+  "stock": {"count": [5, 7], "min": "uncommon"},
+  "barters": {"count": [2, 3], "min": "rare", "markup": 1.3, "max_count": 5,
+    "groups": ["Household", "Materials", "Hardware", "Tools", "Electronics", "Tech", "Fuel", "Medical supply", "Jewelry", "Currency"]}
+}

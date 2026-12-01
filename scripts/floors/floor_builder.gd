@@ -229,8 +229,8 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 				if _loot_spot(room, node, str(marker.name), index, xform):
 					_spot(node, kind, xform.origin)
 			"Trader":
-				if type == "trader":
-					_trader_stand(xform)
+				if type == "trader" and node.trader_stand == null:
+					node.trader_stand = _trader_stand(xform, room.id)
 					_spot(node, kind, xform.origin)
 			"Plate":
 				if type == "challenge":
@@ -266,6 +266,7 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 			_light(plan.cell_centre(at))
 	if enemy_points.is_empty():
 		enemy_points.append(plan.room_centre(room.id))
+	node.enemy_points = enemy_points
 	if int(room.enemies) > 0:
 		node.zones.append(_zone(room, "Scavs", SCAV_PROFILE, int(room.enemies), enemy_points))
 	if int(room.guards) > 0 and type != "boss":
@@ -354,28 +355,15 @@ func _prop(xform: Transform3D, room_id: int, index: int) -> void:
 	_geometry.add_child(body)
 
 
-## A placeholder stand where the Wandering Trader will stand (E19c): a counter figure and a sign.
-func _trader_stand(xform: Transform3D) -> void:
-	var stand := Node3D.new()
+## The Wandering Trader at the Trader marker, his goods and barters rolled now (seeded by the room).
+func _trader_stand(xform: Transform3D, room_id: int) -> WanderingTraderStand:
+	var stand := WanderingTraderStand.new()
 	stand.name = "TraderStand"
 	stand.transform = xform
-	var figure := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.35
-	capsule.height = 1.7
-	figure.mesh = capsule
-	figure.position.y = 0.85
-	figure.material_override = _material(FloorConfig.color(plan.theme, "accent"), false)
-	stand.add_child(figure)
-	var sign := Label3D.new()
-	sign.text = "WANDERING TRADER"
-	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sign.font_size = 36
-	sign.pixel_size = 0.01
-	sign.outline_size = 8
-	sign.position.y = 2.3
-	stand.add_child(sign)
+	stand.color = FloorConfig.color(plan.theme, "accent")
+	stand.trader = WanderingTrader.make(plan, room_id)
 	_content.add_child(stand)
+	return stand
 
 
 ## The Challenge room's plate: a flat ring you step on.
@@ -403,6 +391,7 @@ func _boss(room: Dictionary, node: FloorRoom, scene: RoomTemplate, xform: Transf
 	boss_spawn.guard_count = int(room.guards)
 	boss_spawn.health_scale = PmcAi.number(plan.scaling, "boss_health", 1.0)
 	boss_spawn.spawn_seed = seed_of(["boss"])
+	boss_spawn.extra_loot = PackedStringArray(FloorLoot.boss_keys(plan))
 	boss_spawn.transform = xform
 	var index := 0
 	for marker in scene.find_children("Guard*", "Marker3D", true, false):

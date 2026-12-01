@@ -18,6 +18,11 @@ extends Node
 ## happened (_settle_past()): their crates stand where they came down or were left, searchable, with a
 ## share of what's in them already taken (ScavRuns.loot_taken() for the time since), the POI as hot as
 ## the time since makes it, and nothing announced or heard.
+## On a generated floor (DESIGN.md §5.3) the floor's own events come instead, from floor 3 down
+## (FloorLoot.events(), seeded by the run and the floor): an airdrop falling into a room, and a weapon
+## cache standing sealed in a room from the start that opens mid-floor, each at its time on the floor,
+## announced and heard as above, their crates rolled with the floor's rules (its depth, the room, the
+## theme) from their own seeds.
 
 ## An event went off: {"kind", "poi", "poi_name", "at", "time", "box" (its crate), "ready" (searchable),
 ## "past" (it went off before you joined), "rolled" (how many items its crate came with, past events)
@@ -48,6 +53,8 @@ var schedule: Array[float] = []
 var events: Array[Dictionary] = []
 ## The sealed weapon caches standing at the map's cache spots.
 var caches: Array[LootBox] = []
+## On a floor: its events still to come (FloorLoot.events()), soonest first.
+var floor_events: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 
 var _raid: RaidController
@@ -66,6 +73,9 @@ func _setup() -> void:
 	_raid = get_tree().get_first_node_in_group("raid_controller") as RaidController
 	if _raid == null:
 		return
+	if _level() is FloorLevel:
+		_setup_floor(_level() as FloorLevel)
+		return
 	for spot: Dictionary in spots():
 		if spot.kind == "cache":
 			var cache := _make_box(CACHE, spot.at)
@@ -82,12 +92,52 @@ func _setup() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if _raid and not _raid.is_over() and not floor_events.is_empty() and _raid.elapsed >= float(floor_events[0].time):
+		start_floor_event(floor_events.pop_front())
 	if _raid == null or _raid.is_over() or schedule.is_empty() or _raid.elapsed < schedule[0]:
 		return
 	schedule.pop_front()
 	var choice := pick()
 	if not choice.is_empty():
 		start(choice.kind, choice.poi, choice.at)
+
+
+## A floor's events (FloorLoot.events()): the weapon cache stands sealed in its room from the start;
+## each goes off at its time on the floor.
+func _setup_floor(floor_level: FloorLevel) -> void:
+	for event in FloorLoot.events(floor_level.plan):
+		var room: FloorRoom = floor_level.rooms[int(event.room)]
+		event["at"] = floor_level.plan.room_centre(int(event.room))
+		event["rules"] = FloorLoot.rules(floor_level.plan.floor_number, floor_level.plan.theme, room.type())
+		event["place"] = "the %s" % str(RoomLibrary.entry_of(str(room.room.template)).get("display_name", "room")).to_lower()
+		if event.kind == "cache":
+			var cache := _make_box(CACHE, event.at, int(event.seed), event.rules)
+			cache.name = "FloorCache%d" % room.id()
+			caches.append(cache)
+			room.event_boxes.append(cache)
+		floor_events.append(event)
+	floor_events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.time) < float(b.time))
+
+
+## Sets off a floor event (FloorLoot.events()) now: the airdrop comes down into its room, the cache in its
+## room opens. Announced and heard like a raid event. Returns the event.
+func start_floor_event(floor_event: Dictionary) -> Dictionary:
+	var event := {"kind": floor_event.kind, "poi": null, "poi_name": floor_event.place, "at": floor_event.at,
+		"time": _raid.elapsed if _raid else 0.0, "box": null, "ready": false, "past": false, "rolled": 0, "taken": 0,
+		"seed": floor_event.seed, "rules": floor_event.rules, "room": floor_event.room}
+	events.append(event)
+	match str(event.kind):
+		"airdrop":
+			_airdrop(event)
+			var level := _level() as FloorLevel
+			if level and event.box:
+				level.rooms[int(event.room)].event_boxes.append(event.box)
+		"cache":
+			_cache(event)
+	_announce(event)
+	_call_ai(event)
+	event_started.emit(event)
+	return event
 
 
 ## Every place an event can happen: [{"poi", "kind" ("" for airdrop or truck), "at"}].
@@ -193,7 +243,7 @@ static func describe(event: Dictionary) -> String:
 func _airdrop(event: Dictionary) -> void:
 	_sound(PLANE, event.at)
 	_flare(event.at, AIRDROP_FLARE)
-	var crate := _make_box(AIRDROP, event.at + Vector3.UP * DROP_HEIGHT)
+	var crate := _make_box(AIRDROP, event.at + Vector3.UP * DROP_HEIGHT, int(event.get("seed", 0)), event.get("rules", {}))
 	crate.name = "AirdropCrate"
 	event.box = crate
 	var chute := MeshInstance3D.new()
@@ -249,7 +299,7 @@ func _cache(event: Dictionary) -> void:
 		if is_instance_valid(each) and each.sealed and each.global_position.distance_to(event.at) < 0.5:
 			cache = each
 	if cache == null:
-		cache = _make_box(CACHE, event.at)
+		cache = _make_box(CACHE, event.at, int(event.get("seed", 0)), event.get("rules", {}))
 		caches.append(cache)
 	_sound(KLAXON, event.at, cache)
 	_flare(event.at, CACHE_FLARE)
@@ -283,13 +333,15 @@ func _call_ai(event: Dictionary) -> void:
 			bot.rush_to(event.at)
 
 
-## A sealed event crate of `container` at `at` (rolled when unsealed). The AI walks through it
-## (Bot.walk_through()).
-func _make_box(container: LootContainer, at: Vector3) -> LootBox:
+## A sealed event crate of `container` at `at` (rolled when unsealed; on a floor from `loot_seed` with the
+## floor's `rules`). The AI walks through it (Bot.walk_through()).
+func _make_box(container: LootContainer, at: Vector3, loot_seed := 0, rules := {}) -> LootBox:
 	var box := LootBox.new()
 	box.container = container
 	box.sealed = true
 	box.ignore_poi = true
+	box.loot_seed = loot_seed
+	box.loot_rules = rules
 	_level().add_child(box)
 	box.global_position = at
 	Bot.walk_through(box)  # It isn't on the navmesh baked at raid start: the AI walks through it.

@@ -77,6 +77,12 @@ func _ready() -> void:
 	for room in rooms:
 		room.player = _player
 		room.entered.connect(_on_room_entered.bind(room))
+		if room.type() == "challenge":
+			room.challenge = FloorChallenge.new()
+			room.challenge.name = "Challenge%d" % room.id()
+			room.challenge.level = self
+			room.challenge.room = room
+			add_child(room.challenge)
 	_add_minimap()
 	if builder.floor_exit:
 		builder.floor_exit.opened.connect(func() -> void: _raid.floor_cleared = true)
@@ -273,13 +279,15 @@ func descend() -> bool:
 	return true
 
 
-## The first `id` item on you (any grid, the secure container too), or null.
+## The `id` item on you (any grid, the secure container too) with the fewest uses left (a keycard the
+## elevator keeps whole: the most worn one goes), or null.
 static func _find_item(inventory: Inventory, id: String) -> ItemInstance:
+	var found: ItemInstance = null
 	for grid in inventory.grids():
 		for item in grid.all_items():
-			if item.data.id == id:
-				return item
-	return null
+			if item.data.id == id and (found == null or item.charges < found.charges):
+				found = item
+	return found
 
 
 func _unhandled_input(event: InputEvent) -> void:

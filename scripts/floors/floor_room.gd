@@ -44,6 +44,12 @@ var boxes: Array[LootBox] = []
 var chest: LootBox
 var pickups: Array[LootPickup] = []
 var event_boxes: Array[LootBox] = []
+## Where its enemies stand (its Enemy markers, or its middle): a Challenge room's waves come here.
+var enemy_points: Array[Vector3] = []
+## A trader room's Wandering Trader.
+var trader_stand: WanderingTraderStand
+## A Challenge room's fight (FloorChallenge).
+var challenge: FloorChallenge
 var seen := false
 var visited := false
 var cleared := false
