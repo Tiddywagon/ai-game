@@ -66,6 +66,7 @@ func run() -> void:
 		await _raid({"side": "pmc", "map": map[0], "loadout": gs.pmc_loadout(), "seed": 4, "boss": false}, map[1], 20.0)
 	await _raid({"side": "scav", "map": "test_yard", "loadout": gs.scav_loadout(), "seed": 4, "boss": false, "offset": 400}, MAPS[0][1], 10.0)
 	await _practice_raid()
+	await _descent_run()
 	OS.remove_logger(counter)
 
 
@@ -871,26 +872,23 @@ func _flea() -> void:
 	menu._refresh_profile()
 
 
+## ENTER RAID (DESIGN.md §16.3): PMC or Scav, then the loadout check; no map list any more (every raid is
+## a descent of generated floors from floor 1, plan E19b: the map step is gone, so this checks the new
+## first step instead of the old map list).
 func _raid_setup() -> void:
 	section("ENTER RAID")
-	var maps: Array = load("res://scripts/data/map_info.gd").load_all()
 	var screen := await _open("EnterRaidButton")
-	check(screen != null and _find(screen, "MapStep").visible, "ENTER RAID opens on the map list")
-	var index := maps.find(maps.filter(func(map: Resource) -> bool: return map.id == "test_yard")[0])
-	(_find(screen, "MapList").get_child(index) as Button).pressed.emit()
-	(_find(screen, "NextButton") as Button).pressed.emit()
-	await frames(2)
-	check(_find(screen, "SideStep").visible and not _find(screen, "MapStep").visible, "NEXT goes on to PMC or Scav")
+	check(screen != null and _find(screen, "SideStep").visible and _find(screen, "MapStep") == null and _find(screen, "MapList") == null,
+		"ENTER RAID opens on PMC or Scav: no map list, every raid is a descent")
 	(_find(screen, "PmcButton") as Button).pressed.emit()
 	await frames(2)
 	check(_find(screen, "LoadoutStep").visible and _find(screen, "GearGrid").get_child_count() > 0 and screen.find_children("Checks", "Label", true, false)[0].text != "",
 		"PMC goes on to the loadout check")
-	check((_find(screen, "RaidSummary") as Label).text.begins_with(maps[index].display_name), "which names the map")
+	check((_find(screen, "RaidSummary") as Label).text.begins_with("Floor 1 · Customs Yard") and (_find(screen, "InsureButton") as Button).visible,
+		"which says the run starts on floor 1, with INSURE GEAR there as before")
 	(_find(screen, "BackButton") as Button).pressed.emit()
 	await frames(1)
-	(_find(screen, "BackButton") as Button).pressed.emit()
-	await frames(1)
-	check(_find(screen, "MapStep").visible, "BACK steps back to the map list")
+	check(_find(screen, "SideStep").visible, "BACK steps back to PMC or Scav")
 	await _close(screen, "BackButton", "ENTER RAID")
 
 
@@ -1184,3 +1182,80 @@ func _item_views(screen: Node) -> Dictionary:
 		if not painted:
 			bad.append(cell.item.data.display_name)
 	return {"count": count, "bad": bad}
+
+
+## A descent through the menu (plan E19b): ENTER RAID > PMC > the loadout check > READY, the loading
+## screen and floor 1 with the AI on; the game "crashes" (the save as it was at the floor's entry loaded
+## into a fresh main menu): RESUME / ABANDON in a modal dialog that Esc doesn't close, RESUME back to the
+## same floor with the floor-entry gear; crashing again, ABANDON: killed in action and the summary.
+func _descent_run() -> void:
+	section("A descent from ENTER RAID; RESUME and ABANDON after a crash")
+	var errors := counter.errors
+	change_scene_to_file("res://ui/main_menu.tscn")
+	await frames(5)
+	menu = current_scene
+	var screen := await _open("EnterRaidButton")
+	(_find(screen, "PmcButton") as Button).pressed.emit()
+	await frames(2)
+	var carried: int = gs.inventory.all_items().size()
+	(_find(screen, "NextButton") as Button).pressed.emit()
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://savegame.json"))
+	check(saved.profile.run.has("seed") and int(saved.profile.run.floor) == 1 and current_scene is not Node3D, "READY saves the run's seed before the floor is built")
+	var floor_scene := "res://maps/floor.tscn"
+	for i in 600:
+		await process_frame
+		if current_scene and current_scene.scene_file_path == floor_scene and current_scene.is_node_ready():
+			break
+	var level := current_scene
+	check(level != null and level.scene_file_path == floor_scene and level.plan.floor_number == 1 and level.plan.run_seed == int(saved.profile.run.seed),
+		"the loading screen, then floor 1 of the run")
+	await wait(RENDERED)
+	RenderingServer.render_loop_enabled = false
+	await wait(6.0)
+	RenderingServer.render_loop_enabled = true
+	await wait(RENDERED)
+	check(current_scene == level and counter.errors == errors, "6 s on floor 1 with the AI on, no errors%s" % ("" if counter.errors == errors else ": %s" % counter.first))
+	# The game closes mid-run: the next start loads the save made at the floor's entry.
+	await _crash()
+	var dialog := _find(menu, "ResumeDialog") as AcceptDialog
+	check(dialog != null and dialog.visible and dialog.exclusive and "Floor 1 · Customs Yard" in dialog.dialog_text and not _find(menu, "ScreenHost").get_child_count(),
+		"the next start asks first: RESUME or ABANDON the run cut short on floor 1")
+	check(dialog != null and dialog.get_ok_button().has_focus() and _find(dialog, "AbandonButton") != null, "focus on RESUME, ABANDON beside it")
+	var escape := InputEventAction.new()
+	escape.action = "ui_cancel"
+	escape.pressed = true
+	Input.parse_input_event(escape)
+	await frames(3)
+	check(dialog.visible and gs.run.has("seed"), "Esc doesn't dismiss it: the run still needs an answer")
+	dialog.get_ok_button().pressed.emit()
+	for i in 600:
+		await process_frame
+		if current_scene and current_scene.scene_file_path == floor_scene and current_scene.is_node_ready():
+			break
+	level = current_scene
+	var player: Node = level.get_node("Player") if level else null
+	check(level != null and level.scene_file_path == floor_scene and level.plan.floor_number == 1 and level.plan.run_seed == int(saved.profile.run.seed)
+		and player.inventory.all_items().size() == carried, "RESUME: the same floor of the same run, with the gear you entered it with")
+	await wait(0.5)
+	await _crash()
+	dialog = _find(menu, "ResumeDialog") as AcceptDialog
+	(_find(dialog, "AbandonButton") as Button).pressed.emit()
+	await frames(3)
+	var summary := _find(menu, "AbandonSummary")
+	check(summary != null and (_find(summary, "Title") as Label).text == "KILLED IN ACTION" and "abandoned" in (_find(summary, "Subtitle") as Label).text
+		and gs.run.is_empty() and gs.inventory.equipment.armor == null and gs.inventory.equipment.secure != null,
+		"ABANDON: killed in action (the secure container kept), then the summary")
+	(_find(summary, "MenuButton") as Button).pressed.emit()
+	await frames(5)
+	check(counter.errors == errors, "no errors in the descent%s" % ("" if counter.errors == errors else ": %d, first %s" % [counter.errors - errors, counter.first]))
+
+
+## Simulates the game closing mid-run and starting again: the save (made at the floor's entry) loaded
+## into a fresh main menu.
+func _crash() -> void:
+	paused = false
+	gs.raid = {}
+	gs.faction = gs.Faction.NONE
+	change_scene_to_file("res://ui/main_menu.tscn")
+	await frames(5)
+	menu = current_scene

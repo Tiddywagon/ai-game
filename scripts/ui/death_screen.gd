@@ -33,7 +33,10 @@ func show_death(player: Player, raid_seconds: float, outcome: RaidOutcome = null
 	statuses.append_array(player.health.effect_lines(true))
 	%Statuses.text = "\n".join(statuses) if not statuses.is_empty() else "No status effects"
 	var map := MapInfo.find(GameState.raid.get("map", ""))
-	_stat("Map", map.display_name if map else "Test Yard")
+	if GameState.raid.has("floor"):  # A descent's floor.
+		_stat("Floor", FloorRun.floor_text(int(GameState.raid.floor)))
+	else:
+		_stat("Map", map.display_name if map else "Test Yard")
 	var side := "Scav" if player.side == Actor.Side.SCAV else Factions.display_name(player.faction) if player.faction != &"" else "PMC"
 	_stat("Side", outcome.side_text() if outcome else side)
 	_stat("Time in raid", "%d:%02d" % [int(raid_seconds) / 60, int(raid_seconds) % 60])

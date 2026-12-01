@@ -14,6 +14,10 @@ extends Node
 ## cooldown runs, "Scav ready in 12:30" (ScavRuns), and under that what waits on the flea market ("Flea
 ## market: 2 sold (RUB 84,000): collect on the FLEA MARKET"), and the daily tasks ("Operations: 2 / 3
 ## dailies  ·  resets in 5:12:03"; Operations: a reset while the menu is open rolls the new sets and saves).
+## A descent the game closed on (a crash, or quitting mid-run: FloorRun) is answered first, in a dialog that
+## keeps the focus until you pick: RESUME (that floor again from its arrival point, with the gear and health
+## you entered it with) or ABANDON (killed in action; insured gear rolls "taken" at its base chance only,
+## then the raid summary). Esc doesn't close it.
 
 const RAID_SETUP_SCENE := preload("res://ui/raid_setup.tscn")
 const LOADOUT_SCENE := preload("res://ui/loadout_screen.tscn")
@@ -22,6 +26,8 @@ const HIDEOUT_SCENE := preload("res://ui/hideout_screen.tscn")
 const TRADERS_SCENE := preload("res://ui/traders_screen.tscn")
 const FLEA_SCENE := preload("res://ui/flea_screen.tscn")
 const SETTINGS_SCENE := preload("res://ui/settings_menu.tscn")
+const LOADING_SCENE := "res://ui/loading_screen.tscn"
+const RESULT_SCREEN := preload("res://ui/raid_result_screen.tscn")
 const MUSIC_FADE_IN := 3.0
 ## Seconds "Bulat returned 2 insured items to your stash" stays up.
 const ARRIVAL_TIME := 8.0
@@ -40,6 +46,8 @@ var _arrival_text := ""
 var _arrival_left := 0.0
 ## The same arrival line over an open screen, top centre.
 var _notice: PanelContainer
+## RESUME or ABANDON, while a descent waits (null otherwise).
+var _resume_dialog: AcceptDialog
 
 @onready var _menu: Control = %Menu
 @onready var _host: Control = %ScreenHost
@@ -115,7 +123,7 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Back out of the main menu itself: ask before quitting.
-	if event.is_action_pressed("ui_cancel") and _host.get_child_count() == 0 and not _faction_picker.visible:
+	if event.is_action_pressed("ui_cancel") and _host.get_child_count() == 0 and not _faction_picker.visible and _resume_dialog == null:
 		_ask_quit()
 		get_viewport().set_input_as_handled()
 
@@ -128,7 +136,9 @@ func _load_profile() -> void:
 	_faction_picker.visible = not has_profile
 	_menu.visible = has_profile
 	_refresh_profile()
-	if has_profile and GameState.menu_return == "hideout":
+	if has_profile and FloorRun.is_active() and GameState.raid.is_empty():
+		ask_resume()
+	elif has_profile and GameState.menu_return == "hideout":
 		GameState.menu_return = ""
 		_open(HIDEOUT_SCENE, %HideoutButton)
 	else:
@@ -235,6 +245,76 @@ func _on_screen_closed() -> void:
 	_notice.hide()  # The line under the profile has it now.
 	_refresh_profile()
 	_return_focus.grab_focus()
+
+
+## The run the game closed on: RESUME or ABANDON (modal; Esc and the close button bring it back).
+func ask_resume() -> AcceptDialog:
+	if _resume_dialog:
+		return _resume_dialog
+	var run := GameState.run
+	_resume_dialog = AcceptDialog.new()
+	_resume_dialog.name = "ResumeDialog"
+	_resume_dialog.title = "Run cut short"
+	_resume_dialog.dialog_text = resume_text()
+	_resume_dialog.ok_button_text = "RESUME"
+	_resume_dialog.dialog_close_on_escape = false
+	_resume_dialog.exclusive = true
+	_resume_dialog.min_size = Vector2i(640, 0)
+	_resume_dialog.dialog_autowrap = true
+	var abandon := _resume_dialog.add_button("ABANDON", true, "abandon")
+	abandon.name = "AbandonButton"
+	_resume_dialog.get_ok_button().name = "ResumeButton"
+	_resume_dialog.confirmed.connect(resume_run)
+	_resume_dialog.custom_action.connect(func(action: StringName) -> void:
+		if action == &"abandon":
+			abandon_run())
+	_resume_dialog.canceled.connect(func() -> void:  # Closed some other way: it still needs an answer.
+		if FloorRun.is_active() and is_instance_valid(_resume_dialog):
+			_resume_dialog.popup_centered.call_deferred())
+	_menu.add_sibling(_resume_dialog)
+	_resume_dialog.popup_centered()
+	_resume_dialog.get_ok_button().grab_focus.call_deferred()
+	print("Run cut short: %s, seed %d" % [FloorRun.floor_text(int(run.get("floor", 1))), int(run.get("seed", 0))])
+	return _resume_dialog
+
+
+## The resume dialog's text: where the run was and what each answer does.
+static func resume_text() -> String:
+	var run := GameState.run
+	var side := Factions.side_name(str(run.get("side", "pmc")))
+	var lines: Array[String] = ["Your run as a %s ended without an extract or a death: you were on %s (deepest floor %d, %d cleared)." % [side,
+		FloorRun.floor_text(int(run.get("floor", 1))), int(run.get("deepest", 1)), int(run.get("cleared", 0))], "",
+		"RESUME: the same floor again from where you arrived, with the gear and health you entered it with.",
+		"ABANDON: counts as killed in action. %s" % ("Your Scav kit is lost; nothing from your stash was at risk." if run.get("side") == "scav" else
+			"You keep your secure container; insured gear comes back unless it's taken (a %d%% chance: nobody was near you)." % roundi(Insurance.taken_chance(0) * 100.0))]
+	return "\n".join(lines)
+
+
+## RESUME: the floor the run was on, from its arrival point with the floor-entry gear.
+func resume_run() -> void:
+	if not FloorRun.is_active():
+		return
+	_resume_dialog = null
+	GameState.raid = FloorRun.raid()
+	GameState.raid.resumed = true
+	get_tree().change_scene_to_file(LOADING_SCENE)
+
+
+## ABANDON: the run settles as killed in action (FloorRun.abandon(), saved), then the raid summary.
+func abandon_run() -> void:
+	if not FloorRun.is_active():
+		return
+	if _resume_dialog:
+		var dialog := _resume_dialog
+		_resume_dialog = null
+		dialog.hide()
+		dialog.queue_free()
+	var outcome := FloorRun.abandon()
+	_refresh_profile()
+	var screen := RESULT_SCREEN.instantiate()
+	screen.name = "AbandonSummary"
+	add_child(screen)
+	screen.show_outcome(outcome, null)
 
 
 func _ask_quit() -> void:

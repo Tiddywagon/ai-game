@@ -9,7 +9,14 @@ extends "res://tests/test_base.gd"
 ## spawns, the minimap and the floor map, the debug regenerate and the generation time budget.
 ## The run flow (plan E19b): the run on the profile (seed, side, floor, deepest, floors cleared, kills,
 ## bosses, the floor-entry gear) saved before floor 1 is built and at every floor entry, the save upgrade,
-## the floor stats.
+## the floor stats; ENTER RAID's run on a floor with no raid clock (the HUD shows the floor and theme);
+## extraction (the 7-second countdown and ring, reset by leaving or a hit, Run Through kept, then the
+## sound, the fade, the summary with the floors, everything saved), conditional extracts (pay, an item,
+## the power) and hidden ones, the post-boss extract; descending (the prompt, the save at the next
+## floor's entry, everything carried with its marks, the run's tallies and health, the Lab Zero keycard
+## taken below floor 10 and refused without it); the soft pressure (the warning, growing waves in cleared
+## rooms out of sight, the HUD mark, reset on a new floor); Killed (LEAVE RAID too) with the secure
+## container and insurance; ABANDON.
 
 const CONFIG := "res://scripts/floors/floor_config.gd"
 const LIBRARY := "res://scripts/floors/room_library.gd"
@@ -32,6 +39,9 @@ func run() -> void:
 	await _built()
 	await _budget()
 	_run_state()
+	await _extraction()
+	await _descent()
+	await _pressure_and_death()
 
 
 func _data() -> void:
@@ -579,4 +589,358 @@ func _run_state() -> void:
 	var rows: Array = stats.rows().filter(func(row: Array) -> bool: return row[0] == "FLOORS")
 	check(rows.size() == 3 and "PMC 5" in rows[0][2] and "Scav 4" in rows[0][2] and "6" in rows[1][2], "the CHARACTER screen's stats show them under FLOORS")
 	gs.run = {}
+	gs.raid = {}
+
+
+## Starts a descent of `side` on floor `floor_number` (0: the floor it rolls) the way READY does (FloorRun.begin()) and loads the
+## floor as the current scene; every bot's AI off. Returns the level.
+func _start_run(side: String, run_seed: int, floor_number := 0, loadout: RefCounted = null) -> Node:
+	var run_script: GDScript = load("res://scripts/floors/floor_run.gd")
+	run_script.begin(side, loadout if loadout else (gs.pmc_loadout() if side == "pmc" else gs.scav_loadout()), run_seed)
+	if floor_number > 0 and floor_number != int(gs.run.floor):
+		gs.run.floor = floor_number
+		gs.run.deepest = floor_number
+		gs.raid.floor = floor_number
+	return await _load_floor()
+
+
+func _load_floor() -> Node:
+	change_scene_to_file("res://maps/floor.tscn")
+	for i in 240:
+		await physics_frame
+		var level: Node = current_scene
+		if level and level.get("plan") != null and level.is_node_ready():
+			var map := (level as Node3D).get_world_3d().navigation_map
+			if NavigationServer3D.map_get_iteration_id(map) > 0:
+				break
+	await physics_frame
+	_calm()
+	return current_scene
+
+
+## Every bot's AI off (nobody shoots while the test walks about).
+func _calm() -> void:
+	for bot in root.get_tree().get_nodes_in_group("bots"):
+		bot.ai_enabled = false
+
+
+func _end_scene() -> void:
+	paused = false
+	if current_scene:
+		current_scene.queue_free()
+	await process_frame
+	await process_frame
+
+
+## A seed whose floor `floor_number` has an extract of `kind` ("pay", "item", "power" or "hidden").
+func _seed_with(kind: String, floor_number := 2) -> int:
+	for run_seed in range(1, 400):
+		var plan: RefCounted = generator.plan(run_seed, floor_number, "pmc")
+		for room: Dictionary in plan.extraction_rooms():
+			if (kind == "hidden" and room.extract == "hidden") or (room.extract == "conditional" and str(room.condition.get("kind", "")) == kind):
+				return run_seed
+	return -1
+
+
+func _zone_of(level: Node, kind: String) -> Node:
+	for room: Dictionary in level.plan.extraction_rooms():
+		if (kind == "always" and room.extract == "always") or (kind == "hidden" and room.extract == "hidden") \
+				or (room.extract == "conditional" and str(room.condition.get("kind", "")) == kind):
+			return level.rooms[room.id].extracts[0]
+	return null
+
+
+## Stands the player in `zone` for `seconds` (physics frames at 60 fps).
+func _stand(player: Node3D, zone: Node3D, seconds: float) -> void:
+	player.global_position = zone.global_position
+	await wait(seconds)
+
+
+func _extraction() -> void:
+	section("ENTER RAID's floor: no raid clock; extraction")
+	fresh_profile(0)
+	gs.scav_ready_at = 0.0
+	var level: Node = await _start_run("pmc", 31, 1)
+	var controller: Node = level.get_node("Raid")
+	var player: Node3D = level.get_node("Player")
+	var hud: Node = level.get_node("HUD")
+	check(level.get_script() == load("res://scripts/floors/floor_level.gd") and level.plan.floor_number == 1 and controller.floor_number == 1 and level.is_run(),
+		"READY builds floor 1 of the run's seed and the raid runs on it")
+	var left: float = controller.time_left
+	await wait(1.0)
+	var info: String = hud.find_child("RaidInfo", true, false).text
+	check(is_equal_approx(controller.time_left, left) and controller.elapsed > 0.9, "no raid clock: nothing counts down on a floor")
+	check(info.begins_with("FLOOR 1  ·  CUSTOMS YARD  ·  ") and not "LEFT" in info and not "TEST YARD" in info, "the HUD shows the floor and its theme in place of the map and the clock: %s" % info.replace("\n", " / "))
+	var always: Node3D = _zone_of(level, "always")
+	check(is_equal_approx(controller.extract_seconds(), 7.0) and is_equal_approx(controller.extract_seconds(), float(config.extraction().countdown)), "the extract countdown is floors.json's, 7 seconds")
+	await _stand(player, always, 3.0)
+	var progress: float = controller.extract_progress()
+	check(controller.extract_zone == always and progress > 0.35 and progress < 0.5 and hud.find_child("ExtractRing", true, false).visible,
+		"standing in the always-open extract counts down with the progress ring (%.0f%% after 3 s)" % (progress * 100.0))
+	player.hurt.emit(5.0)
+	await physics_frame
+	check(controller.extract_progress() < 0.02, "taking damage starts it over")
+	player.global_position = always.global_position + Vector3(4.0, 0, 0)
+	await wait(0.3)
+	check(controller.extract_zone == null and controller.extract_remaining() < 0.0 and not hud.find_child("ExtractRing", true, false).visible, "walking out stops it")
+	await _stand(player, always, 6.5)
+	check(controller.outcome == null, "back in, it starts again from 7 s: not out after 6.5 s")
+	var loot: RefCounted = item("bandage")
+	player.inventory.pockets.add(loot)
+	player.inventory.changed.emit()
+	await wait(0.8)
+	var outcome: RefCounted = controller.outcome
+	check(outcome != null and outcome.status == outcome.Status.RUN_THROUGH, "out after 7 s; a quick extract with little experience is still a Run Through")
+	check(gs.run.is_empty() and not JSON.parse_string(FileAccess.get_file_as_string("user://savegame.json")).profile.run.has("seed"), "the run is over and saved so")
+	await _end_scene()
+	# A real extract: experience enough, loot becomes found in raid, the summary with the floors.
+	level = await _start_run("pmc", 31, 1)
+	controller = level.get_node("Raid")
+	player = level.get_node("Player")
+	controller.xp = 600
+	loot = item("bandage")
+	player.inventory.pockets.add(loot)
+	player.inventory.changed.emit()
+	await physics_frame
+	check(loot.fir_pending, "loot picked up on the floor is pending found in raid")
+	await _stand(player, _zone_of(level, "always"), 7.3)
+	outcome = controller.outcome
+	check(outcome != null and outcome.status == outcome.Status.SURVIVED and loot.fir and gs.inventory == player.inventory,
+		"extracting: SURVIVED, the loot found in raid, everything you carry is your gear now")
+	check(outcome.floors.get("floor") == 1 and int(outcome.floors.cleared) == 0 and int(outcome.floors.deepest) == 1 and int(gs.stats.deepest_pmc) == 1,
+		"the outcome has the run's floors; the deepest PMC floor is a stat")
+	var fade: Node = level.get_node_or_null("ExtractFade")
+	check(fade != null and fade.get_node_or_null("ExtractSound") != null and paused, "then the extraction sound and the fade (the raid paused)")
+	await wait(2.0)
+	var summary: Node = level.find_child("Stats", true, false)
+	var labels: Array = summary.get_children().map(func(label: Node) -> String: return label.text) if summary else []
+	check(summary != null and "Floor" in labels and "Floors cleared" in labels and "Deepest floor" in labels and "Bosses" in labels and "Kills" in labels
+		and "Loot" in labels and "Experience" in labels and labels[labels.find("Floor") + 1] == "Floor 1 · Customs Yard",
+		"then the raid summary: the floor, floors cleared, deepest floor, bosses, kills, loot value and experience")
+	await _end_scene()
+	# Conditional and hidden extracts.
+	var pay_seed := _seed_with("pay")
+	level = await _start_run("pmc", pay_seed, 2)
+	controller = level.get_node("Raid")
+	player = level.get_node("Player")
+	var zone: Node3D = _zone_of(level, "pay")
+	var price: int = zone.price
+	await _stand(player, zone, 0.3)
+	check(price == int(config.extraction().price[0]) + int(config.extraction().price[1]) and zone.block_reason(player).begins_with("Pay")
+		and controller.extract_remaining() < 0.0, "a paid extract (RUB %d on floor 2) doesn't count down before you pay" % price)
+	var roubles: int = gs.roubles
+	zone.interact(player)
+	await wait(0.5)
+	check(gs.roubles == roubles - price and zone.block_reason(player) == "" and controller.extract_remaining() > 0.0, "F pays it, and the countdown starts")
+	await _end_scene()
+	gs.run = {}
+	var item_seed := _seed_with("item")
+	level = await _start_run("pmc", item_seed, 2)
+	player = level.get_node("Player")
+	zone = _zone_of(level, "item")
+	var needed: String = zone.required_item
+	check(zone.block_reason(player).begins_with("Needs"), "an item extract needs its item (%s)" % needed)
+	if player.inventory.equipment.backpack == null:
+		player.inventory.equip("backpack", item("raid_pack"))
+	check(player.inventory.add(item(needed)), "(it fits in your bags)")
+	await _stand(player, zone, 7.4)
+	check(level.get_node("Raid").outcome != null and player.inventory.all_items().all(func(it: RefCounted) -> bool: return it.data.id != needed),
+		"with it you get out, and it's handed over")
+	await _end_scene()
+	gs.run = {}
+	var power_seed := _seed_with("power")
+	level = await _start_run("pmc", power_seed, 2)
+	controller = level.get_node("Raid")
+	player = level.get_node("Player")
+	zone = _zone_of(level, "power")
+	var switch: Node = level.find_child("PowerSwitch", true, false)
+	check(zone.block_reason(player).begins_with("No power") and switch != null and not level.rooms.filter(func(r: Node) -> bool: return r.extracts.has(zone))[0].contains(switch.global_position),
+		"a power extract needs the floor's power, switched on in another room")
+	controller.switch_power_on()
+	await wait(controller.config.power_delay + 0.5)
+	check(zone.block_reason(player) == "", "the switch turns the power on and the extract works")
+	await _end_scene()
+	gs.run = {}
+	var hidden_seed := _seed_with("hidden")
+	level = await _start_run("pmc", hidden_seed, 2)
+	player = level.get_node("Player")
+	zone = _zone_of(level, "hidden")
+	var secret: Node = level.rooms.filter(func(r: Node) -> bool: return r.extracts.has(zone))[0]
+	check(secret.type() == "secret" and zone.block_reason(player) == "" and not zone.found, "a hidden extract waits open in a Secret room, unfound")
+	await _stand(player, zone, 7.4)
+	check(level.get_node("Raid").outcome != null and zone.found, "and takes you out like any other")
+	await _end_scene()
+	gs.run = {}
+
+
+## Waits for the scene the level changed to (a floor further down).
+func _next_floor(from: Node) -> Node:
+	for i in 300:
+		await physics_frame
+		var level: Node = current_scene
+		if level and level != from and level.get("plan") != null and level.is_node_ready():
+			var map := (level as Node3D).get_world_3d().navigation_map
+			if NavigationServer3D.map_get_iteration_id(map) > 0:
+				break
+	await physics_frame
+	_calm()
+	return current_scene
+
+
+func _descent() -> void:
+	section("Descending")
+	fresh_profile(0)
+	var level: Node = await _start_run("pmc", 77, 1)
+	var controller: Node = level.get_node("Raid")
+	var player: Node3D = level.get_node("Player")
+	var exit: Node3D = level.builder.floor_exit
+	var loot: RefCounted = item("bandage")
+	player.inventory.pockets.add(loot)
+	player.inventory.changed.emit()
+	await physics_frame
+	var boss: Node3D = level.builder.boss_spawn.boss
+	var hit: Dictionary = boss.take_blow(100000.0, player, "melee", "Test", boss.chest_point())
+	player.on_hit_landed(boss, 100000.0, boss.chest_point(), hit)
+	for guard in level.builder.boss_spawn.guards:
+		guard.die()
+	await wait(0.4)
+	check(boss.is_dead and exit.is_open and controller.floor_cleared and controller.kill_list.any(func(k: Dictionary) -> bool: return k.get("role", "") == "boss"),
+		"the boss and its guards dead: the way down opens and the floor counts as cleared")
+	player.health.apply_damage(3, 20.0, {"kind": "test"})
+	var arm: float = player.health.hp[3]
+	var xp: int = controller.xp
+	var seconds: float = controller.own_seconds()
+	exit.interact(player)
+	await frames(2)
+	var prompt: ConfirmationDialog = level.get_node_or_null("DescendPrompt")
+	check(prompt != null and prompt.visible and "Descend to Floor 2?\nLoot quality rises, but so does danger." in prompt.dialog_text and paused,
+		"the open stairs ask first: \"Descend to Floor 2? Loot quality rises, but so does danger.\" (the raid paused)")
+	check(prompt != null and prompt.get_ok_button().has_focus() and prompt.exclusive, "a modal prompt, the focus on DESCEND")
+	prompt.get_cancel_button().pressed.emit()
+	await frames(2)
+	check(not paused and level.get_node_or_null("DescendPrompt") == null and controller.outcome == null and int(gs.run.floor) == 1, "STAY: the prompt closes and you stay")
+	var carried: int = player.inventory.all_items().size()
+	exit.interact(player)
+	await frames(2)
+	prompt = level.get_node("DescendPrompt")
+	prompt.get_ok_button().pressed.emit()
+	await process_frame
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://savegame.json"))
+	var run: Dictionary = saved.profile.run
+	check(int(run.floor) == 2 and int(run.deepest) == 2 and int(run.cleared) == 1 and int(run.bosses) == 1 and int(run.seed) == 77
+		and run.gear == JSON.parse_string(JSON.stringify(player.inventory.to_dict())), "DESCEND saves the run at floor 2's entry: floor, deepest, cleared, bosses and the gear you carry")
+	var fade: Node = level.get_node_or_null("DescendFade")
+	check(fade != null and fade.get_node("Title").text == "FLOOR 2 · CUSTOMS YARD", "a short fade with the next floor's name")
+	var below: Node = await _next_floor(level)
+	controller = below.get_node("Raid")
+	player = below.get_node("Player")
+	check(below != level and below.plan.floor_number == 2 and below.plan.run_seed == 77 and controller.floor_number == 2, "then floor 2 of the same run")
+	var kept: Array = player.inventory.all_items().filter(func(it: RefCounted) -> bool: return it == loot)
+	check(player.inventory.all_items().size() == carried and kept.size() == 1 and loot.fir_pending, "everything you carried came down, the loot still pending found in raid")
+	check(controller.xp == xp and controller.kill_list.size() == 1 and controller.own_seconds() >= seconds and is_equal_approx(player.health.hp[3], arm),
+		"and the run's experience, kills, time and your wounds")
+	check(below.pressure != null and below.pressure.seconds < 1.0 and below.pressure.state() == "", "the pressure starts over on the new floor")
+	controller.xp += 600
+	var always: Node3D = _zone_of(below, "always")
+	await _stand(player, always, 7.4)
+	var outcome: RefCounted = controller.outcome
+	check(outcome != null and outcome.status == outcome.Status.SURVIVED and loot.fir and int(outcome.floors.cleared) == 1 and int(outcome.floors.deepest) == 2
+		and int(outcome.floors.bosses) == 1 and int(gs.stats.floors_cleared) == 1, "extracting from floor 2: the loot from floor 1 is found in raid, 1 floor cleared, deepest 2, 1 boss")
+	await _end_scene()
+	section("Into Lab Zero: the keycard")
+	level = await _start_run("pmc", 5, 10)
+	player = level.get_node("Player")
+	exit = level.builder.floor_exit
+	exit.open()
+	check(exit.required_item == "lab_keycard", "the floor-10 elevator needs a Lab Zero access keycard")
+	exit.interact(player)
+	await frames(2)
+	var message: String = level.get_node("HUD").get("_message").text
+	check(level.get_node_or_null("DescendPrompt") == null and "Lab Zero access keycard" in message, "without one you can't go down, and it says why: %s" % message)
+	player.inventory.pockets.add(item("lab_keycard"))
+	exit.interact(player)
+	await frames(2)
+	prompt = level.get_node_or_null("DescendPrompt")
+	check(prompt != null and "Lab Zero access keycard is taken" in prompt.dialog_text and "Below: Lab Zero." in prompt.dialog_text, "with one the prompt says it's taken")
+	prompt.get_ok_button().pressed.emit()
+	await process_frame
+	check(player.inventory.all_items().all(func(it: RefCounted) -> bool: return it.data.id != "lab_keycard") and int(gs.run.floor) == 11, "going down takes the card")
+	below = await _next_floor(level)
+	check(below.plan.floor_number == 11 and below.plan.theme == "lab_zero", "floor 11: Lab Zero")
+	await _end_scene()
+	gs.run = {}
+
+
+func _pressure_and_death() -> void:
+	section("The soft pressure")
+	fresh_profile(0)
+	var level: Node = await _start_run("pmc", 31, 3)
+	var player: Node3D = level.get_node("Player")
+	var pressure: Node = level.pressure
+	var mark: Label = level.get_node("HUD").find_child("PressureMark", true, false)
+	var sizes: Array = range(1, 7).map(func(n: int) -> int: return pressure.wave_size(n))
+	check(sizes == [2, 3, 4, 5, 6, 6], "waves grow: 2 enemies, 1 more each wave, at most 6: %s" % str(sizes))
+	check(pressure.state() == "" and not mark.visible, "calm at first: no mark on the HUD")
+	pressure.seconds = 479.5
+	await wait(0.8)
+	check(pressure.is_warned and pressure.waves == 0 and mark.visible and mark.text == "PRESSURE" and "THE FLOOR KNOWS" in level.get_node("HUD").announcement(),
+		"after 8 minutes the warning, and an amber PRESSURE mark")
+	for room in level.rooms:
+		room.visited = true  # Been everywhere: every room with no enemy left counts as cleared.
+	pressure.seconds = 539.5
+	await wait(0.8)
+	_calm()
+	var space := player.get_world_3d().direct_space_state
+	var vision: Node = root.get_node("VisionSystem")
+	var first: Array = pressure.spawned.duplicate()
+	var hidden: bool = first.all(func(bot: Node3D) -> bool: return not vision.line_clear(space, player.global_position, bot.global_position, false))
+	var away: bool = first.all(func(bot: Node3D) -> bool: return Vector2(bot.global_position.x - player.global_position.x, bot.global_position.z - player.global_position.z).length() > 8.0)
+	check(pressure.waves == 1 and first.size() == 2 and hidden and away, "from 9 minutes a wave of 2 in a cleared room, out of your sight")
+	pressure.seconds = pressure.next_wave_at() - 0.2
+	await wait(0.6)
+	_calm()
+	check(pressure.waves == 2 and pressure.spawned.size() == 5 and mark.text == "PRESSURE  ·  WAVE 2", "a minute later a wave of 3: the mark turns to PRESSURE · WAVE 2")
+	check(mark.get_theme_color("font_color") != level.get_node("HUD").find_child("RaidInfo", true, false).get_theme_color("font_color"), "in its own colour")
+	section("Killed on a floor")
+	var controller: Node = level.get_node("Raid")
+	var armor: RefCounted = player.inventory.equipment.armor
+	var secure: RefCounted = player.inventory.equipment.secure
+	armor.insured = true
+	armor.insurer = "bulat"
+	var stashed: RefCounted = item("bandage")
+	secure.contents.add(stashed)
+	player.die()
+	await wait(0.2)
+	var outcome: RefCounted = controller.outcome
+	var back: Array = outcome.insurance_returned + outcome.insurance_taken
+	check(outcome != null and outcome.status == outcome.Status.KILLED and gs.inventory.equipment.secure == secure and gs.inventory.equipment.armor == null
+		and stashed in secure.contents.all_items(), "dying loses everything but the secure container and what's in it")
+	check(back.size() == 1 and back[0].data.id == armor.data.id and int(gs.stats.raids.pmc.killed) == 1 and int(gs.stats.deepest_pmc) == 3 and gs.run.is_empty(),
+		"insured gear is claimed (returned or taken), the run ends, the deepest floor counts")
+	await _end_scene()
+	level = await _start_run("pmc", 31, 1)
+	outcome = level.get_node("Raid").end_raid(outcome.Status.MIA)
+	check(outcome.status == outcome.Status.KILLED, "LEAVE RAID on a floor counts as Killed: there is no MIA")
+	await _end_scene()
+	section("A Scav run")
+	gs.scav_ready_at = 0.0
+	var run_script: GDScript = load("res://scripts/floors/floor_run.gd")
+	level = await _start_run("scav", 1234)
+	check(level.plan.floor_number == run_script.start_floor("scav", 1234) and level.plan.floor_number <= 4 and level.get_node("Raid").side() == "scav"
+		and level.get_node("Player").side == load("res://scripts/actors/actor.gd").Side.SCAV, "a Scav run starts on its seeded floor (%d) as a Scav" % level.plan.floor_number)
+	await _end_scene()
+	gs.run = {}
+	section("ABANDON after a crash")
+	fresh_profile(0)
+	var loadout: RefCounted = gs.pmc_loadout()
+	loadout.equipment.armor.insured = true
+	loadout.equipment.armor.insurer = "bulat"
+	run_script.begin("pmc", loadout, 99)
+	gs.run.carry = {"xp": 400, "kill_list": [{"name": "Scav", "side": "scav"}], "seconds": 200.0}
+	var level_before: int = gs.xp
+	outcome = run_script.abandon()
+	back = outcome.insurance_returned + outcome.insurance_taken
+	check(outcome.status == outcome.Status.KILLED and bool(outcome.floors.abandoned) and gs.run.is_empty() and gs.inventory.equipment.armor == null
+		and gs.inventory.equipment.secure != null and back.size() == 1, "ABANDON settles the run as Killed with the floor-entry gear: the secure container kept, the insured armor claimed")
+	check(gs.xp == level_before + 400 and int(gs.stats.raids.pmc.killed) == 1, "the run's experience and the death count, as for any death")
 	gs.raid = {}

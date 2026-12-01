@@ -1,5 +1,5 @@
 extends Control
-## Loading screen (DESIGN.md §16.3): shows the map, your side (your faction as a PMC, or Scav; a Scav run
+## Loading screen (DESIGN.md §16.3): shows the floor (a descent's: "FLOOR 1 · CUSTOMS YARD") or the map, your side (your faction as a PMC, or Scav; a Scav run
 ## joining mid-raid with the time left: "SCAV  ·  15 min raid  ·  8:20 left  ·  ...") and a tip while the
 ## raid scene loads on a background thread, then switches to it.
 
@@ -23,6 +23,15 @@ var _elapsed := 0.0
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if GameState.raid.has("floor"):  # A descent's floor (FloorRun): "FLOOR 3 · FOUNDRY", your side, the run.
+		var floor_number := int(GameState.raid.floor)
+		_path = FloorLevel.SCENE
+		%MapName.text = FloorRun.floor_text(floor_number).to_upper()
+		%Details.text = "%s  ·  %s" % [Factions.side_name("scav" if GameState.raid.get("side") == "scav" else "pmc").to_upper(),
+			"resuming the floor you were on" if bool(GameState.raid.get("resumed", false)) else "no raid clock  ·  %d floors down to the bottom" % FloorConfig.bottom()]
+		%Tip.text = TIPS.pick_random()
+		ResourceLoader.load_threaded_request(_path)
+		return
 	var map := MapInfo.find(GameState.raid.get("map", ""))
 	if map == null or not map.is_playable():
 		push_error("Loading screen: no playable map in GameState.raid")

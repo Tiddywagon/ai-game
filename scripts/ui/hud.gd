@@ -6,7 +6,9 @@ extends CanvasLayer
 ## Vision (DESIGN.md §13.6): direction markers for sounds you can't see, a white-out while blinded,
 ## time of day and weather next to the raid name, and the sight in use or the binoculars.
 ## Raid (DESIGN.md §2, §5): the time left under the raid name (amber in the last 5 minutes, red in the
-## last minute); your extracts for a few seconds at raid start and whenever you press O (Show extracts),
+## last minute); on a descent's floor no clock: the floor and its theme in place of the map name
+## ("FLOOR 3  ·  FOUNDRY  ·  PMC  ·  DAY  ·  CLEAR") and under it the soft pressure's mark (FloorPressure:
+## "PRESSURE" in amber once warned, "PRESSURE  ·  WAVE 2" in red once its waves come; nothing before); your extracts for a few seconds at raid start and whenever you press O (Show extracts),
 ## each marked Open, Unknown (a random one you haven't seen), Closed or with what it still needs ("Pay
 ## RUB 7,000", "Needs Factory exit key", "No backpack"); an "F  Search ..." prompt when a container, body
 ## or item is in reach; and while extracting a countdown with a progress ring around you (or why the
@@ -109,6 +111,8 @@ var _tracker: VBoxContainer
 var _tracker_left := 0.0
 var _raid: RaidController
 var _raid_line := ""
+## The soft pressure's mark under the floor line (a descent's floor only).
+var _pressure_mark: Label
 var _prompt: Label
 ## The prompt's button icon (keycap, controller button), and the row holding both.
 var _prompt_icon: PromptIcon
@@ -202,6 +206,12 @@ func _ready() -> void:
 	_extract_ring.draw.connect(_draw_extract_ring)
 	add_child(_extract_ring)
 	_extract_list_left = RAID_CONFIG.extract_list_seconds
+	_pressure_mark = Label.new()
+	_pressure_mark.name = "PressureMark"
+	_pressure_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_pressure_mark.add_theme_font_size_override("font_size", 14)
+	_pressure_mark.hide()
+	%RaidInfo.add_sibling(_pressure_mark)
 	VisionSystem.conditions_changed.connect(_update_raid_info)
 	_update_raid_info()
 	for panel: Control in [%TopRight, _bottom_left, %BottomRight]:
@@ -394,8 +404,11 @@ func _update_raid_info() -> void:
 	if _raid == null:
 		_raid = get_tree().get_first_node_in_group("raid_controller") as RaidController
 	var map := _raid.map if _raid else MapInfo.find(raid.get("map", ""))
-	_raid_line = "%s  ·  %s  ·  %s  ·  %s" % [map.display_name.to_upper() if map else "TEST YARD",
-		Factions.side_name(str(raid.get("side", "pmc"))).to_upper(), VisionSystem.time_name(VisionSystem.time_of_day).to_upper(),
+	var place := map.display_name.to_upper() if map else "TEST YARD"
+	if raid.has("floor"):  # A descent's floor: no map name, the floor and its theme.
+		place = "FLOOR %d  ·  %s" % [int(raid.floor), str(FloorConfig.tier_of(int(raid.floor)).get("name", "")).to_upper()]
+	_raid_line = "%s  ·  %s  ·  %s  ·  %s" % [place,
+		Factions.side_name(str(raid.get("side", raid.get("floor_side", "pmc")))).to_upper(), VisionSystem.time_name(VisionSystem.time_of_day).to_upper(),
 		VisionSystem.weather_name(VisionSystem.weather).to_upper()]
 	if map and map.climate != "Temperate":
 		_raid_line += "  ·  %s" % map.climate.to_upper()
@@ -408,7 +421,9 @@ func _update_raid_clock() -> void:
 		_raid = get_tree().get_first_node_in_group("raid_controller") as RaidController
 	var text := _raid_line
 	var color := NORMAL_COLOR
-	if _raid:
+	if _raid and _raid.floor_number > 0:
+		_update_pressure_mark()
+	elif _raid:
 		var seconds := ceili(_raid.time_left)
 		text += "\n%d:%02d LEFT" % [seconds / 60, seconds % 60]
 		if _raid.time_left <= CLOCK_DANGER:
@@ -423,6 +438,21 @@ func _update_raid_clock() -> void:
 		%ExtractList.text = list
 	%ExtractList.visible = _extract_list_left > 0.0 and list != ""
 	%ExtractList.modulate.a = clampf(_extract_list_left, 0.0, 1.0)  # Fades out over its last second.
+
+
+## The soft pressure's mark on a descent's floor: hidden while calm, "PRESSURE" in amber once warned,
+## "PRESSURE  ·  WAVE n" in red once its waves come.
+func _update_pressure_mark() -> void:
+	var level := _raid.get_parent() as FloorLevel
+	var pressure := level.pressure if level else null
+	var state := pressure.state() if pressure else ""
+	_pressure_mark.visible = state != ""
+	if state == "":
+		return
+	var text := "PRESSURE  ·  WAVE %d" % pressure.waves if state == "waves" else "PRESSURE"
+	if _pressure_mark.text != text:
+		_pressure_mark.text = text
+	_pressure_mark.add_theme_color_override("font_color", CLOSED_COLOR if state == "waves" else EXTRACT_BLOCKED_COLOR)
 
 
 ## The extract list (BBCode): "EXTRACTS", then each of your extracts with its mark (Open, Unknown,

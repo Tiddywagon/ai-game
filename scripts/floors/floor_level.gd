@@ -14,6 +14,12 @@ extends RaidLevel
 ## `-- --floor=N --seed=S [--side=scav]` on the command line: cmdline_request()); on a floor F11 builds the
 ## next seed's floor, Shift+F11 the next floor down, and the room layout is printed (FloorPlan.to_text())
 ## each time; its open stairs take you straight down.
+## On a descent (FloorRun; GameState.raid "side"): the floor's soft pressure (FloorPressure), its boss
+## room cleared counts for the run (RaidController.floor_cleared), and the open stairs ask first
+## ("Descend to Floor N? Loot quality rises, but so does danger.": open_descend_prompt()); going down
+## takes the next tier's entry item if it has one (Lab Zero's keycard below floor 10: refused, saying why,
+## without one), saves the run at the next floor's entry with everything you carry and the run's tallies,
+## and after a short fade with the floor's name builds the next floor (descend()).
 
 const SCENE := "res://maps/floor.tscn"
 ## Metres from an open doorway within which you see into the next room.
@@ -21,6 +27,9 @@ const SEE_DISTANCE := 7.0
 const SEE_CHECK := 0.25
 const MINIMAP_SIZE := 200.0
 const MINIMAP_MARGIN := 16.0
+const DESCEND_TEXT := "Loot quality rises, but so does danger."
+## The descend fade sits where the extract fade does (RaidLevel.FADE_LAYER).
+const DESCEND_LAYER := 58
 
 var plan: FloorPlan
 var builder: FloorBuilder
@@ -30,6 +39,8 @@ var rooms: Array[FloorRoom] = []
 var generate_usec := 0
 var setup_usec := 0
 var minimap: FloorMap
+## The floor's soft pressure (null on a debug floor).
+var pressure: FloorPressure
 
 var _see_timer := 0.0
 
@@ -66,6 +77,14 @@ func _ready() -> void:
 		room.player = _player
 		room.entered.connect(_on_room_entered.bind(room))
 	_add_minimap()
+	if builder.floor_exit:
+		builder.floor_exit.opened.connect(func() -> void: _raid.floor_cleared = true)
+	if is_run():
+		pressure = FloorPressure.new()
+		pressure.name = "Pressure"
+		pressure.level = self
+		add_child(pressure)
+		pressure.warned.connect(_on_pressure_warned)
 	if bool(GameState.raid.get("debug_floor", false)):
 		print(plan.to_text())
 		print("Floor built in %.0f ms (layout %.0f ms), set up with the navigation bake in %.0f ms" % [generate_usec / 1000.0,
@@ -135,10 +154,131 @@ func toggle_map() -> void:
 	overlay.show_floor(self)
 
 
-## The open stairs: on a debug floor, straight down to the next floor (the run flow's prompt is E19b's).
-func _on_descend_requested(_who: Player) -> void:
+## True on a descent's floor (ENTER RAID or RESUME; not a debug floor).
+func is_run() -> bool:
+	return GameState.raid.has("side") and not bool(GameState.raid.get("debug_floor", false))
+
+
+## The pressure's warning: on the HUD, in the announcement row.
+func _on_pressure_warned() -> void:
+	var hud := get_node_or_null("HUD")
+	if hud and hud.has_method("announce"):
+		hud.announce("THE FLOOR KNOWS YOU'RE HERE", "Stay much longer and stronger waves come to the rooms you've cleared", UiTheme.WARNING)
+
+
+## The open stairs: on a debug floor, straight down to the next floor; on a descent, the prompt.
+func _on_descend_requested(who: Player) -> void:
 	if bool(GameState.raid.get("debug_floor", false)):
 		FloorLevel.start(plan.run_seed, plan.floor_number + 1, plan.side, _player.inventory)
+		return
+	if not is_run() or _raid.is_over() or who.is_dead:
+		return
+	var blocked := descend_block(who.inventory)
+	if blocked != "":
+		who.action_blocked.emit(blocked)
+		return
+	open_descend_prompt()
+
+
+## Why you can't go down with `inventory` ("" if you can): the next tier's entry item (Lab Zero's
+## keycard below floor 10) isn't on you.
+func descend_block(inventory: Inventory) -> String:
+	var needed := builder.floor_exit.required_item if builder.floor_exit else ""
+	if needed == "" or _find_item(inventory, needed) != null:
+		return ""
+	return "You need a %s to go down to floor %d: the elevator's reader takes one" % [ExtractTable.item_name(needed), plan.floor_number + 1]
+
+
+## The prompt before going down (modal; the raid pauses): DESCEND or STAY.
+func open_descend_prompt() -> ConfirmationDialog:
+	var open := get_node_or_null("DescendPrompt") as ConfirmationDialog
+	if open:
+		return open
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "DescendPrompt"
+	dialog.title = "Descend"
+	var next := plan.floor_number + 1
+	var lines: Array[String] = ["Descend to Floor %d?" % next, DESCEND_TEXT]
+	if FloorConfig.theme_of(next) != plan.theme:
+		lines.append("Below: %s." % str(FloorConfig.tier_of(next).get("name", "")))
+	if builder.floor_exit.required_item != "":
+		lines.append("Your %s is taken at the reader." % ExtractTable.item_name(builder.floor_exit.required_item))
+	dialog.dialog_text = "\n".join(lines)
+	dialog.ok_button_text = "DESCEND"
+	dialog.cancel_button_text = "STAY"
+	dialog.exclusive = true
+	dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+	dialog.min_size = Vector2i(520, 0)
+	add_child(dialog)
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	dialog.confirmed.connect(func() -> void:
+		dialog.queue_free()
+		descend())
+	dialog.canceled.connect(func() -> void:
+		dialog.queue_free()
+		get_tree().paused = false)
+	dialog.popup_centered()
+	dialog.get_ok_button().grab_focus()
+	return dialog
+
+
+## Goes down (DESCEND): the next tier's entry item is taken, the run is saved at the next floor's entry
+## with everything you carry and the run's tallies (FloorRun.enter_floor()), then a short fade with the
+## floor's name and the next floor. False if you can't go (refused, saying why).
+func descend() -> bool:
+	get_tree().paused = false
+	var next := plan.floor_number + 1
+	if not is_run() or _raid.is_over() or _player.is_dead or builder.floor_exit == null or not builder.floor_exit.is_open or next > FloorConfig.bottom():
+		return false
+	var blocked := descend_block(_player.inventory)
+	if blocked != "":
+		_player.action_blocked.emit(blocked)
+		return false
+	if builder.floor_exit.required_item != "":
+		_player.inventory.remove_item(_find_item(_player.inventory, builder.floor_exit.required_item))
+	_raid.descending = true
+	FloorRun.enter_floor(next, _player.inventory, _raid.carry_out())
+	GameState.raid = FloorRun.raid(_player.inventory)
+	$InventoryLayer.close()
+	get_tree().paused = true
+	var layer := CanvasLayer.new()
+	layer.name = "DescendFade"
+	layer.layer = DESCEND_LAYER
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var black := ColorRect.new()
+	black.color = Color(0, 0, 0, 0)
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(black)
+	var title := Label.new()
+	title.name = "Title"
+	title.text = FloorRun.floor_text(next).to_upper()
+	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	UiTheme.display(title, 56)
+	title.modulate.a = 0.0
+	layer.add_child(title)
+	var seconds := PmcAi.number(FloorRun.config(), "descend_fade_seconds", 1.2)
+	var tween := layer.create_tween()
+	tween.tween_property(black, "color:a", 1.0, seconds * 0.6)
+	tween.parallel().tween_property(title, "modulate:a", 1.0, seconds * 0.4).set_delay(seconds * 0.3)
+	tween.tween_interval(seconds * 0.4)
+	tween.tween_callback(func() -> void:
+		get_tree().paused = false
+		get_tree().change_scene_to_file(SCENE))
+	return true
+
+
+## The first `id` item on you (any grid, the secure container too), or null.
+static func _find_item(inventory: Inventory, id: String) -> ItemInstance:
+	for grid in inventory.grids():
+		for item in grid.all_items():
+			if item.data.id == id:
+				return item
+	return null
 
 
 func _unhandled_input(event: InputEvent) -> void:

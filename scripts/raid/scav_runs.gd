@@ -403,7 +403,7 @@ static func side_text() -> String:
 	if not is_ready():
 		lines.append(ready_text())
 	lines.append("Random gear, nothing to lose.")
-	lines.append("You join a raid already under way.")
+	lines.append("You start on a random floor from %d to %d." % PmcAi.pair(FloorRun.config().get("scav_floors"), [1, 4]))
 	lines.append("Loot you extract goes to your stash.")
 	lines.append(scav_attitude_text())
 	return "\n".join(lines)

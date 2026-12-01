@@ -97,7 +97,7 @@ func _apply_raid() -> void:
 func _on_player_died() -> void:
 	if _raid.outcome and _raid.outcome.status != RaidOutcome.Status.KILLED:
 		return  # Already out: extracted or missing.
-	var raid_seconds := (Time.get_ticks_msec() - _start_msec) / 1000.0
+	var raid_seconds := _raid.own_seconds() if _raid.floor_number > 0 else (Time.get_ticks_msec() - _start_msec) / 1000.0  # A descent: the whole run.
 	get_tree().create_timer(DEATH_DELAY).timeout.connect(func() -> void:
 		_hud.visible = false
 		var screen := DEATH_SCREEN.instantiate()

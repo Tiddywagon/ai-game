@@ -169,6 +169,7 @@ static func problems_of(table: Dictionary) -> Array[String]:
 			found.append("floors.json: shapes.%s is not a footprint (1x1, 2x1, 1x2, 2x2, L) with a weight" % shape)
 	found.append_array(_mix_problems(PmcAi.dict(table.get("mix")), bottom_floor))
 	found.append_array(_extraction_problems(PmcAi.dict(table.get("extraction"))))
+	found.append_array(_run_problems(PmcAi.dict(table.get("pressure")), PmcAi.dict(table.get("run")), bottom_floor))
 	var rows: Array = table.get("scaling", [])
 	for i in bottom_floor:
 		var row: Dictionary = PmcAi.dict(rows[i]) if i < rows.size() else {}
@@ -259,4 +260,27 @@ static func _extraction_problems(entry: Dictionary) -> Array[String]:
 		found.append("floors.json: extraction.items must be item ids")
 	if PmcAi.number(entry, "countdown", 0.0) <= 0.0 or PmcAi.number(entry, "radius", 0.0) < 0.8:
 		found.append("floors.json: extraction needs a countdown above 0 and a radius of at least 0.8 metres")
+	return found
+
+
+## The soft pressure and the run: a warning before the first wave, waves that grow, a start floor for each
+## side on the floors.
+static func _run_problems(pressure: Dictionary, run: Dictionary, bottom_floor: int) -> Array[String]:
+	var found: Array[String] = []
+	var warn := PmcAi.number(pressure, "warn_seconds", 0.0)
+	if warn <= 0.0 or PmcAi.number(pressure, "wave_seconds", 0.0) < warn or PmcAi.number(pressure, "wave_interval", 0.0) <= 0.0:
+		found.append("floors.json: pressure needs warn_seconds above 0, wave_seconds after it and a wave_interval above 0")
+	var size: Variant = pressure.get("wave_size")
+	if not size is Array or size.size() != 2 or int(size[0]) < 1 or int(size[1]) < 0 or int(pressure.get("max_size", 0)) < int(size[0]) \
+			or int(pressure.get("max_alive", 0)) < int(pressure.get("max_size", 0)):
+		found.append("floors.json: pressure.wave_size must be [first, growth] with max_size at least the first and max_alive at least max_size")
+	var share := PmcAi.number(pressure, "guard_share", -1.0)
+	if share < 0.0 or share > 1.0 or PmcAi.number(pressure, "min_distance", -1.0) < 0.0 or PmcAi.number(pressure, "retry_seconds", 0.0) <= 0.0:
+		found.append("floors.json: pressure needs a guard_share 0 to 1, a min_distance of 0 or more and retry_seconds above 0")
+	var scav: Variant = run.get("scav_floors")
+	if int(run.get("pmc_floor", 0)) < 1 or int(run.get("pmc_floor", 0)) > bottom_floor or not scav is Array or scav.size() != 2 \
+			or int(scav[0]) < 1 or int(scav[1]) < int(scav[0]) or int(scav[1]) > bottom_floor:
+		found.append("floors.json: run needs a pmc_floor and scav_floors [first, last] within floors 1 to %d" % bottom_floor)
+	if PmcAi.number(run, "descend_fade_seconds", 0.0) <= 0.0:
+		found.append("floors.json: run.descend_fade_seconds must be above 0")
 	return found

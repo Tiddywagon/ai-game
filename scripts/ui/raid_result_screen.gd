@@ -8,6 +8,9 @@ extends CanvasLayer
 ## THE HIDEOUT goes back to the hideout (the profile is already saved: loot, gear, found-in-raid status,
 ## quest progress, level). A Scav run shows its karma changes ("Killed a friendly Scav −1.0  ·  Extracted
 ## +0.1 → karma −0.9").
+## A descent (RaidOutcome.floors) shows the floor it ended on in place of the map, then floors cleared, the
+## deepest floor (and where a Scav run started) and the bosses killed, beside the kills, loot value and
+## experience; an abandoned run (ABANDON after a crash) says so.
 
 const MAIN_MENU := "res://ui/main_menu.tscn"
 const FADE_TIME := 0.5
@@ -36,7 +39,8 @@ func show_outcome(outcome: RaidOutcome, raid: RaidController) -> void:
 		RaidOutcome.Status.RUN_THROUGH:
 			%Subtitle.text = "Extracted at %s, but too quickly: a Run Through." % (outcome.extract_name if outcome.extract_name != "" else "an extract")
 		RaidOutcome.Status.KILLED:
-			%Subtitle.text = "You didn't make it out."
+			%Subtitle.text = "You abandoned the run on %s." % FloorRun.floor_text(int(outcome.floors.floor)) if bool(outcome.floors.get("abandoned", false)) \
+				else "You didn't make it out."
 		_:
 			%Subtitle.text = "The raid ended before you got out."
 	for line in summary_lines(outcome, raid):
@@ -79,7 +83,18 @@ func show_outcome(outcome: RaidOutcome, raid: RaidController) -> void:
 static func summary_lines(outcome: RaidOutcome, raid: RaidController = null) -> Array:
 	var lines := []
 	var map := raid.map if raid else MapInfo.find(GameState.raid.get("map", ""))
-	lines.append(["Map", map.display_name if map else "Test Yard"])
+	var floors := outcome.floors
+	if floors.is_empty():
+		lines.append(["Map", map.display_name if map else "Test Yard"])
+	else:  # A descent: where it ended, the floors cleared, the deepest floor, the bosses.
+		lines.append(["Floor", FloorRun.floor_text(int(floors.floor))])
+		lines.append(["Floors cleared", str(int(floors.get("cleared", 0)))])
+		var deepest := "Floor %d" % int(floors.get("deepest", floors.floor))
+		if outcome.side == "scav":
+			deepest += "  (started on floor %d)" % int(floors.get("start", 1))
+		lines.append(["Deepest floor", deepest])
+		var bosses: Array = outcome.kill_list.filter(func(kill: Dictionary) -> bool: return kill.get("role", "") == "boss")
+		lines.append(["Bosses", "%d%s" % [bosses.size(), "  (%s)" % ", ".join(bosses.map(func(kill: Dictionary) -> String: return str(kill.name))) if not bosses.is_empty() else ""]])
 	lines.append(["Side", outcome.side_text()])
 	lines.append(["Time in raid", "%d:%02d" % [int(outcome.seconds) / 60, int(outcome.seconds) % 60]])
 	lines.append(["Kills", outcome.kills_text()])

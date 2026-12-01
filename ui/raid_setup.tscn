@@ -49,76 +49,24 @@ text = "ENTER RAID"
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="MapStepLabel" type="Label" parent="Margin/Layout/Header"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 8
-text = "1  MAP"
-
 [node name="SideStepLabel" type="Label" parent="Margin/Layout/Header"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 8
-text = "2  PMC OR SCAV"
+text = "1  PMC OR SCAV"
 
 [node name="LoadoutStepLabel" type="Label" parent="Margin/Layout/Header"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 8
-text = "3  LOADOUT CHECK"
+text = "2  LOADOUT CHECK"
 
 [node name="Content" type="Control" parent="Margin/Layout"]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="MapStep" type="HBoxContainer" parent="Margin/Layout/Content"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_constants/separation = 32
-
-[node name="MapList" type="VBoxContainer" parent="Margin/Layout/Content/MapStep"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(460, 0)
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="MapDetails" type="PanelContainer" parent="Margin/Layout/Content/MapStep"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="Rows" type="VBoxContainer" parent="Margin/Layout/Content/MapStep/MapDetails"]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="MapName" type="Label" parent="Margin/Layout/Content/MapStep/MapDetails/Rows"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"HeadingLabel"
-
-[node name="MapDescription" type="Label" parent="Margin/Layout/Content/MapStep/MapDetails/Rows"]
-unique_name_in_owner = true
-layout_mode = 2
-autowrap_mode = 3
-
-[node name="MapStats" type="Label" parent="Margin/Layout/Content/MapStep/MapDetails/Rows"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"DimLabel"
-theme_override_font_sizes/font_size = 18
-
-[node name="MapStatus" type="Label" parent="Margin/Layout/Content/MapStep/MapDetails/Rows"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"AccentLabel"
-
 [node name="SideStep" type="HBoxContainer" parent="Margin/Layout/Content"]
 unique_name_in_owner = true
-visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -136,6 +84,7 @@ size_flags_vertical = 4
 theme_override_font_sizes/font_size = 22
 text = "PMC
 Your character and your gear.
+Start on floor 1 and fight your way down.
 Extract to keep what you found.
 Die and lose everything you brought."
 
@@ -147,7 +96,7 @@ size_flags_vertical = 4
 theme_override_font_sizes/font_size = 22
 text = "SCAV
 Random gear, nothing to lose.
-You join a raid already under way.
+You start on a random floor from 1 to 4.
 Loot you extract goes to your stash.
 AI Scavs leave you alone unless you shoot them."
 

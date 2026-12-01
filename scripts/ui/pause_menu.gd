@@ -6,6 +6,8 @@ extends CanvasLayer
 
 const MAIN_MENU := "res://ui/main_menu.tscn"
 const SETTINGS_SCENE := preload("res://ui/settings_menu.tscn")
+## LEAVE RAID's question on a descent's floor: leaving counts as killed in action.
+const LEAVE_FLOOR_TEXT := "Leave the run? It counts as killed in action: as a PMC you lose everything except your secure container and insured gear, and nothing you picked up counts as found in raid."
 
 @onready var _panel: Control = %Panel
 @onready var _host: Control = %ScreenHost
@@ -51,6 +53,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func open() -> void:
+	if GameState.raid.has("floor") and GameState.raid.has("side"):  # A descent has no MIA (RaidController.end_raid()).
+		_leave_dialog.dialog_text = LEAVE_FLOOR_TEXT
 	_extracts.text = extracts_text()
 	_extracts.get_parent().get_parent().visible = _extracts.text != ""
 	show()
@@ -134,7 +138,8 @@ func _build_extract_panel() -> void:
 	box.add_child(_extracts)
 
 
-## Leaving counts as missing in action (DESIGN.md §2): a PMC loses everything but the secure container.
+## Leaving counts as missing in action (DESIGN.md §2): a PMC loses everything but the secure container. On
+## a descent's floor it counts as killed in action (no MIA; insured gear rolls "taken" as for a death).
 func _leave_raid() -> void:
 	var raid := get_tree().get_first_node_in_group("raid_controller") as RaidController
 	if raid:
