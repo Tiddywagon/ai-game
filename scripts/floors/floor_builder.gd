@@ -475,6 +475,7 @@ func _zone(room: Dictionary, label: String, profile: BotProfile, count: int, poi
 	zone.profile = profile
 	zone.count = count
 	zone.spawn_seed = seed_of([label, room.id])
+	zone.dormant = true  # Woken when you come into the room or one next to it (FloorLevel).
 	for point in points:
 		var marker := Marker3D.new()
 		marker.position = point

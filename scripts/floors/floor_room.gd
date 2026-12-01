@@ -10,6 +10,8 @@ extends Node3D
 ## is in it, every door of it shuts and stays shut (Door.hold()) until none of its enemies is left in it;
 ## then the doors swing open and it's cleared. Enemies that chased you out don't keep you locked in.
 ## Standing on a Challenge room's plate sends plate_stepped once (the challenge itself is E19c's).
+## Its enemies spawn when you first come into it or a room with a door to it (wake(), FloorLevel), so a
+## floor loads fast and only the rooms round you are running.
 
 signal entered
 signal locked
@@ -90,6 +92,12 @@ func enemies_alive(inside := false) -> Array[Bot]:
 		if is_instance_valid(bot) and not bot.is_dead and (not inside or contains(bot.global_position)):
 			result.append(bot)
 	return result
+
+
+## Spawns its dormant enemies (FloorLevel: you came into it or a room next to it).
+func wake() -> void:
+	for zone in zones:
+		zone.wake()
 
 
 ## Marks it seen: it shows on the maps, and its extracts and stairs are found.

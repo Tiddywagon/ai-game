@@ -301,8 +301,10 @@ var _avoid_calm_until := -1.0
 func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	if GameState.raid.has("seed"):
-		rng.seed = hash([int(GameState.raid.seed), str(get_path())])  # Repeatable kits in a seeded raid.
-		_rng.seed = hash([int(GameState.raid.seed), "ai", str(get_path())])
+		# Repeatable kits in a seeded raid; on a generated floor, the floor too (rooms share names floor to floor).
+		var raid_seed: Variant = int(GameState.raid.seed) if not GameState.raid.has("floor") else [int(GameState.raid.seed), int(GameState.raid.floor)]
+		rng.seed = hash([raid_seed, str(get_path())])
+		_rng.seed = hash([raid_seed, "ai", str(get_path())])
 	else:
 		rng.randomize()
 		_rng.randomize()

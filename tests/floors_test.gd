@@ -242,12 +242,15 @@ const SCENE := "res://maps/floor.tscn"
 
 
 ## A floor built into a level (headless): {"level", "usec"} (the whole build, with the navigation bake).
-func _build_level(run_seed: int, floor_number: int) -> Dictionary:
+func _build_level(run_seed: int, floor_number: int, wake_all := true) -> Dictionary:
 	gs.raid = {"seed": run_seed, "floor": floor_number, "floor_side": "pmc"}
 	var started := Time.get_ticks_usec()
 	var level: Node3D = load(SCENE).instantiate()
 	root.add_child(level)
 	var usec := Time.get_ticks_usec() - started
+	if wake_all:  # Every room's enemies, as if you'd been next to each.
+		for room in level.rooms:
+			room.wake()
 	var placed := _bots(level)  # Where they start, before any frame moves them.
 	for bot in level.get_tree().get_nodes_in_group("bots"):
 		bot.ai_enabled = false
@@ -472,8 +475,22 @@ func _budget() -> void:
 	check(_contents(again.level) == contents and not contents.is_empty(), "the same seed and floor fill every container the same (%d containers)" % contents.size())
 	check(again.bots == bots and not bots.is_empty(), "and put the same enemies in the same places (%d)" % bots.size())
 	await _free_level(again.level)
-	var other := await _build_level(8, 2)
+	var other := await _build_level(8, 2, false)
 	check(_contents(other.level) != contents, "another seed rolls other loot")
+	await wait(0.4)
+	var other_plan: RefCounted = other.level.plan
+	var near_ok := true
+	var far_ok := true
+	for room: Node in other.level.rooms:
+		var spawned: bool = room.zones.any(func(zone: Node) -> bool: return not zone.spawned.is_empty())
+		var distance := int(room.room.distance)
+		if room.zones.is_empty():
+			continue
+		if distance <= 1:
+			near_ok = near_ok and spawned
+		else:
+			far_ok = far_ok and not spawned
+	check(near_ok and far_ok, "a room's enemies spawn only once you're in it or next door: the rooms round Start have theirs, the rest none yet")
 	await _free_level(other.level)
 	var slowest := 0
 	for floor_number in [1, 6, 12]:

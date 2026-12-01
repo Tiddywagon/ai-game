@@ -8,7 +8,8 @@ extends RaidLevel
 ## (scaling ai_pmcs) unless the raid sets "pmcs", and their gear rolls by the floor's pmc_difficulty. Then the navigation mesh is baked (RaidLevel), the
 ## flippable cover placed at the templates' spots, the minimap put in the HUD's top left corner, and the
 ## Map button opens the full-floor map (FloorMapOverlay; no map item needed). Rooms are seen when you
-## stand in them or come within SEE_DISTANCE of an open doorway into them (FloorRoom.reveal()).
+## stand in them or come within SEE_DISTANCE of an open doorway into them (FloorRoom.reveal()); a room's
+## enemies spawn when you first come into it or a room with a door to it (_on_room_entered()).
 ## Debug (DESIGN.md §5.3): start(seed, floor, side) opens a debug floor (the test level's F11, or
 ## `-- --floor=N --seed=S [--side=scav]` on the command line: cmdline_request()); on a floor F11 builds the
 ## next seed's floor, Shift+F11 the next floor down, and the room layout is printed (FloorPlan.to_text())
@@ -63,6 +64,7 @@ func _ready() -> void:
 	setup_usec = Time.get_ticks_usec() - started
 	for room in rooms:
 		room.player = _player
+		room.entered.connect(_on_room_entered.bind(room))
 	_add_minimap()
 	if bool(GameState.raid.get("debug_floor", false)):
 		print(plan.to_text())
@@ -94,6 +96,14 @@ func _physics_process(delta: float) -> void:
 		var at: Vector3 = link.at
 		if open and Vector2(at.x - _player.global_position.x, at.z - _player.global_position.z).length() <= SEE_DISTANCE:
 			(b if a.visited else a).reveal()
+
+
+## You came into `room` for the first time: its enemies and its neighbours' spawn (out of sight behind
+## their doors).
+func _on_room_entered(room: FloorRoom) -> void:
+	room.wake()
+	for id in plan.neighbours(room.id()):
+		rooms[id].wake()
 
 
 ## The minimap in the HUD's top left corner.

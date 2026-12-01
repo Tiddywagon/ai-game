@@ -7,7 +7,8 @@ extends Node3D
 ## during the raid can spawn at its points too (RaidController.spawn_wave()). A player Scav's spawn points sit
 ## in these zones too (SpawnPoint, side Scav). Shown on the map item as a Scav area. Place zones before
 ## the RaidController in the scene, so its spawn choice knows where the Scavs are. A generated floor's
-## rooms have zones of their own (DESIGN.md §5.3), seeded by `spawn_seed`.
+## rooms have zones of their own (DESIGN.md §5.3), seeded by `spawn_seed` and `dormant` (nobody there)
+## until wake(): you came into the room or one next to it (FloorLevel).
 
 const BOT_SCENE := preload("res://scenes/actors/bot.tscn")
 
@@ -16,6 +17,8 @@ const BOT_SCENE := preload("res://scenes/actors/bot.tscn")
 @export var profile: BotProfile = preload("res://data/bots/scav.tres")
 ## Seeds where its Scavs start when not 0 (a floor's room: from the run's seed, the floor and the room).
 @export var spawn_seed := 0
+## Spawns nobody until wake().
+@export var dormant := false
 
 ## The Scavs spawned this raid.
 var spawned: Array[Bot] = []
@@ -26,6 +29,18 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	if not dormant:
+		_spawn()
+
+
+## Spawns a dormant zone's Scavs (where its seed says, as at raid start).
+func wake() -> void:
+	if dormant:
+		dormant = false
+		_spawn()
+
+
+func _spawn() -> void:
 	var points := patrol_points()
 	if points.is_empty() or count <= 0:
 		return
