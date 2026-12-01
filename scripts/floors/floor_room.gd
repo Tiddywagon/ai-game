@@ -38,9 +38,12 @@ var extracts: Array[ExtractZone] = []
 var floor_exit: FloorExit
 ## Marker positions for special rooms: {kind: Array[Vector3]}.
 var spots := {}
-## Its containers (LootBox), and the Treasure chest or the Challenge room's reward chest.
+## Its containers (LootBox), and the Treasure chest or the Challenge room's reward chest; its loose loot
+## spots (LootPickup); a floor event's crate in it (FloorEvents).
 var boxes: Array[LootBox] = []
 var chest: LootBox
+var pickups: Array[LootPickup] = []
+var event_boxes: Array[LootBox] = []
 var seen := false
 var visited := false
 var cleared := false

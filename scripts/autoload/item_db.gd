@@ -12,7 +12,8 @@ extends Node
 ## the lottery tickets' prize tables (LotteryTable.problems()), and the projectiles and damage rules
 ## (ProjectileTable.problems(), CombatBalance.problems(): every round's type, the no-one-shot rule), the
 ## enemies' bullet patterns (EnemyPatterns.problems()), the flippable cover (FlipCover.problems()) and the
-## generated floors' numbers and room templates (FloorConfig.problems(), RoomLibrary.problems()).
+## generated floors' numbers, room templates and loot by depth (FloorConfig.problems(), RoomLibrary.problems(),
+## FloorLoot.problems()).
 ## Usage: ItemDB.get_item("bandage").display_name
 
 const ITEMS_DIR := "res://data/items"
@@ -56,7 +57,7 @@ func _ready() -> void:
 		push_warning("LotteryTable: " + problem)
 	for problem in ProjectileTable.problems() + CombatBalance.problems() + EnemyPatterns.problems() + FlipCover.problems():
 		push_warning("Projectiles: " + problem)
-	for problem in FloorConfig.problems() + RoomLibrary.problems():
+	for problem in FloorConfig.problems() + RoomLibrary.problems() + FloorLoot.problems():
 		push_warning("Floors: " + problem)
 
 

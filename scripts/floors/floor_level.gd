@@ -13,7 +13,8 @@ extends RaidLevel
 ## Debug (DESIGN.md §5.3): start(seed, floor, side) opens a debug floor (the test level's F11, or
 ## `-- --floor=N --seed=S [--side=scav]` on the command line: cmdline_request()); on a floor F11 builds the
 ## next seed's floor, Shift+F11 the next floor down, and the room layout is printed (FloorPlan.to_text())
-## each time; its open stairs take you straight down.
+## each time; its open stairs take you straight down. F10 (a debug build or a debug floor) shows every
+## room's loot rolls (FloorLootOverlay).
 ## On a descent (FloorRun; GameState.raid "side"): the floor's soft pressure (FloorPressure), its boss
 ## room cleared counts for the run (RaidController.floor_cleared), and the open stairs ask first
 ## ("Descend to Floor N? Loot quality rises, but so does danger.": open_descend_prompt()); going down
@@ -284,6 +285,10 @@ static func _find_item(inventory: Inventory, id: String) -> ItemInstance:
 func _unhandled_input(event: InputEvent) -> void:
 	super(event)
 	var key := event as InputEventKey
+	if key and key.pressed and not key.echo and key.keycode == KEY_F10 and FloorLootOverlay.allowed():
+		get_viewport().set_input_as_handled()
+		FloorLootOverlay.toggle(self)
+		return
 	if key == null or not key.pressed or key.echo or key.keycode != KEY_F11:
 		return
 	get_viewport().set_input_as_handled()

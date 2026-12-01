@@ -251,6 +251,23 @@ func _built() -> void:
 			if it.data.category != FIGURE:
 				lowest = mini(lowest, it.data.rarity)
 	check(not locked_boxes.is_empty() and lowest >= ULTRA_RARE, "the Locked room's containers hold Ultra Rare or better (lowest %d)" % lowest)
+	section("The loot debug overlay (F10)")
+	var overlay_script: GDScript = load("res://scripts/floors/floor_loot_overlay.gd")
+	overlay_script.toggle(level)
+	await process_frame
+	var overlay: Node = level.get_node_or_null("LootOverlay")
+	var text: String = overlay.text.get_parsed_text() if overlay else ""
+	var first: Node = locked_boxes[0]
+	check(overlay != null and "FLOOR 6" in text and "Rare and above ×1.6" in text and ("Room %d · Locked" % locked_room.id) in text
+		and "at least Ultra Rare" in text and first.rolled_items.all(func(it: RefCounted) -> bool: return it.data.display_name in text),
+		"F10 shows the floor's depth, then every room's rolls with its rules (the Locked room's container: %s)" % [first.rolled_items.map(func(it: RefCounted) -> String: return it.data.display_name)])
+	var totals := 0
+	for box: Node in boxes:
+		totals += box.rolled_items.size()
+	check(text.begins_with("LOOT ROLLS") and "Rolled: Common" in text, "with the totals by rarity")
+	overlay_script.toggle(level)
+	await process_frame
+	check(level.get_node_or_null("LootOverlay") == null, "F10 again closes it")
 	level.queue_free()
 	await process_frame
 

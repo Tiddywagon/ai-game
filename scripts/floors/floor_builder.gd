@@ -216,6 +216,7 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 				pickup.loot_rules = loose.rules
 				pickup.transform = xform
 				_content.add_child(pickup)
+				node.pickups.append(pickup)
 			"Light":
 				has_light = true
 				_light(xform.origin)
