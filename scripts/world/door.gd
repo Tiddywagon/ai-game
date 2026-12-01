@@ -308,6 +308,8 @@ func _build() -> void:
 		_key_label.pixel_size = 0.01
 		_key_label.outline_size = 10
 		_key_label.modulate = LOCKED_COLOR.lightened(0.3)
+		_key_label.render_priority = Material.RENDER_PRIORITY_MAX  # Over the fog of war on the room behind (PlayerVision).
+		_key_label.outline_render_priority = Material.RENDER_PRIORITY_MAX - 1
 		_key_label.position = Vector3(0, height + 0.6, 0)
 		_key_label.visible = false
 		add_child(_key_label)

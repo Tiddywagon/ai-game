@@ -28,7 +28,7 @@ extends Node3D
 var loot_rules := {}
 ## The floor room it stands in (-1: none), for the loot overlay.
 var room_id := -1
-## What it was filled with (before you took anything), for the loot overlay.
+## What it was filled with (before you took anything; what didn't fit isn't there), for the loot overlay.
 var rolled_items: Array[ItemInstance] = []
 
 var grid: InventoryGrid
@@ -57,9 +57,10 @@ func roll() -> void:
 	else:
 		rng.randomize()
 	if not loot_rules.is_empty():
-		rolled_items = FloorLoot.roll_container(container, rng, loot_rules)
-		for item in rolled_items:
-			grid.add(item)
+		rolled_items.clear()
+		for item in FloorLoot.roll_container(container, rng, loot_rules):
+			if grid.add(item):  # What doesn't fit is skipped, as on the maps.
+				rolled_items.append(item)
 		_roll_figure(rng, rolled_items)
 		search.hide_all()
 		return

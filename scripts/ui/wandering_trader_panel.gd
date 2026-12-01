@@ -4,7 +4,7 @@ extends AcceptDialog
 ## raid pauses; keyboard and controller focus stay inside it; Esc or CLOSE shuts it). Your money on top,
 ## then three tabs: BUY (his goods, each with his price and BUY: the price shown is the price charged),
 ## SELL (what's in your pockets, rig and backpack, each with what he pays and SELL, or why he won't) and
-## BARTER (his trades: "3× Bolts → item", TRADE, or what you lack), and a line saying how the last trade
+## BARTER (his trades: the item "for 3× Bolts (you have 1)", TRADE), and a line saying how the last trade
 ## went. The prices and every rule are WanderingTrader's.
 
 const NAME := "TraderPanel"
@@ -109,8 +109,12 @@ func refresh() -> void:
 	for i in trader.barters.size():
 		var offer: Dictionary = trader.barters[i]
 		var reason := trader.barter_block_reason(i, player.inventory)
-		var give := "%d× %s" % [int(offer.count), ExtractTable.item_name(str(offer.good))]
-		_row(barter_rows, offer.item, "for " + give, "TRADED" if offer.done else "TRADE", reason, _barter.bind(i))
+		var give := "for %d× %s" % [int(offer.count), ExtractTable.item_name(str(offer.good))]
+		if reason.begins_with("Needs"):
+			give += " (you have %d)" % player.inventory.count_of(str(offer.good))
+		elif reason != "" and not offer.done:
+			give += " · " + reason.to_lower()
+		_row(barter_rows, offer.item, give, "TRADED" if offer.done else "TRADE", reason, _barter.bind(i))
 	if trader.barters.is_empty():
 		_note(barter_rows, "No barters on offer.")
 

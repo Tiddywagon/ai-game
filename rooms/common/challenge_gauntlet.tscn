@@ -32,7 +32,7 @@ cover_material = 1
 position = Vector3(6, 0, -3)
 
 [node name="Chest" type="Marker3D" parent="."]
-position = Vector3(15.6, 0, 3.6)
+position = Vector3(15.6, 0, 2.4)
 
 [node name="Enemy1" type="Marker3D" parent="."]
 position = Vector3(15, 0, -4)
