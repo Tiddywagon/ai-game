@@ -21,7 +21,11 @@ var barter_rows: VBoxContainer
 
 ## Opens the panel for `trader_stand` (one at a time), pausing the raid.
 static func open(trader_stand: WanderingTraderStand, who: Player) -> WanderingTraderPanel:
-	var level := trader_stand.get_tree().current_scene
+	var level: Node = trader_stand.get_parent()
+	while level and not level is RaidLevel:
+		level = level.get_parent()
+	if level == null:
+		level = trader_stand.get_tree().current_scene
 	var existing := level.get_node_or_null(NAME) as WanderingTraderPanel
 	if existing:
 		return existing

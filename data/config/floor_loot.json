@@ -44,5 +44,5 @@
   },
   "boss_keys": {"own": 0.1, "next": 0.25},
   "events": {"from": 3, "airdrop": 0.35, "cache": 0.3, "window": [60, 300]},
-  "challenge": {"waves": 3, "size": [3, 0.25], "more_per_wave": 1, "guard_share": [0.4, 0.04], "health": 1.25, "gap": 3.0}
+  "challenge": {"waves": 3, "size": [4, 0.35], "more_per_wave": 1, "guard_share": [0.4, 0.04], "health": 1.25, "gap": 3.0}
 }
