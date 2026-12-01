@@ -93,6 +93,43 @@ func heal_all() -> void:
 	changed.emit()
 
 
+## The body's state as plain data (a descent carries it to the next floor and keeps it with the
+## floor-entry save: FloorRun): every part's HP, lost max HP, bleeds, fractures, timed effects, the stim
+## log, energy and hydration.
+func to_carry() -> Dictionary:
+	return {"hp": Array(hp), "max_hp_loss": Array(max_hp_loss), "bleeds": Array(bleeds), "fractures": Array(fractures),
+		"effects": effects.duplicate(true), "clock": clock, "stim_log": Array(stim_log), "energy": energy, "hydration": hydration,
+		"bleed_causes": _bleed_causes.duplicate(true)}
+
+
+## Takes up to_carry() data (after start_metabolism(): energy and hydration come from it too). Parts it
+## doesn't name keep what they have.
+func load_carry(saved: Dictionary) -> void:
+	for part in Part.size():
+		for key: String in ["hp", "max_hp_loss", "bleeds", "fractures", "bleed_causes"]:
+			var values: Variant = saved.get(key)
+			if not values is Array or part >= values.size():
+				continue
+			match key:
+				"hp": hp[part] = clampf(float(values[part]), 0.0, config.max_hp(part))
+				"max_hp_loss": max_hp_loss[part] = maxf(float(values[part]), 0.0)
+				"bleeds": bleeds[part] = clampi(int(values[part]), Bleed.NONE, Bleed.HEAVY)
+				"fractures": fractures[part] = bool(values[part])
+				"bleed_causes": _bleed_causes[part] = values[part] if values[part] is Dictionary else {}
+	effects.clear()
+	for effect: Variant in saved.get("effects", []):
+		if effect is Dictionary:
+			effects.append(effect.duplicate(true))
+	clock = float(saved.get("clock", clock))
+	stim_log.clear()
+	for at: Variant in saved.get("stim_log", []):
+		stim_log.append(float(at))
+	if metabolism:
+		energy = clampf(float(saved.get("energy", energy)), 0.0, metabolism.max_energy)
+		hydration = clampf(float(saved.get("hydration", hydration)), 0.0, metabolism.max_hydration)
+	changed.emit()
+
+
 ## Starts draining energy and hydration (tuned by `tuning`) from these values.
 func start_metabolism(tuning: ConsumablesConfig, start_energy: float, start_hydration: float) -> void:
 	metabolism = tuning

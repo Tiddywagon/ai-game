@@ -65,7 +65,8 @@ func _place_flip_cover() -> void:
 	FlipCover.spawn_for_map(self, str(_raid.map.id) if _raid.map else _raid.map_id)
 
 
-## Plays as the side picked in ENTER RAID, carrying that loadout (an Inventory). Run on its own, the
+## Plays as the side picked in ENTER RAID, carrying that loadout (an Inventory; on a descent's next floor
+## with its found-in-raid marks and your health from the floor above: GameState.raid "carry"). Run on its own, the
 ## player gets the starter kit. A PMC is of the profile's faction (its look and voice, DESIGN.md §3); a
 ## Scav has none and looks like a Scav. A PMC brings the profile's energy and hydration (DESIGN.md
 ## §13.7); a Scav starts full. The map's climate sets how fast they drain.
@@ -86,7 +87,10 @@ func _apply_raid() -> void:
 		_player.health.energy_climate = map.energy_drain_multiplier
 		_player.health.hydration_climate = map.hydration_drain_multiplier
 	var loadout: Variant = raid.get("loadout")
-	_player.set_inventory(loadout if loadout is Inventory else Inventory.starter(_player.faction))
+	var carry: Dictionary = raid.get("carry", {}) if raid.get("carry") is Dictionary else {}
+	_player.set_inventory(loadout if loadout is Inventory else Inventory.starter(_player.faction), not carry.is_empty())
+	if carry.get("health") is Dictionary:  # A descent's next floor: your body as you left the floor above.
+		_player.health.load_carry(carry.health)
 
 
 ## A moment after dying, the death screen says what killed you (DESIGN.md §16.5).

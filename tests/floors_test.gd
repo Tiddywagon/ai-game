@@ -7,6 +7,9 @@ extends "res://tests/test_base.gd"
 ## mesh reaching every room through its doors, the combat lock, the secret wall, the locked door with its
 ## key, the sealed stairs and the post-boss extract, extract zones by kind, seeded containers and
 ## spawns, the minimap and the floor map, the debug regenerate and the generation time budget.
+## The run flow (plan E19b): the run on the profile (seed, side, floor, deepest, floors cleared, kills,
+## bosses, the floor-entry gear) saved before floor 1 is built and at every floor entry, the save upgrade,
+## the floor stats.
 
 const CONFIG := "res://scripts/floors/floor_config.gd"
 const LIBRARY := "res://scripts/floors/room_library.gd"
@@ -28,6 +31,7 @@ func run() -> void:
 	_layouts()
 	await _built()
 	await _budget()
+	_run_state()
 
 
 func _data() -> void:
@@ -506,4 +510,73 @@ func _budget() -> void:
 	var asked: Dictionary = load("res://scripts/floors/floor_level.gd").cmdline_request(PackedStringArray(["--floor=5", "--seed=9"]))
 	check(asked == {"floor": 5, "seed": 9, "side": "pmc"}, "the command line asks for a debug floor: --floor=5 --seed=9")
 	check("Floor 5 (Pinewood), seed 9" in generator.plan(9, 5).to_text(), "and its room layout prints as text")
+	gs.raid = {}
+
+
+## The descent's run on the profile (FloorRun, GameState.run) and its save.
+func _run_state() -> void:
+	section("The run on the profile (seed, floors, the floor-entry gear) and its save")
+	var run_script: GDScript = load("res://scripts/floors/floor_run.gd")
+	var scav_floors := {}
+	var pmc_ok := true
+	var same := true
+	for run_seed in range(1, 200):
+		pmc_ok = pmc_ok and run_script.start_floor("pmc", run_seed) == 1
+		var first: int = run_script.start_floor("scav", run_seed)
+		scav_floors[first] = true
+		same = same and first == run_script.start_floor("scav", run_seed)
+	var floors := scav_floors.keys()
+	floors.sort()
+	check(pmc_ok, "a PMC run starts on floor 1")
+	check(floors == [1, 2, 3, 4] and same, "a Scav run starts on a floor 1-4 seeded by the run (the same seed, the same floor): %s" % str(floors))
+	fresh_profile(0)
+	var loadout: RefCounted = gs.pmc_loadout()
+	var raid: Dictionary = run_script.begin("pmc", loadout, 4242)
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://savegame.json"))
+	var on_disk: Dictionary = saved.profile.get("run", {})
+	check(int(saved.version) == sm.SAVE_VERSION and sm.SAVE_VERSION == 24, "the save is version 24")
+	check(int(on_disk.get("seed", 0)) == 4242 and int(on_disk.get("floor", 0)) == 1 and str(on_disk.get("side", "")) == "pmc"
+		and on_disk.get("gear") == JSON.parse_string(JSON.stringify(loadout.to_dict())),
+		"READY saves the run's seed, side, first floor and gear before the floor is built")
+	check(raid.seed == 4242 and raid.floor == 1 and raid.side == "pmc" and raid.loadout == loadout and gs.raid == raid, "and the raid is that floor of that seed")
+	# Loot carried down keeps its in-raid marks through the floor-entry save.
+	var found: RefCounted = item("bandage")
+	found.fir_pending = true
+	var mine: RefCounted = item("bandage")
+	mine.brought_in = true
+	loadout.pockets.add(found)
+	loadout.pockets.add(mine)
+	var carry := {"kill_list": [{"name": "Krane", "side": "scav", "role": "boss"}, {"name": "Scav", "side": "scav"}], "xp": 1100, "seconds": 300.0}
+	run_script.enter_floor(2, loadout, carry)
+	saved = JSON.parse_string(FileAccess.get_file_as_string("user://savegame.json"))
+	on_disk = saved.profile.run
+	check(int(on_disk.floor) == 2 and int(on_disk.deepest) == 2 and int(on_disk.cleared) == 1 and int(on_disk.kills) == 2 and int(on_disk.bosses) == 1
+		and int(on_disk.carry.xp) == 1100, "going down saves the floor, the deepest floor, floors cleared, kills, bosses and the run's tallies")
+	gs.from_dict(saved)
+	var back: RefCounted = run_script.gear()
+	var pending: Array = back.all_items().filter(func(it: RefCounted) -> bool: return it.fir_pending)
+	var brought: Array = back.all_items().filter(func(it: RefCounted) -> bool: return it.brought_in)
+	check(gs.run.seed == 4242 and gs.run.floor == 2 and typeof(gs.run.floor) == TYPE_INT, "the run loads back from the save")
+	check(pending.size() == 1 and brought.size() == 1 and back.all_items().size() == loadout.all_items().size(),
+		"the floor-entry gear loads with its items and their marks (loot from above still becomes found in raid)")
+	var resumed: Dictionary = run_script.raid()
+	check(resumed.floor == 2 and resumed.seed == 4242 and int(resumed.carry.xp) == 1100 and resumed.loadout.all_items().size() == loadout.all_items().size(),
+		"RESUME's raid is the same floor with the floor-entry gear and tallies")
+	# An older save: no run, the floor stats at 0.
+	var old: Dictionary = gs.to_dict()
+	old.version = 23
+	old.profile.erase("run")
+	for key in ["deepest_pmc", "deepest_scav", "floors_cleared"]:
+		old.profile.stats.erase(key)
+	gs.from_dict(old)
+	check(gs.run.is_empty() and int(gs.stats.get("deepest_pmc", -1)) == 0 and int(gs.stats.get("floors_cleared", -1)) == 0, "a version 23 save loads with no run and the floor stats at 0")
+	var stats: GDScript = load("res://scripts/progression/stats.gd")
+	stats.record_raid({"side": "pmc", "outcome": "survived", "floors": {"deepest": 5, "cleared": 3}}, {})
+	stats.record_raid({"side": "pmc", "outcome": "killed", "floors": {"deepest": 3, "cleared": 2}}, {})
+	stats.record_raid({"side": "scav", "outcome": "survived", "floors": {"deepest": 4, "cleared": 1}}, {})
+	check(int(gs.stats.deepest_pmc) == 5 and int(gs.stats.deepest_scav) == 4 and int(gs.stats.floors_cleared) == 6,
+		"the stats keep the deepest floor by side and add up floors cleared")
+	var rows: Array = stats.rows().filter(func(row: Array) -> bool: return row[0] == "FLOORS")
+	check(rows.size() == 3 and "PMC 5" in rows[0][2] and "Scav 4" in rows[0][2] and "6" in rows[1][2], "the CHARACTER screen's stats show them under FLOORS")
+	gs.run = {}
 	gs.raid = {}

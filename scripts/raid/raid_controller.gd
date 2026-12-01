@@ -19,6 +19,11 @@ extends Node
 ## for the raid (karma(), karma_changes): killing friendly Scavs lowers it, killing PMCs and extracting
 ## (with others) raises it, AI Scavs shoot you on sight while it's low (Player.scavs_hostile), and Scavs
 ## that see you shoot a Scav turn on you (scav_witnesses()).
+## On a descent's floor (GameState.raid "floor", FloorLevel; DESIGN.md §2, §5.3) there is no raid clock:
+## time_left stays full and only you end the floor (extracting, dying, LEAVE RAID, which counts as
+## Killed: no MIA), the extract countdown is floors.json's, and the run's tallies come with you from the
+## floor above (GameState.raid "carry": carry_in(); carry_out() when you go down) so experience, kills,
+## karma, quest progress, skills, lifetime stats, your health and the time count for the whole run.
 
 ## The raid ended (the outcome is already settled and saved).
 signal raid_ended(outcome: RaidOutcome)
@@ -131,11 +136,20 @@ var _power_countdown := -1.0
 var _power_on := false
 var _confirm_timer := 0.0
 
+## A descent's floor (0 on a fixed map), the run's seconds on the floors above, whether this floor's boss
+## room is cleared (its boss and guards dead: the way down opened, FloorLevel), and leaving for the next
+## floor (the scene goes without an ending).
+var floor_number := 0
+var carried_seconds := 0.0
+var floor_cleared := false
+var descending := false
+
 
 func _ready() -> void:
 	add_to_group("raid_controller")
 	Skills.begin_raid(counts_for_profile())  # Skills train in a raid that goes to the profile, with fatigue.
 	map = MapInfo.find(GameState.raid.get("map", map_id))
+	floor_number = int(GameState.raid.get("floor", 0))
 	start_offset = clampf(float(GameState.raid.get("offset", 0.0)), 0.0, maxf(raid_seconds() - 1.0, 0.0))
 	elapsed = start_offset
 	time_left = raid_seconds() - start_offset
@@ -150,6 +164,8 @@ func _ready() -> void:
 	for zone: ExtractZone in get_tree().get_nodes_in_group("extract_zones"):
 		zone.configure_for_map(map.id if map else map_id)
 		zone.roll(rng)
+	if player and GameState.raid.get("carry") is Dictionary and not (GameState.raid.carry as Dictionary).is_empty():
+		carry_in(GameState.raid.carry)
 	if player:
 		player.hurt.connect(_on_player_hurt)
 		player.killed.connect(_on_kill)
@@ -170,7 +186,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if outcome == null and Skills.in_raid:
+	if outcome == null and Skills.in_raid and not descending:
 		Skills.end_raid()  # Left without an ending (quit from the pause menu, a test scene freed).
 
 
@@ -192,7 +208,8 @@ func _physics_process(delta: float) -> void:
 		_track_poi()
 		quest_raid.on_position(player.global_position, get_tree())
 	elapsed += delta
-	time_left = maxf(time_left - delta, 0.0)
+	if floor_number == 0:  # A floor has no raid clock.
+		time_left = maxf(time_left - delta, 0.0)
 	if next_wave >= 0.0 and elapsed >= next_wave:
 		spawn_wave()
 	if _pmcs_started and not pmc_schedule.is_empty() and elapsed >= float(pmc_schedule[0].time) and elapsed >= _next_late_try:
@@ -202,7 +219,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if extract_zone and extract_zone.block_reason(player) == "":
 		extract_time += delta
-		if extract_time >= config.extract_seconds:
+		if extract_time >= extract_seconds():
 			extracted_at = extract_zone.extract_name
 			extracted_id = extract_zone.extract_id
 			extract_zone.use_up_item(player)
@@ -223,7 +240,13 @@ func raid_seconds() -> float:
 ## Seconds since you joined the raid (since it started, unless you joined mid-raid): what a Run Through
 ## and the summary's time in raid count.
 func own_seconds() -> float:
-	return maxf(elapsed - start_offset, 0.0)
+	return carried_seconds + maxf(elapsed - start_offset, 0.0)
+
+
+## Seconds of standing in an extract it takes to leave: floors.json's countdown on a floor, else the
+## map's (RaidConfig.extract_seconds); both 7.
+func extract_seconds() -> float:
+	return PmcAi.number(FloorConfig.extraction(), "countdown", config.extract_seconds) if floor_number > 0 else config.extract_seconds
 
 
 ## Extracting sooner than this after you joined (with little experience) is a Run Through:
@@ -263,13 +286,13 @@ func side() -> String:
 func extract_remaining() -> float:
 	if extract_zone == null or outcome or extract_zone.block_reason(player) != "":
 		return -1.0
-	return maxf(config.extract_seconds - extract_time, 0.0)
+	return maxf(extract_seconds() - extract_time, 0.0)
 
 
 ## 0 to 1 through the extract countdown (0 when not extracting).
 func extract_progress() -> float:
 	var left := extract_remaining()
-	return 1.0 - left / config.extract_seconds if left >= 0.0 and config.extract_seconds > 0.0 else 0.0
+	return 1.0 - left / extract_seconds() if left >= 0.0 and extract_seconds() > 0.0 else 0.0
 
 
 ## Why the extract the player stands in won't take them yet ("" when it will, or when they're not in
@@ -1033,6 +1056,8 @@ func scav_witnesses(shooter: Actor, victim: Bot) -> int:
 func end_raid(status: RaidOutcome.Status) -> RaidOutcome:
 	if outcome:
 		return outcome
+	if floor_number > 0 and status == RaidOutcome.Status.MIA:
+		status = RaidOutcome.Status.KILLED  # A floor has no MIA: leaving it is dying in it.
 	if status == RaidOutcome.Status.RUN_THROUGH or is_practice():
 		xp = 0
 		for part in xp_parts:
@@ -1051,9 +1076,54 @@ func end_raid(status: RaidOutcome.Status) -> RaidOutcome:
 		player.kills, counts_for_profile(), {"hits": player.trick_hits, "kills": trick_kills, "drip": drip},
 		{"xp_parts": xp_parts.duplicate(), "kill_list": kill_list.duplicate(), "extract": extracted_at, "looters": looters(),
 			"faction": String(player.faction), "karma": karma_changes.duplicate(true), "map": map_key(),
-			"quest_raid": quest_raid, "extract_id": extracted_id, "skills": skill_gains, "stats": raid_stats()})
+			"quest_raid": quest_raid, "extract_id": extracted_id, "skills": skill_gains, "stats": raid_stats(), "floors": run_floors()})
 	raid_ended.emit(outcome)
 	return outcome
+
+
+## A descent's floors for the summary and the stats as the run ends ({} on a fixed map or a debug floor):
+## {"floor", "start", "deepest", "cleared" (the floors above, and this one if its boss room is cleared),
+## "bosses"}. The run on the profile ends (FloorRun.finish()), before the outcome saves.
+func run_floors() -> Dictionary:
+	if floor_number <= 0 or not counts_for_profile():
+		return {}
+	var run := FloorRun.finish()
+	return {"floor": floor_number, "start": int(run.get("start", floor_number)), "deepest": maxi(int(run.get("deepest", floor_number)), floor_number),
+		"cleared": int(run.get("cleared", 0)) + (1 if floor_cleared else 0), "bosses": FloorRun.boss_kills(kill_list)}
+
+
+## The run's tallies so far, to go down with (FloorRun.enter_floor(), GameState.raid "carry"): the time,
+## experience and where it came from, the kill list, Drip and trick shots, karma, quest progress, skill
+## gains, the lifetime-stat counts, your kills and health, as plain data.
+func carry_out() -> Dictionary:
+	return {"seconds": own_seconds(), "xp": xp, "xp_parts": xp_parts.duplicate(), "kill_list": kill_list.duplicate(true), "drip": drip,
+		"trick_kills": trick_kills.duplicate(true), "trick_hits": player.trick_hits, "karma": karma_changes.duplicate(true),
+		"quest": quest_raid.to_save(), "skills": Skills.raid_gains.duplicate(true), "stats": raid_stats(), "kills": player.kills,
+		"health": player.health.to_carry(), "faction": String(player.faction)}
+
+
+## Takes up the run's tallies from the floor above (carry_out(), or the floor-entry save on RESUME).
+func carry_in(carry: Dictionary) -> void:
+	carried_seconds = float(carry.get("seconds", 0.0))
+	xp = int(carry.get("xp", 0))
+	var parts: Dictionary = carry.get("xp_parts", {}) if carry.get("xp_parts") is Dictionary else {}
+	for part: String in xp_parts:
+		xp_parts[part] = int(parts.get(part, 0))
+	kill_list.assign((carry.get("kill_list", []) as Array).duplicate(true))
+	drip = int(carry.get("drip", 0))
+	trick_kills.assign((carry.get("trick_kills", []) as Array).duplicate(true))
+	karma_changes.assign((carry.get("karma", []) as Array).duplicate(true))
+	quest_raid.load_save(carry.get("quest"))
+	if carry.get("skills") is Dictionary:
+		Skills.raid_gains = (carry.skills as Dictionary).duplicate(true)
+	var counts: Dictionary = carry.get("stats", {}) if carry.get("stats") is Dictionary else {}
+	for key: String in player.raid_stats:
+		player.raid_stats[key] = counts.get(key, player.raid_stats[key])
+	headshots = int(counts.get("headshots", 0))
+	longest_kill = float(counts.get("longest_kill", 0.0))
+	looted = int(counts.get("looted", 0))
+	player.kills = int(carry.get("kills", 0))
+	player.trick_hits = int(carry.get("trick_hits", 0))
 
 
 ## The raid's lifetime-stat counts (Stats.record_raid()): the player's (Player.raid_stats) and the raid's.

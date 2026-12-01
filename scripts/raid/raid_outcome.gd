@@ -76,6 +76,9 @@ var lost_value := 0
 var insurance_returned: Array[ItemInstance] = []
 var insurance_taken: Array[ItemInstance] = []
 var insurance_seconds := 0.0
+## A descent (FloorRun): {"floor" (where it ended), "start", "deepest", "cleared" (floors whose boss room
+## you cleared), "bosses" (boss kills), "abandoned" (ABANDON after a crash)}; {} for a fixed-map raid.
+var floors := {}
 
 
 ## The status for reaching an extract: a Run Through if it was quick (under `run_through_seconds`, else
@@ -194,6 +197,7 @@ static func settle(end: Status, raid_side: String, inventory: Inventory, raid_se
 	outcome.kill_list = details.get("kill_list", [])
 	outcome.skill_gains = details.get("skills", {})
 	outcome.extract_name = str(details.get("extract", ""))
+	outcome.floors = (details.get("floors") as Dictionary).duplicate() if details.get("floors") is Dictionary else {}
 	outcome.faction = str(details.get("faction", "")) if raid_side != "scav" else ""
 	if raid_side == "scav":
 		outcome.karma_changes = details.get("karma", [])
@@ -235,7 +239,7 @@ static func settle(end: Status, raid_side: String, inventory: Inventory, raid_se
 		outcome.insurance_taken = claim.taken
 		outcome.insurance_seconds = maxf(Insurance.next_due(), 0.0)
 	Stats.record_raid({"side": raid_side, "outcome": ["survived", "run_through", "killed", "mia"][end], "kills": outcome.kill_list, "xp": outcome.xp,
-		"seconds": raid_seconds, "loot_value": outcome.loot_value if outcome.survived() else 0}, details.get("stats", {}))
+		"seconds": raid_seconds, "loot_value": outcome.loot_value if outcome.survived() else 0, "floors": outcome.floors}, details.get("stats", {}))
 	outcome.level_before = GameState.level
 	GameState.add_xp(outcome.xp)  # Pays the Drip of the levels gained.
 	outcome.level_after = GameState.level

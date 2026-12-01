@@ -16,10 +16,11 @@ var rotated := false
 ## Never set on anything bought, bartered, insured or given as a reward. See FoundInRaid.
 var fir := false
 ## In a raid only: looted this raid. Becomes `fir` if you extract with it (a faded checkmark until
-## then); cleared if you die or the raid is a Run Through. Not saved.
+## then); cleared if you die or the raid is a Run Through. Saved only while set ("pending"): a descent's
+## floor-entry gear (FloorRun) keeps it across a crash.
 var fir_pending := false
 ## In a raid only: part of the kit you brought in, so taking it back from a container never makes it
-## found in raid. Not saved.
+## found in raid. Saved only while set ("brought"), like fir_pending.
 var brought_in := false
 ## In a raid only: in a container or on a body you haven't searched yet. Drawn as an unknown item; can't
 ## be moved or examined until a search reveals it (LootSearch). Not saved.
@@ -344,6 +345,10 @@ func to_dict() -> Dictionary:
 		result.insurer = insurer
 	if not cosmetics.is_empty():
 		result.cosmetics = cosmetics.duplicate(true)
+	if fir_pending:
+		result.pending = true
+	if brought_in:
+		result.brought = true
 	return result
 
 
@@ -361,6 +366,8 @@ static func from_dict(entry: Dictionary) -> ItemInstance:
 	instance.cell = Vector2i(int(entry.get("x", 0)), int(entry.get("y", 0)))
 	instance.rotated = bool(entry.get("rotated", false))
 	instance.fir = bool(entry.get("fir", false))
+	instance.fir_pending = bool(entry.get("pending", false)) and not instance.fir
+	instance.brought_in = bool(entry.get("brought", false))
 	instance.insured = bool(entry.get("insured", false))
 	instance.insurer = str(entry.get("insurer", ""))
 	instance.loaded_ammo = str(entry.get("loaded_ammo", ""))

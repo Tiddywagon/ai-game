@@ -16,7 +16,7 @@ const KILL_TYPES := ["scav", "pmc", "guard", "boss"]
 ## The plain counters (numbers; the longest kill and the best raids are the best so far).
 const COUNTERS := ["headshots", "longest_kill", "shots", "hits", "damage_dealt", "damage_taken", "items_looted", "loot_value",
 	"roubles_earned", "roubles_spent", "quests", "crafts", "distance", "raid_seconds", "best_raid_xp", "best_raid_loot", "tickets_scratched",
-	"best_ticket_win"]
+	"best_ticket_win", "deepest_pmc", "deepest_scav", "floors_cleared"]
 
 
 ## A new profile's stats: every count at 0.
@@ -79,7 +79,7 @@ static func spent(roubles: int, dollars := 0) -> void:
 
 ## A raid that went to the profile (RaidOutcome.settle(); plain values, so this class needs none of the
 ## raid's): `raid` {"side", "outcome" (one of OUTCOMES), "kills" (its kill list), "xp", "seconds",
-## "loot_value" (what you got out with; 0 if you didn't)} and the counts RaidController.raid_stats() keeps
+## "loot_value" (what you got out with; 0 if you didn't), "floors" (a descent's: {"deepest", "cleared"})} and the counts RaidController.raid_stats() keeps
 ## ("shots", "hits", "damage_dealt", "damage_taken", "distance", "headshots", "longest_kill", "looted").
 static func record_raid(raid: Dictionary, counts: Dictionary) -> void:
 	var side := str(raid.get("side", "pmc")) if str(raid.get("side", "pmc")) in SIDES else "pmc"
@@ -98,6 +98,10 @@ static func record_raid(raid: Dictionary, counts: Dictionary) -> void:
 	best("best_raid_xp", int(raid.get("xp", 0)))
 	add("loot_value", int(raid.get("loot_value", 0)))
 	best("best_raid_loot", int(raid.get("loot_value", 0)))
+	var floors: Dictionary = raid.get("floors", {}) if raid.get("floors") is Dictionary else {}
+	if not floors.is_empty():  # A descent (FloorRun): the deepest floor by side and the floors cleared.
+		best("deepest_" + side, int(floors.get("deepest", 0)))
+		add("floors_cleared", int(floors.get("cleared", 0)))
 
 
 ## Raids of `side` ("" both) in all.
@@ -135,6 +139,9 @@ static func rows() -> Array[Array]:
 	result.append(["RAIDS", "Time in raids", "%d h %02d min" % [int(get_value("raid_seconds")) / 3600, int(get_value("raid_seconds")) / 60 % 60]])
 	result.append(["RAIDS", "Distance moved", "%s km" % String.num(snappedf(get_value("distance") / 1000.0, 0.1))])
 	result.append(["RAIDS", "Best raid", "%s XP  ·  best loot %s" % [UiFormat.thousands(int(get_value("best_raid_xp"))), UiFormat.money(int(get_value("best_raid_loot")))]])
+	result.append(["FLOORS", "Deepest floor", "PMC %d  ·  Scav %d" % [int(get_value("deepest_pmc")), int(get_value("deepest_scav"))]])
+	result.append(["FLOORS", "Floors cleared", "%d  ·  the boss room cleared" % int(get_value("floors_cleared"))])
+	result.append(["FLOORS", "Bosses killed", str(int(stats.kills.boss))])
 	var kills: Dictionary = stats.kills
 	var total_kills := 0
 	for kind in KILL_TYPES:

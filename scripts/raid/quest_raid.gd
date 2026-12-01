@@ -30,6 +30,33 @@ func _init(raid_map: String, counting: bool) -> void:
 	counts = counting
 
 
+## This raid's progress so far as plain data: a descent (FloorRun) carries it from floor to floor and
+## keeps it with the floor-entry save, so a resumed floor still has what the floors above it counted.
+func to_save() -> Dictionary:
+	return {"pending": pending.duplicate(true), "made": made.duplicate(true), "reached": reached.duplicate(true)}
+
+
+## Takes up to_save() data (JSON's string keys and float amounts back to whole numbers).
+func load_save(saved: Variant) -> void:
+	if not saved is Dictionary:
+		return
+	pending = _amounts(saved.get("pending"))
+	made = _amounts(saved.get("made"))
+	reached = (saved.get("reached") as Dictionary).duplicate(true) if saved.get("reached") is Dictionary else {}
+
+
+static func _amounts(saved: Variant) -> Dictionary:
+	var result := {}
+	if not saved is Dictionary:
+		return result
+	for quest: Variant in saved:
+		if saved[quest] is Dictionary:
+			result[str(quest)] = {}
+			for index: Variant in saved[quest]:
+				result[str(quest)][int(index)] = int(saved[quest][index])
+	return result
+
+
 ## Objective `index`'s progress including this raid's pending part.
 func progress(quest: Dictionary, index: int) -> int:
 	return mini(QuestLog.progress(quest, index) + pending_of(quest, index), QuestLog.objective_count(quest, index))

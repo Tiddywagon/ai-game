@@ -115,6 +115,10 @@ var lottery: Dictionary = Lottery.blank()
 var scav_karma := 0.0
 var scav_ready_at := 0.0
 var scav_kit: Inventory = null
+## The descent under way (FloorRun; DESIGN.md §2, §5.3): its seed, side, floor, deepest floor, floors
+## cleared, kills, bosses, the floor-entry gear and tallies; {} when there is none. Saved: a run the game
+## closed on is resumed or abandoned from the main menu.
+var run: Dictionary = {}
 ## The raid being set up or played: {"map": map id, "side": "pmc" or "scav", "loadout": Inventory,
 ## "offset": seconds into the raid a Scav run joins (RaidSetup rolls it; ScavRuns)}. Not saved.
 var raid: Dictionary = {}
@@ -244,6 +248,7 @@ func _reset(new_faction: Faction) -> void:
 	scav_karma = ScavRuns.start_karma()
 	scav_ready_at = 0.0
 	scav_kit = null
+	run = {}
 	skills = Skills.blank()
 	stats = Stats.blank()
 
@@ -287,6 +292,7 @@ func to_dict() -> Dictionary:
 			"cosmetics": Cosmetics.to_save(),
 			"lottery": Lottery.to_save(),
 			"scav": {"karma": scav_karma, "ready_at": scav_ready_at, "kit": scav_kit.to_dict() if scav_kit else null},
+			"run": run.duplicate(true),
 		},
 		"stash": stash.to_array(),
 	}
@@ -379,6 +385,11 @@ func from_dict(data: Dictionary) -> void:
 	scav_karma = ScavRuns.clamp_karma(float(saved_scav.get("karma", scav_karma)))
 	scav_ready_at = float(saved_scav.get("ready_at", 0.0))
 	scav_kit = ScavRuns.kit_from_save(saved_scav.get("kit"))  # One with an item that's gone: rolled afresh.
+	var saved_run: Variant = profile.get("run")  # None before version 24.
+	run = (saved_run as Dictionary).duplicate(true) if saved_run is Dictionary and saved_run.has("seed") and saved_run.get("gear") is Dictionary else {}
+	for key: String in ["seed", "start", "floor", "deepest", "cleared", "kills", "bosses"]:
+		if run.has(key):
+			run[key] = int(run[key])
 	var saved_hideout: Dictionary = profile.get("hideout", {})
 	for station: String in saved_hideout:
 		hideout[station] = maxi(int(saved_hideout[station]), int(hideout.get(station, 0)))

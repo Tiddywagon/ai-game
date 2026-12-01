@@ -421,12 +421,15 @@ func set_flashlight(on: bool) -> void:
 
 
 ## Carries `new_inventory` into the raid from now on: its weight, its gun, its spare rounds. All of it
-## counts as brought in, so none of it turns into found-in-raid loot.
-func set_inventory(new_inventory: Inventory) -> void:
+## counts as brought in, so none of it turns into found-in-raid loot; with `keep_marks` (a descent going
+## on to its next floor, or resumed: FloorRun) each item keeps the marks it has, so loot from the floors
+## above still becomes found in raid when you extract.
+func set_inventory(new_inventory: Inventory, keep_marks := false) -> void:
 	if inventory and inventory.changed.is_connected(_on_inventory_changed):
 		inventory.changed.disconnect(_on_inventory_changed)
 	inventory = new_inventory
-	FoundInRaid.mark_brought_in(inventory)
+	if not keep_marks:
+		FoundInRaid.mark_brought_in(inventory)
 	inventory.changed.connect(_on_inventory_changed)
 	_update_weight()
 	_sync_weapon(true)

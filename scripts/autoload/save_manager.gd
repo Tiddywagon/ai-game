@@ -104,7 +104,13 @@ const SAVE_PATH := "user://savegame.json"
 ## lifetime stats "tickets_scratched" and "best_ticket_win". Older saves start with no cards and no banked
 ## spins (nothing to change in upgrade(): GameState.from_dict() starts the block blank, seeded from the
 ## save); a card saved unpaid is paid when the save loads.
-const SAVE_VERSION := 23
+## Version 24 adds the descent run (DESIGN.md §2, §5.3, FloorRun): profile "run" {"seed", "side", "start",
+## "floor", "deepest", "cleared", "kills", "bosses", "gear" (the floor-entry gear, with the in-raid
+## found-in-raid marks "pending" and "brought" on its items), "carry" (the run's tallies at that floor
+## entry)}, {} with no run under way, saved before floor 1 is built and at every floor entry; and the
+## lifetime stats "deepest_pmc", "deepest_scav" and "floors_cleared". Older saves get no run (they were
+## never saved mid-raid) and those stats at 0 (_upgrade_to_v24()).
+const SAVE_VERSION := 24
 ## Where upgrade() lists items an old save had somewhere that no longer exists (version 12: headsets
 ## taken off helmets), for GameState.from_dict() to put in the stash. Never saved.
 const LOOSE_KEY := "loose_items"
@@ -199,7 +205,8 @@ func delete_save() -> void:
 ## ones for the stash). Version 12: nothing to change (no auto-equip options: the defaults).
 ## Version 13 and older: Scav karma 0, no cooldown, no kit. Version 14: nothing to change (no custom
 ## quick-buy cards). Versions 15 to 22: nothing to change (no flea market, no hideout state, no figures, no
-## tracked quests, no lifetime stats, no tasks, no skins, no lottery cards: blank).
+## tracked quests, no lifetime stats, no tasks, no skins, no lottery cards: blank). Version 23 and older:
+## no descent run, the floor stats at 0 (_upgrade_to_v24()).
 ## Data with no version is taken as current.
 func upgrade(data: Dictionary) -> Dictionary:
 	var version := int(data.get("version", SAVE_VERSION))
@@ -214,8 +221,21 @@ func upgrade(data: Dictionary) -> Dictionary:
 		_upgrade_to_v12(result)
 	if version < 14:
 		_upgrade_to_v14(result)
+	if version < 24:
+		_upgrade_to_v24(result)
 	result.version = SAVE_VERSION
 	return result
+
+
+## Version 23 and older to version 24 (in place): no descent under way, and the floor stats at 0.
+func _upgrade_to_v24(result: Dictionary) -> void:
+	var profile: Variant = result.get("profile")
+	if not profile is Dictionary:
+		return
+	profile.run = {}
+	if profile.get("stats") is Dictionary:
+		for key: String in ["deepest_pmc", "deepest_scav", "floors_cleared"]:
+			profile.stats[key] = 0
 
 
 ## Version 11 and older to version 12 (in place): every headset fitted to a helmet comes off it. The
