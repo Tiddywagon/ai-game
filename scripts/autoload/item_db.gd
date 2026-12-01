@@ -11,7 +11,8 @@ extends Node
 ## every gun trains a weapon class skill), the cosmetic skins and slot machine (SkinTable.problems()) and
 ## the lottery tickets' prize tables (LotteryTable.problems()), and the projectiles and damage rules
 ## (ProjectileTable.problems(), CombatBalance.problems(): every round's type, the no-one-shot rule), the
-## enemies' bullet patterns (EnemyPatterns.problems()) and the flippable cover (FlipCover.problems()).
+## enemies' bullet patterns (EnemyPatterns.problems()), the flippable cover (FlipCover.problems()) and the
+## generated floors' numbers and room templates (FloorConfig.problems(), RoomLibrary.problems()).
 ## Usage: ItemDB.get_item("bandage").display_name
 
 const ITEMS_DIR := "res://data/items"
@@ -53,6 +54,8 @@ func _ready() -> void:
 		push_warning("LotteryTable: " + problem)
 	for problem in ProjectileTable.problems() + CombatBalance.problems() + EnemyPatterns.problems() + FlipCover.problems():
 		push_warning("Projectiles: " + problem)
+	for problem in FloorConfig.problems() + RoomLibrary.problems():
+		push_warning("Floors: " + problem)
 
 
 ## Returns the definition for `id`, or null (with a warning) if no item has that id.

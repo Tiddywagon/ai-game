@@ -1,0 +1,38 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/floors/room_template.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/world/cover_box.gd" id="2_cover"]
+
+[node name="TraderStall" type="Node3D"]
+script = ExtResource("1_room")
+shape = "1x1"
+types = PackedStringArray("trader")
+weight = 1
+display_name = "Trader's stall"
+
+[node name="Counter" type="StaticBody3D" parent="."]
+position = Vector3(3.2, 0.5, -2.4)
+script = ExtResource("2_cover")
+size = Vector3(3, 1, 0.6)
+cover_material = 0
+
+[node name="BackShelf" type="StaticBody3D" parent="."]
+position = Vector3(3.2, 1, -4.3)
+script = ExtResource("2_cover")
+size = Vector3(3, 2, 0.5)
+cover_material = 0
+
+[node name="Trader" type="Marker3D" parent="."]
+position = Vector3(3.2, 0, -3.4)
+
+[node name="Bench" type="StaticBody3D" parent="."]
+position = Vector3(-3.2, 0.25, 3.4)
+script = ExtResource("2_cover")
+size = Vector3(2.4, 0.5, 0.7)
+cover_material = 0
+
+[node name="Prop1" type="Marker3D" parent="."]
+position = Vector3(-3.15, 0, -3.15)
+
+[node name="Light1" type="Marker3D" parent="."]
+position = Vector3(0, 0, 0)

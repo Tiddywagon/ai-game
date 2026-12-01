@@ -1,0 +1,42 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/floors/room_template.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/world/cover_box.gd" id="2_cover"]
+
+[node name="ExtractionGate" type="Node3D"]
+script = ExtResource("1_room")
+shape = "1x1"
+types = PackedStringArray("extraction")
+weight = 1
+display_name = "Exit gate"
+
+[node name="BarrierA" type="StaticBody3D" parent="."]
+position = Vector3(-3.2, 0.5, -3)
+script = ExtResource("2_cover")
+size = Vector3(2.6, 1, 0.5)
+cover_material = 1
+
+[node name="BarrierB" type="StaticBody3D" parent="."]
+position = Vector3(3.2, 0.5, -3)
+script = ExtResource("2_cover")
+size = Vector3(2.6, 1, 0.5)
+cover_material = 1
+
+[node name="Booth" type="StaticBody3D" parent="."]
+position = Vector3(3.4, 1.2, 3.4)
+script = ExtResource("2_cover")
+size = Vector3(1.8, 2.4, 1.8)
+cover_material = 1
+
+[node name="Extract" type="Marker3D" parent="."]
+position = Vector3(0, 0, 0)
+
+[node name="PowerSwitch" type="Marker3D" parent="."]
+position = Vector3(-4.2, 0, 3)
+rotation = Vector3(0, 1.571, 0)
+
+[node name="Prop1" type="Marker3D" parent="."]
+position = Vector3(-3.15, 0, 3.15)
+
+[node name="Light1" type="Marker3D" parent="."]
+position = Vector3(0, 0, 0)

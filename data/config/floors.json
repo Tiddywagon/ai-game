@@ -1,0 +1,111 @@
+{
+  "_comment": "The floors of a descent (DESIGN.md §5.6; read by FloorConfig, checked when the items load: FloorConfig.problems()). bottom: the deepest floor (its boss room has only an extract). tiers: floors [first, last] per tier, one theme each: theme (the folder of its room templates, rooms/<theme>/, and its look in themes), name, map (the MapInfo id a floor of the tier runs as: its multipliers, climate and AI PMC budget, until the content moves onto themes), boss_map (whose boss in bosses.json guards its floors), exit (stairs or elevator), key (the item that opens its Locked Key Rooms, empty for none) and entry_item (an item needed to go down into the tier's first floor). rooms: how many rooms a floor has, [min, max] on floor 1 and on the bottom floor, evenly between. grid: the room grid's cell in metres, wall thickness and height, door width, how far in from a room's edge its walls stand (corridor between rooms: twice that), the clear radius kept round a room's centre, and the chance an extra door joins two neighbouring rooms (loops). shapes: weights of the room footprints the layout grows with (1x1, 2x1, 1x2, 2x2, L). mix: the special rooms by floor: supply (count), treasure / trader / secret / challenge (chance a floor has one; from: first floor it can appear on), locked (only on its floors, count [min, max]), loot_share (of the rooms left after the special ones; the rest are Combat). extraction: always_distance (rooms from Start the always-open extract is, [min, max]), extra_chances (the chance of a first and a second extra extract), extra_kinds (weights: conditional or hidden in a Secret room), conditions (weights: pay, item, power), price ([roubles on floor 1, more per floor]), items (one is needed, and handed over, at an item extract), countdown (seconds in the zone, for E19b), radius (metres). pressure (for E19b): warn_seconds, wave_seconds, wave_interval, wave_size [first, growth per wave]. scaling: one row per floor, 1 to bottom: enemies (Combat room enemies [min, max]), loot_enemies (a Loot room's [min, max]), guard_share (share of room enemies that are boss guards rather than Scavs), ai_pmcs (AI PMCs on the floor), pmc_difficulty (1-5: the AI PMC gear tier weights row in pmc_ai.json), boss_health (multiplier on the boss's and its guards' health), boss_guards [min, max]. themes: per theme its look (colours [r, g, b] 0-1: floor, corridor, wall, door plates, accent, light, ambient, background; light_energy, ambient_energy, wall_height in metres; outdoor: no roof feel, tree-line walls) and props (what Prop markers in its templates become: shape box or cylinder, size [x, y, z] in metres, colour, solid: blocks movement and shots as cover).",
+  "bottom": 12,
+  "tiers": [
+    {"floors": [1, 2], "theme": "customs", "name": "Customs Yard", "map": "test_yard", "boss_map": "test_yard", "exit": "stairs", "key": ""},
+    {"floors": [3, 4], "theme": "foundry", "name": "Foundry", "map": "factory", "boss_map": "factory", "exit": "stairs", "key": "office_key"},
+    {"floors": [5, 6], "theme": "pinewood", "name": "Pinewood", "map": "woodland", "boss_map": "woodland", "exit": "stairs", "key": "lodge_key"},
+    {"floors": [7, 8], "theme": "bayside", "name": "Bayside", "map": "shoreline", "boss_map": "shoreline", "exit": "stairs", "key": "resort_west_key"},
+    {"floors": [9, 10], "theme": "megamall", "name": "Megamall", "map": "customs_yard", "boss_map": "customs_yard", "exit": "elevator", "key": "dorm_key"},
+    {"floors": [11, 12], "theme": "lab_zero", "name": "Lab Zero", "map": "labs", "boss_map": "labs", "exit": "elevator", "key": "keycard_red", "entry_item": "lab_keycard"}
+  ],
+  "rooms": {"first": [8, 12], "last": [18, 22]},
+  "grid": {"cell": 12.0, "wall_thickness": 0.4, "door_width": 1.8, "inset": 1.0, "centre_clear": 1.6, "loops": 0.25},
+  "shapes": {"1x1": 8, "2x1": 2, "1x2": 2, "2x2": 1, "L": 1},
+  "mix": {
+    "supply": {"count": 1},
+    "treasure": {"chance": 0.75, "from": 1},
+    "trader": {"chance": 0.35, "from": 2},
+    "secret": {"chance": 0.5, "from": 1},
+    "challenge": {"chance": 0.45, "from": 2},
+    "locked": {"floors": [4, 6, 7, 8, 9, 10, 11, 12], "count": [1, 1]},
+    "loot_share": 0.3
+  },
+  "extraction": {
+    "always_distance": [2, 4],
+    "extra_chances": [0.55, 0.25],
+    "extra_kinds": {"conditional": 3, "hidden": 1},
+    "conditions": {"pay": 2, "item": 1, "power": 1},
+    "price": [6000, 2500],
+    "items": ["car_battery", "fuel_can", "military_cable", "circuit_board"],
+    "countdown": 7.0,
+    "radius": 1.8
+  },
+  "pressure": {"warn_seconds": 480, "wave_seconds": 540, "wave_interval": 60, "wave_size": [2, 1]},
+  "scaling": [
+    {"floor": 1, "enemies": [1, 2], "loot_enemies": [0, 1], "guard_share": 0.0, "ai_pmcs": 0, "pmc_difficulty": 1, "boss_health": 0.8, "boss_guards": [1, 1]},
+    {"floor": 2, "enemies": [2, 3], "loot_enemies": [0, 1], "guard_share": 0.0, "ai_pmcs": 1, "pmc_difficulty": 1, "boss_health": 0.9, "boss_guards": [1, 2]},
+    {"floor": 3, "enemies": [2, 3], "loot_enemies": [0, 1], "guard_share": 0.0, "ai_pmcs": 2, "pmc_difficulty": 2, "boss_health": 1.0, "boss_guards": [2, 2]},
+    {"floor": 4, "enemies": [2, 4], "loot_enemies": [1, 1], "guard_share": 0.05, "ai_pmcs": 2, "pmc_difficulty": 2, "boss_health": 1.0, "boss_guards": [2, 3]},
+    {"floor": 5, "enemies": [3, 4], "loot_enemies": [1, 1], "guard_share": 0.1, "ai_pmcs": 3, "pmc_difficulty": 3, "boss_health": 1.1, "boss_guards": [2, 3]},
+    {"floor": 6, "enemies": [3, 4], "loot_enemies": [1, 2], "guard_share": 0.1, "ai_pmcs": 3, "pmc_difficulty": 3, "boss_health": 1.15, "boss_guards": [3, 3]},
+    {"floor": 7, "enemies": [3, 5], "loot_enemies": [1, 2], "guard_share": 0.15, "ai_pmcs": 4, "pmc_difficulty": 3, "boss_health": 1.25, "boss_guards": [3, 3]},
+    {"floor": 8, "enemies": [3, 5], "loot_enemies": [1, 2], "guard_share": 0.2, "ai_pmcs": 4, "pmc_difficulty": 4, "boss_health": 1.3, "boss_guards": [3, 4]},
+    {"floor": 9, "enemies": [4, 5], "loot_enemies": [1, 2], "guard_share": 0.2, "ai_pmcs": 5, "pmc_difficulty": 4, "boss_health": 1.4, "boss_guards": [3, 4]},
+    {"floor": 10, "enemies": [4, 6], "loot_enemies": [2, 2], "guard_share": 0.25, "ai_pmcs": 5, "pmc_difficulty": 4, "boss_health": 1.5, "boss_guards": [4, 4]},
+    {"floor": 11, "enemies": [4, 6], "loot_enemies": [2, 3], "guard_share": 0.3, "ai_pmcs": 6, "pmc_difficulty": 5, "boss_health": 1.65, "boss_guards": [4, 4]},
+    {"floor": 12, "enemies": [5, 6], "loot_enemies": [2, 3], "guard_share": 0.35, "ai_pmcs": 6, "pmc_difficulty": 5, "boss_health": 1.8, "boss_guards": [4, 4]}
+  ],
+  "themes": {
+    "customs": {
+      "floor": [0.46, 0.43, 0.37], "corridor": [0.38, 0.36, 0.32], "wall": [0.66, 0.6, 0.5], "accent": [0.9, 0.62, 0.18],
+      "light": [1.0, 0.9, 0.74], "light_energy": 1.3, "ambient": [0.78, 0.76, 0.7], "ambient_energy": 0.55, "background": [0.12, 0.11, 0.1],
+      "wall_height": 3.0, "outdoor": false,
+      "props": [
+        {"shape": "box", "size": [2.4, 1.3, 1.2], "color": [0.2, 0.42, 0.55], "solid": true},
+        {"shape": "cylinder", "size": [0.7, 1.0, 0.7], "color": [0.55, 0.25, 0.15], "solid": true},
+        {"shape": "box", "size": [1.2, 0.5, 1.2], "color": [0.5, 0.42, 0.3], "solid": true}
+      ]
+    },
+    "foundry": {
+      "floor": [0.36, 0.36, 0.37], "corridor": [0.3, 0.3, 0.31], "wall": [0.5, 0.47, 0.44], "accent": [0.95, 0.5, 0.12],
+      "light": [1.0, 0.78, 0.5], "light_energy": 1.5, "ambient": [0.75, 0.7, 0.62], "ambient_energy": 0.45, "background": [0.08, 0.07, 0.06],
+      "wall_height": 4.0, "outdoor": false,
+      "props": [
+        {"shape": "box", "size": [1.6, 1.5, 1.6], "color": [0.42, 0.44, 0.48], "solid": true},
+        {"shape": "cylinder", "size": [1.2, 1.8, 1.2], "color": [0.6, 0.3, 0.12], "solid": true},
+        {"shape": "box", "size": [3.0, 0.9, 0.8], "color": [0.85, 0.65, 0.15], "solid": true}
+      ]
+    },
+    "pinewood": {
+      "floor": [0.27, 0.36, 0.2], "corridor": [0.42, 0.34, 0.22], "wall": [0.16, 0.3, 0.17], "accent": [0.75, 0.55, 0.3],
+      "light": [1.0, 0.95, 0.82], "light_energy": 1.0, "ambient": [0.8, 0.86, 0.78], "ambient_energy": 0.65, "background": [0.09, 0.12, 0.08],
+      "wall_height": 4.5, "outdoor": true,
+      "props": [
+        {"shape": "cylinder", "size": [0.8, 3.5, 0.8], "color": [0.35, 0.24, 0.14], "solid": true},
+        {"shape": "box", "size": [1.4, 0.9, 1.1], "color": [0.45, 0.45, 0.43], "solid": true},
+        {"shape": "box", "size": [3.0, 0.6, 0.6], "color": [0.42, 0.3, 0.18], "solid": true}
+      ]
+    },
+    "bayside": {
+      "floor": [0.78, 0.74, 0.62], "corridor": [0.6, 0.66, 0.66], "wall": [0.88, 0.86, 0.8], "accent": [0.15, 0.6, 0.65],
+      "light": [1.0, 0.96, 0.88], "light_energy": 1.2, "ambient": [0.85, 0.88, 0.9], "ambient_energy": 0.7, "background": [0.1, 0.14, 0.17],
+      "wall_height": 3.0, "outdoor": false,
+      "props": [
+        {"shape": "box", "size": [1.8, 0.45, 0.8], "color": [0.15, 0.55, 0.6], "solid": true},
+        {"shape": "cylinder", "size": [0.5, 2.6, 0.5], "color": [0.5, 0.4, 0.28], "solid": true},
+        {"shape": "box", "size": [1.0, 0.8, 1.0], "color": [0.92, 0.9, 0.84], "solid": true}
+      ]
+    },
+    "megamall": {
+      "floor": [0.62, 0.6, 0.64], "corridor": [0.5, 0.48, 0.55], "wall": [0.7, 0.68, 0.74], "accent": [0.85, 0.2, 0.5],
+      "light": [0.92, 0.95, 1.0], "light_energy": 1.4, "ambient": [0.82, 0.82, 0.9], "ambient_energy": 0.6, "background": [0.08, 0.07, 0.11],
+      "wall_height": 3.5, "outdoor": false,
+      "props": [
+        {"shape": "box", "size": [2.6, 1.7, 0.6], "color": [0.35, 0.38, 0.5], "solid": true},
+        {"shape": "box", "size": [1.4, 1.1, 1.4], "color": [0.85, 0.2, 0.5], "solid": true},
+        {"shape": "cylinder", "size": [1.0, 0.9, 1.0], "color": [0.3, 0.55, 0.3], "solid": true}
+      ]
+    },
+    "lab_zero": {
+      "floor": [0.82, 0.85, 0.88], "corridor": [0.7, 0.74, 0.78], "wall": [0.9, 0.92, 0.95], "accent": [0.2, 0.75, 0.95],
+      "light": [0.85, 0.93, 1.0], "light_energy": 1.6, "ambient": [0.85, 0.9, 1.0], "ambient_energy": 0.6, "background": [0.05, 0.07, 0.09],
+      "wall_height": 3.2, "outdoor": false,
+      "props": [
+        {"shape": "box", "size": [0.8, 2.0, 1.0], "color": [0.2, 0.22, 0.26], "solid": true},
+        {"shape": "cylinder", "size": [1.0, 1.9, 1.0], "color": [0.35, 0.75, 0.85], "solid": true},
+        {"shape": "box", "size": [2.2, 0.9, 0.8], "color": [0.75, 0.78, 0.82], "solid": true}
+      ]
+    }
+  }
+}

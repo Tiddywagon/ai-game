@@ -1,0 +1,260 @@
+class_name FloorConfig
+extends RefCounted
+## The numbers of a descent (DESIGN.md §5.6): data/config/floors.json, read once. The tiers (floors, theme,
+## the map a floor runs as, its boss, stairs or elevator, its key), how many rooms a floor has, the room
+## grid, the room mix by floor, extraction, the soft pressure (for the run flow), the depth scaling table
+## (one row per floor) and each theme's look. problems() checks it when the items load.
+
+const PATH := "res://data/config/floors.json"
+## Room footprints on the grid, as cells from the room's origin cell (x east, y south).
+const SHAPES := {
+	"1x1": [Vector2i(0, 0)],
+	"2x1": [Vector2i(0, 0), Vector2i(1, 0)],
+	"1x2": [Vector2i(0, 0), Vector2i(0, 1)],
+	"2x2": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
+	"L": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
+}
+const ROOM_TYPES: Array[String] = ["start", "combat", "loot", "treasure", "locked", "supply", "trader", "secret",
+	"challenge", "extraction", "boss"]
+const EXITS: Array[String] = ["stairs", "elevator"]
+const CONDITIONS: Array[String] = ["pay", "item", "power"]
+const COLORS: Array[String] = ["floor", "corridor", "wall", "accent", "light", "ambient", "background"]
+const SCALING_RANGES: Array[String] = ["enemies", "loot_enemies", "boss_guards"]
+
+static var _data := {}
+
+
+static func data() -> Dictionary:
+	if _data.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+		_data = parsed if parsed is Dictionary else {}
+	return _data
+
+
+## Reads the file again (tests that change it).
+static func reload() -> void:
+	_data = {}
+
+
+## The deepest floor.
+static func bottom() -> int:
+	return maxi(int(data().get("bottom", 12)), 1)
+
+
+## The tier floor `floor` is in (the last one past the bottom; {} if there are none).
+static func tier_of(floor_number: int) -> Dictionary:
+	var tiers: Array = data().get("tiers", [])
+	for tier: Variant in tiers:
+		var floors: Array = PmcAi.pair(PmcAi.dict(tier).get("floors"), [0, -1])
+		if floor_number >= int(floors[0]) and floor_number <= int(floors[1]):
+			return tier
+	return PmcAi.dict(tiers.back()) if not tiers.is_empty() else {}
+
+
+static func theme_of(floor_number: int) -> String:
+	return str(tier_of(floor_number).get("theme", ""))
+
+
+## The theme's look and props (floors.json themes).
+static func look(theme: String) -> Dictionary:
+	return PmcAi.dict(PmcAi.dict(data().get("themes")).get(theme))
+
+
+## A colour of a theme's look ([r, g, b]).
+static func color(theme: String, key: String, fallback := Color(0.5, 0.5, 0.5)) -> Color:
+	var value: Variant = look(theme).get(key)
+	if value is Array and value.size() == 3:
+		return Color(float(value[0]), float(value[1]), float(value[2]))
+	return fallback
+
+
+## [min, max] rooms on `floor`: floor 1's range growing evenly to the bottom floor's.
+static func room_range(floor_number: int) -> Vector2i:
+	var rooms := PmcAi.dict(data().get("rooms"))
+	var first := PmcAi.pair(rooms.get("first"), [8, 12])
+	var last := PmcAi.pair(rooms.get("last"), [18, 22])
+	var share := clampf(float(floor_number - 1) / maxf(bottom() - 1, 1), 0.0, 1.0)
+	return Vector2i(roundi(lerpf(float(first[0]), float(last[0]), share)), roundi(lerpf(float(first[1]), float(last[1]), share)))
+
+
+## The depth scaling row for `floor` (the bottom's past it).
+static func scaling(floor_number: int) -> Dictionary:
+	var rows: Array = data().get("scaling", [])
+	for row: Variant in rows:
+		if int(PmcAi.dict(row).get("floor", 0)) == floor_number:
+			return row
+	return PmcAi.dict(rows.back()) if not rows.is_empty() and floor_number > 0 else {}
+
+
+static func grid() -> Dictionary:
+	return PmcAi.dict(data().get("grid"))
+
+
+static func cell_size() -> float:
+	return PmcAi.number(grid(), "cell", 12.0)
+
+
+static func mix() -> Dictionary:
+	return PmcAi.dict(data().get("mix"))
+
+
+static func extraction() -> Dictionary:
+	return PmcAi.dict(data().get("extraction"))
+
+
+## True if Locked Key Rooms can generate on `floor` (mix.locked.floors).
+static func locked_on(floor_number: int) -> bool:
+	return floor_number in PmcAi.dict(mix().get("locked")).get("floors", []).map(func(value: Variant) -> int: return int(value))
+
+
+static func problems() -> Array[String]:
+	return problems_of(data())
+
+
+static func problems_of(table: Dictionary) -> Array[String]:
+	var found: Array[String] = []
+	var bottom_floor := int(table.get("bottom", 0))
+	if bottom_floor < 1:
+		found.append("floors.json: bottom must be 1 or more")
+	var themes := PmcAi.dict(table.get("themes"))
+	var next := 1
+	for tier: Variant in table.get("tiers", []):
+		var entry := PmcAi.dict(tier)
+		var floors: Variant = entry.get("floors")
+		var name := str(entry.get("name", "?"))
+		if not floors is Array or floors.size() != 2 or int(floors[0]) != next or int(floors[1]) < int(floors[0]):
+			found.append("floors.json: tier %s must cover floors from %d on, [first, last]" % [name, next])
+		else:
+			next = int(floors[1]) + 1
+		if not themes.has(str(entry.get("theme", ""))):
+			found.append("floors.json: tier %s's theme has no look in themes" % name)
+		if not str(entry.get("exit", "")) in EXITS:
+			found.append("floors.json: tier %s's exit must be stairs or elevator" % name)
+		if MapInfo.find(str(entry.get("map", ""))) == null:
+			found.append("floors.json: tier %s's map is not a map in data/maps" % name)
+		if BossTable.for_map(str(entry.get("boss_map", ""))).is_empty():
+			found.append("floors.json: tier %s's boss_map has no boss in bosses.json" % name)
+		for field in ["key", "entry_item"]:
+			var item := str(entry.get(field, ""))
+			if item != "" and not ItemDB.has_item(item):
+				found.append("floors.json: tier %s's %s %s is not an item" % [name, field, item])
+	if next - 1 != bottom_floor:
+		found.append("floors.json: the tiers must cover floors 1 to %d" % bottom_floor)
+	var rooms := PmcAi.dict(table.get("rooms"))
+	for key in ["first", "last"]:
+		var span: Variant = rooms.get(key)
+		if not span is Array or span.size() != 2 or int(span[0]) < 4 or int(span[1]) < int(span[0]):
+			found.append("floors.json: rooms.%s must be [min, max] with at least 4 rooms" % key)
+	var grid_entry := PmcAi.dict(table.get("grid"))
+	var cell := PmcAi.number(grid_entry, "cell", 0.0)
+	var inset := PmcAi.number(grid_entry, "inset", -1.0)
+	if cell < 8.0:
+		found.append("floors.json: grid.cell must be at least 8 metres")
+	if inset < 0.5 or inset > cell / 4.0:
+		found.append("floors.json: grid.inset must be 0.5 to a quarter of a cell")
+	if PmcAi.number(grid_entry, "door_width", 0.0) < 1.2 or PmcAi.number(grid_entry, "door_width", 0.0) > cell / 3.0:
+		found.append("floors.json: grid.door_width must be 1.2 metres to a third of a cell")
+	if PmcAi.number(grid_entry, "wall_thickness", 0.0) <= 0.0 or PmcAi.number(grid_entry, "centre_clear", -1.0) < 0.0:
+		found.append("floors.json: grid.wall_thickness must be above 0 and centre_clear 0 or more")
+	var loops := PmcAi.number(grid_entry, "loops", -1.0)
+	if loops < 0.0 or loops > 1.0:
+		found.append("floors.json: grid.loops must be a chance, 0 to 1")
+	var shapes := PmcAi.dict(table.get("shapes"))
+	if shapes.is_empty() or float(shapes.get("1x1", 0)) <= 0.0:
+		found.append("floors.json: shapes must weigh 1x1 above 0")
+	for shape: String in shapes:
+		if not SHAPES.has(shape) or float(shapes[shape]) < 0.0:
+			found.append("floors.json: shapes.%s is not a footprint (1x1, 2x1, 1x2, 2x2, L) with a weight" % shape)
+	found.append_array(_mix_problems(PmcAi.dict(table.get("mix")), bottom_floor))
+	found.append_array(_extraction_problems(PmcAi.dict(table.get("extraction"))))
+	var rows: Array = table.get("scaling", [])
+	for i in bottom_floor:
+		var row: Dictionary = PmcAi.dict(rows[i]) if i < rows.size() else {}
+		if int(row.get("floor", 0)) != i + 1:
+			found.append("floors.json: scaling needs a row for floor %d, in order" % (i + 1))
+			continue
+		for key in SCALING_RANGES:
+			var span: Variant = row.get(key)
+			if not span is Array or span.size() != 2 or int(span[0]) < 0 or int(span[1]) < int(span[0]):
+				found.append("floors.json: scaling floor %d's %s must be [min, max]" % [i + 1, key])
+		if PmcAi.number(row, "guard_share", -1.0) < 0.0 or PmcAi.number(row, "guard_share", -1.0) > 1.0:
+			found.append("floors.json: scaling floor %d's guard_share must be 0 to 1" % (i + 1))
+		if int(row.get("ai_pmcs", -1)) < 0 or int(row.get("pmc_difficulty", 0)) < 1 or int(row.get("pmc_difficulty", 0)) > 5:
+			found.append("floors.json: scaling floor %d needs ai_pmcs 0 or more and pmc_difficulty 1-5" % (i + 1))
+		if PmcAi.number(row, "boss_health", 0.0) <= 0.0:
+			found.append("floors.json: scaling floor %d's boss_health must be above 0" % (i + 1))
+		if i > 0 and rows.size() > i and _total(row) < _total(PmcAi.dict(rows[i - 1])):
+			found.append("floors.json: scaling floor %d is easier than the floor above" % (i + 1))
+	for theme: String in themes:
+		var entry := PmcAi.dict(themes[theme])
+		for key in COLORS:
+			var value: Variant = entry.get(key)
+			if not value is Array or value.size() != 3:
+				found.append("floors.json: theme %s needs a colour %s [r, g, b]" % [theme, key])
+		if PmcAi.number(entry, "wall_height", 0.0) < 2.4:
+			found.append("floors.json: theme %s's wall_height must be at least 2.4 metres" % theme)
+		var props: Variant = entry.get("props")
+		if not props is Array or props.is_empty():
+			found.append("floors.json: theme %s needs props" % theme)
+			continue
+		for prop: Variant in props:
+			var shape := PmcAi.dict(prop)
+			var size: Variant = shape.get("size")
+			if not str(shape.get("shape", "")) in ["box", "cylinder"] or not size is Array or size.size() != 3 \
+					or (size as Array).any(func(v: Variant) -> bool: return float(v) <= 0.0) or not shape.get("color") is Array:
+				found.append("floors.json: theme %s has a prop without a shape (box or cylinder), size and colour" % theme)
+	return found
+
+
+## Everything a floor's enemies add up to, for the "deeper is never easier" check.
+static func _total(row: Dictionary) -> float:
+	var enemies := PmcAi.pair(row.get("enemies"), [0, 0])
+	var guards := PmcAi.pair(row.get("boss_guards"), [0, 0])
+	return float(enemies[0]) + float(enemies[1]) + float(guards[0]) + float(guards[1]) + float(row.get("ai_pmcs", 0)) \
+		+ PmcAi.number(row, "boss_health") * 10.0 + PmcAi.number(row, "guard_share") * 10.0
+
+
+static func _mix_problems(entry: Dictionary, bottom_floor: int) -> Array[String]:
+	var found: Array[String] = []
+	if int(PmcAi.dict(entry.get("supply")).get("count", 0)) < 1:
+		found.append("floors.json: mix.supply.count must be at least 1 (one Supply room a floor)")
+	for kind in ["treasure", "trader", "secret", "challenge"]:
+		var chance := PmcAi.number(PmcAi.dict(entry.get(kind)), "chance", -1.0)
+		if chance < 0.0 or chance > 1.0 or int(PmcAi.dict(entry.get(kind)).get("from", 0)) < 1:
+			found.append("floors.json: mix.%s needs a chance 0 to 1 and a first floor (from)" % kind)
+	var locked := PmcAi.dict(entry.get("locked"))
+	var floors: Variant = locked.get("floors")
+	if not floors is Array or (floors as Array).any(func(v: Variant) -> bool: return int(v) < 1 or int(v) > bottom_floor):
+		found.append("floors.json: mix.locked.floors must be floors 1 to %d" % bottom_floor)
+	var count: Variant = locked.get("count")
+	if not count is Array or count.size() != 2 or int(count[0]) < 0 or int(count[1]) < int(count[0]):
+		found.append("floors.json: mix.locked.count must be [min, max]")
+	var share := PmcAi.number(entry, "loot_share", -1.0)
+	if share < 0.0 or share > 0.8:
+		found.append("floors.json: mix.loot_share must be 0 to 0.8 (Combat rooms are the most)")
+	return found
+
+
+static func _extraction_problems(entry: Dictionary) -> Array[String]:
+	var found: Array[String] = []
+	var distance: Variant = entry.get("always_distance")
+	if not distance is Array or distance.size() != 2 or int(distance[0]) < 1 or int(distance[1]) < int(distance[0]):
+		found.append("floors.json: extraction.always_distance must be [min, max] rooms from Start, at least 1")
+	var chances: Variant = entry.get("extra_chances")
+	if not chances is Array or chances.size() > 2 or (chances as Array).any(func(v: Variant) -> bool: return float(v) < 0.0 or float(v) > 1.0):
+		found.append("floors.json: extraction.extra_chances must be up to two chances (1-3 extracts a floor)")
+	var kinds := PmcAi.dict(entry.get("extra_kinds"))
+	if kinds.keys().any(func(k: Variant) -> bool: return not str(k) in ["conditional", "hidden"]) or float(kinds.get("conditional", 0)) + float(kinds.get("hidden", 0)) <= 0.0:
+		found.append("floors.json: extraction.extra_kinds must weigh conditional and hidden")
+	var conditions := PmcAi.dict(entry.get("conditions"))
+	if conditions.is_empty() or conditions.keys().any(func(k: Variant) -> bool: return not str(k) in CONDITIONS):
+		found.append("floors.json: extraction.conditions must weigh pay, item and power")
+	var price: Variant = entry.get("price")
+	if not price is Array or price.size() != 2 or int(price[0]) <= 0 or int(price[1]) < 0:
+		found.append("floors.json: extraction.price must be [roubles on floor 1, more per floor]")
+	var items: Variant = entry.get("items")
+	if not items is Array or items.is_empty() or (items as Array).any(func(v: Variant) -> bool: return not ItemDB.has_item(str(v))):
+		found.append("floors.json: extraction.items must be item ids")
+	if PmcAi.number(entry, "countdown", 0.0) <= 0.0 or PmcAi.number(entry, "radius", 0.0) < 0.8:
+		found.append("floors.json: extraction needs a countdown above 0 and a radius of at least 0.8 metres")
+	return found

@@ -1,0 +1,38 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/floors/room_template.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/world/cover_box.gd" id="2_cover"]
+
+[node name="ExtractionShaft" type="Node3D"]
+script = ExtResource("1_room")
+shape = "1x1"
+types = PackedStringArray("extraction")
+weight = 1
+display_name = "Service shaft"
+
+[node name="FrameW" type="StaticBody3D" parent="."]
+position = Vector3(-2.4, 0.6, 3)
+script = ExtResource("2_cover")
+size = Vector3(0.4, 1.2, 1.6)
+cover_material = 2
+
+[node name="FrameE" type="StaticBody3D" parent="."]
+position = Vector3(2.4, 0.6, -3)
+script = ExtResource("2_cover")
+size = Vector3(0.4, 1.2, 1.6)
+cover_material = 2
+
+[node name="Crates" type="StaticBody3D" parent="."]
+position = Vector3(-3.4, 0.7, -3.4)
+script = ExtResource("2_cover")
+size = Vector3(1.6, 1.4, 1.6)
+cover_material = 0
+
+[node name="Extract" type="Marker3D" parent="."]
+position = Vector3(0, 0, 0)
+
+[node name="Container_crate" type="Marker3D" parent="."]
+position = Vector3(3.6, 0, 3.6)
+
+[node name="Light1" type="Marker3D" parent="."]
+position = Vector3(0, 0, 0)

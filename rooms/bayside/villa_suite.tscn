@@ -1,0 +1,41 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/floors/room_template.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/world/cover_box.gd" id="2_cover"]
+
+[node name="VillaSuite" type="Node3D"]
+script = ExtResource("1_room")
+shape = "1x1"
+types = PackedStringArray("loot", "treasure")
+weight = 1
+display_name = "Villa suite"
+
+[node name="Bed" type="StaticBody3D" parent="."]
+position = Vector3(-3.2, 0.3, -3.4)
+script = ExtResource("2_cover")
+size = Vector3(2.2, 0.6, 2)
+cover_material = 0
+
+[node name="Wardrobe" type="StaticBody3D" parent="."]
+position = Vector3(4.3, 1.1, 3.2)
+script = ExtResource("2_cover")
+size = Vector3(0.6, 2.2, 2.4)
+cover_material = 0
+
+[node name="Chest" type="Marker3D" parent="."]
+position = Vector3(3.4, 0, -3.8)
+
+[node name="Container_drawer" type="Marker3D" parent="."]
+position = Vector3(-3.6, 0, 3.8)
+
+[node name="Container_jacket" type="Marker3D" parent="."]
+position = Vector3(2.4, 0, 3.6)
+
+[node name="Loose1" type="Marker3D" parent="."]
+position = Vector3(-2.4, 0, 2.4)
+
+[node name="Enemy1" type="Marker3D" parent="."]
+position = Vector3(3, 0, -2.4)
+
+[node name="Light1" type="Marker3D" parent="."]
+position = Vector3(0, 0, 0)

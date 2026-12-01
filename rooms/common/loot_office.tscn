@@ -1,0 +1,52 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/floors/room_template.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/world/cover_box.gd" id="2_cover"]
+
+[node name="LootOffice" type="Node3D"]
+script = ExtResource("1_room")
+shape = "1x1"
+types = PackedStringArray("loot")
+weight = 1
+display_name = "Office"
+
+[node name="DeskA" type="StaticBody3D" parent="."]
+position = Vector3(-3.2, 0.4, -2.6)
+script = ExtResource("2_cover")
+size = Vector3(2.2, 0.8, 1)
+cover_material = 0
+
+[node name="DeskB" type="StaticBody3D" parent="."]
+position = Vector3(3.2, 0.4, 2.6)
+script = ExtResource("2_cover")
+size = Vector3(2.2, 0.8, 1)
+cover_material = 0
+
+[node name="Cabinets" type="StaticBody3D" parent="."]
+position = Vector3(4.3, 0.9, -3.2)
+script = ExtResource("2_cover")
+size = Vector3(0.6, 1.8, 2.6)
+cover_material = 2
+
+[node name="Container_filing_cabinet" type="Marker3D" parent="."]
+position = Vector3(-3.95, 0, 3.95)
+rotation = Vector3(0, 1.571, 0)
+
+[node name="Container_pc" type="Marker3D" parent="."]
+position = Vector3(-3.2, 0, -3.8)
+rotation = Vector3(0, 3.142, 0)
+
+[node name="Container_drawer" type="Marker3D" parent="."]
+position = Vector3(3.2, 0, 3.8)
+
+[node name="Loose1" type="Marker3D" parent="."]
+position = Vector3(-2.4, 0, 2.4)
+
+[node name="Enemy1" type="Marker3D" parent="."]
+position = Vector3(3, 0, -3)
+
+[node name="FlipTable1" type="Marker3D" parent="."]
+position = Vector3(-3.2, 0, 2.6)
+
+[node name="Light1" type="Marker3D" parent="."]
+position = Vector3(0, 0, 0)

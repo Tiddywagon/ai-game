@@ -1,0 +1,37 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/floors/room_template.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/world/cover_box.gd" id="2_cover"]
+
+[node name="StartLanding" type="Node3D"]
+script = ExtResource("1_room")
+shape = "1x1"
+types = PackedStringArray("start")
+weight = 1
+display_name = "Landing"
+
+[node name="Spawn" type="Marker3D" parent="."]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 3.142, 0)
+
+[node name="LowWallA" type="StaticBody3D" parent="."]
+position = Vector3(-3.2, 0.5, -3.4)
+script = ExtResource("2_cover")
+size = Vector3(2.6, 1, 0.4)
+cover_material = 1
+
+[node name="LowWallB" type="StaticBody3D" parent="."]
+position = Vector3(3.4, 0.5, 3.2)
+script = ExtResource("2_cover")
+size = Vector3(0.4, 1, 2.6)
+cover_material = 1
+
+[node name="Container_duffle_bag" type="Marker3D" parent="."]
+position = Vector3(3.6, 0, -3.8)
+rotation = Vector3(0, 3.142, 0)
+
+[node name="Prop1" type="Marker3D" parent="."]
+position = Vector3(-3.15, 0, 3.15)
+
+[node name="Light1" type="Marker3D" parent="."]
+position = Vector3(0, 0, 0)

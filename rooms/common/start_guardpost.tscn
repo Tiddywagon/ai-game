@@ -1,0 +1,36 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/floors/room_template.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/world/cover_box.gd" id="2_cover"]
+
+[node name="StartGuardpost" type="Node3D"]
+script = ExtResource("1_room")
+shape = "1x1"
+types = PackedStringArray("start")
+weight = 1
+display_name = "Guard post"
+
+[node name="Spawn" type="Marker3D" parent="."]
+position = Vector3(0, 0, 0)
+
+[node name="SandbagsA" type="StaticBody3D" parent="."]
+position = Vector3(-3, 0.45, 2.2)
+script = ExtResource("2_cover")
+size = Vector3(2.4, 0.9, 0.6)
+cover_material = 0
+
+[node name="SandbagsB" type="StaticBody3D" parent="."]
+position = Vector3(3, 0.45, -2.2)
+script = ExtResource("2_cover")
+size = Vector3(2.4, 0.9, 0.6)
+cover_material = 0
+
+[node name="Container_jacket" type="Marker3D" parent="."]
+position = Vector3(-3.9, 0, -3.9)
+rotation = Vector3(0, 1.571, 0)
+
+[node name="Prop1" type="Marker3D" parent="."]
+position = Vector3(3.15, 0, 3.15)
+
+[node name="Light1" type="Marker3D" parent="."]
+position = Vector3(0, 0, 0)

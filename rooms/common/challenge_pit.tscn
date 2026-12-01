@@ -1,0 +1,83 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/floors/room_template.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/world/cover_box.gd" id="2_cover"]
+
+[node name="ChallengePit" type="Node3D"]
+script = ExtResource("1_room")
+shape = "2x2"
+types = PackedStringArray("challenge")
+weight = 1
+display_name = "Challenge pit"
+
+[node name="RingA" type="StaticBody3D" parent="."]
+position = Vector3(3.6, 0.5, 3.6)
+script = ExtResource("2_cover")
+size = Vector3(2.4, 1, 0.4)
+cover_material = 1
+
+[node name="RingB" type="StaticBody3D" parent="."]
+position = Vector3(8.4, 0.5, 3.6)
+script = ExtResource("2_cover")
+size = Vector3(2.4, 1, 0.4)
+cover_material = 1
+
+[node name="RingC" type="StaticBody3D" parent="."]
+position = Vector3(3.6, 0.5, 8.4)
+script = ExtResource("2_cover")
+size = Vector3(2.4, 1, 0.4)
+cover_material = 1
+
+[node name="RingD" type="StaticBody3D" parent="."]
+position = Vector3(8.4, 0.5, 8.4)
+script = ExtResource("2_cover")
+size = Vector3(2.4, 1, 0.4)
+cover_material = 1
+
+[node name="TowerA" type="StaticBody3D" parent="."]
+position = Vector3(-3.2, 1.5, -3.2)
+script = ExtResource("2_cover")
+size = Vector3(1.2, 3, 1.2)
+cover_material = 1
+
+[node name="TowerB" type="StaticBody3D" parent="."]
+position = Vector3(15.2, 1.5, 15.2)
+script = ExtResource("2_cover")
+size = Vector3(1.2, 3, 1.2)
+cover_material = 1
+
+[node name="Plate" type="Marker3D" parent="."]
+position = Vector3(6, 0, 6)
+
+[node name="Chest" type="Marker3D" parent="."]
+position = Vector3(15.4, 0, -3.6)
+
+[node name="Enemy1" type="Marker3D" parent="."]
+position = Vector3(15, 0, 9)
+
+[node name="Enemy2" type="Marker3D" parent="."]
+position = Vector3(-3.5, 0, 9)
+
+[node name="Enemy3" type="Marker3D" parent="."]
+position = Vector3(9, 0, -3.5)
+
+[node name="Enemy4" type="Marker3D" parent="."]
+position = Vector3(9, 0, 15.5)
+
+[node name="FlipTable1" type="Marker3D" parent="."]
+position = Vector3(3.4, 0, 15.4)
+
+[node name="FlipCrate1" type="Marker3D" parent="."]
+position = Vector3(15.5, 0, 3.4)
+
+[node name="Light1" type="Marker3D" parent="."]
+position = Vector3(0, 0, 0)
+
+[node name="Light2" type="Marker3D" parent="."]
+position = Vector3(12, 0, 0)
+
+[node name="Light3" type="Marker3D" parent="."]
+position = Vector3(0, 0, 12)
+
+[node name="Light4" type="Marker3D" parent="."]
+position = Vector3(12, 0, 12)
