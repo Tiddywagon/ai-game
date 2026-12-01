@@ -1092,7 +1092,8 @@ static func _pack_meds(ctx: Dictionary) -> void:
 ## stash (_worse_spares()). Then, per caliber: whole stacks of worse rounds you carry go back to the stash
 ## first (their cells free up), the rounds still wanted come from the stash, best first, into the rig, then
 ## the pockets, then the backpack, and what you still carry of the worse ones beyond what's wanted goes
-## back too (split off a stack if need be). Nothing goes back unless better rounds take its place, and what
+## back too (split off a stack if need be). Every caliber's whole stacks go back before any new rounds
+## come in, so one caliber's freed cells are there for another's. Nothing goes back unless better rounds take its place, and what
 ## you carry never drops below what's wanted.
 static func _pack_spare_rounds(ctx: Dictionary) -> void:
 	var inventory: Inventory = ctx.inventory
@@ -1108,12 +1109,14 @@ static func _pack_spare_rounds(ctx: Dictionary) -> void:
 			order.append(caliber)
 		wanted[caliber] = int(wanted[caliber]) + roundi(_num("", "spare_magazines")) * WeaponMods.capacity(gun)
 	var targets := _worn_grids(inventory, AMMO_GRIDS)
+	# Whole stacks of worse rounds go back first, every caliber's before any caliber's new rounds come in,
+	# as far as what stays and what the stash has still make `want` (so a later caliber's freed cells are
+	# there for an earlier one's rounds, and a second run finds nothing left to do).
+	var passes := {}
 	for caliber in order:
-		var want: int = wanted[caliber]
-		var worse := _worse_spares(ctx, caliber, want)
+		var worse := _worse_spares(ctx, caliber, wanted[caliber])
 		var spare: Dictionary = worse.spare
 		var sent := {}  # ammo id -> {grid: true}, what went back
-		# Whole stacks first, as far as what stays and what the stash has still make `want`.
 		var room: int = worse.allowance
 		for found: Dictionary in worse.stacks:
 			var stack: ItemInstance = found.item
@@ -1122,6 +1125,12 @@ static func _pack_spare_rounds(ctx: Dictionary) -> void:
 				var went := _send_back(ctx, found.grid, stack, stack.count, sent)
 				spare[id] = int(spare[id]) - went
 				room -= went
+		passes[caliber] = {"worse": worse, "spare": spare, "sent": sent}
+	for caliber in order:
+		var want: int = wanted[caliber]
+		var worse: Dictionary = passes[caliber].worse
+		var spare: Dictionary = passes[caliber].spare
+		var sent: Dictionary = passes[caliber].sent
 		var surplus := 0
 		for id: String in spare:
 			surplus += int(spare[id])

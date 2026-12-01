@@ -26,8 +26,8 @@ behaves; these files say what is left to build and how the work is done, so the 
 | E18 | UI polish: one theme, menu order, rarity colours, HUD and compass, settings: [E18_ui_polish.md](E18_ui_polish.md) (suite `tests/ui_test.gd`, and `tests/menu_test.gd`) | done |
 | E19a | Floor generator: room templates as scenes, room types and rules, minimap and floor map, debug regenerate: [E19_floor_descent.md](E19_floor_descent.md) (suite `tests/floors_test.gd`) | done |
 | E19b | Run flow and extraction (7 s ring, conditional and hidden extracts, descend prompt, pressure, Scav floors 1-4, summary, stats, crash resume): [E19_floor_descent.md](E19_floor_descent.md) (suite `tests/floors_test.gd`, and `tests/menu_test.gd`) | done |
-| E19c | Loot by depth, keys per tier, Supply / Treasure / Challenge / Wandering Trader content: [E19_floor_descent.md](E19_floor_descent.md) | next |
-| E19d | Quests, operations, POIs, bosses and the rest of the content on floors and themes; DESIGN §5 rewritten: [E19_floor_descent.md](E19_floor_descent.md) | after E19c |
+| E19c | Loot by depth, keys per tier, Supply / Treasure / Challenge / Wandering Trader content: [E19_floor_descent.md](E19_floor_descent.md) (suite `tests/floor_loot_test.gd`) | done |
+| E19d | Quests, operations, POIs, bosses and the rest of the content on floors and themes; DESIGN §5 rewritten: [E19_floor_descent.md](E19_floor_descent.md) | next |
 | | **The first batch (through E9) is complete**: every step is done and no known bug is open | |
 
 The tables the original requests referred to ("the 6 loadouts from the table", the barter table) never came
