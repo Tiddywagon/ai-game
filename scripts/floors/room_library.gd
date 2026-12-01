@@ -4,7 +4,8 @@ extends RefCounted
 ## found by scanning the folders the first time they're needed (a new template is a new file, no code).
 ## A theme's pool is its own folder's templates and the common ones. Each is read once into an entry:
 ## {"path", "name", "theme" (its folder), "shape", "cells", "types", "weight", "sockets" (the edges a door
-## can go on, "x,y,side"), "markers" ({kind: count})}.
+## can go on, "x,y,side"), "markers" ({kind: count}), "marker_names" (every marker's name in scene order,
+## as FloorBuilder meets them: FloorLoot.spots() reads a floor's loot spots from them)}.
 
 const ROOT := "res://rooms"
 const COMMON := "common"
@@ -27,6 +28,14 @@ static func all() -> Array[Dictionary]:
 		for root in roots:
 			_scan(root)
 	return _entries
+
+
+## The entry of the template at `path`, {} if there's none.
+static func entry_of(path: String) -> Dictionary:
+	for entry in all():
+		if entry.path == path:
+			return entry
+	return {}
 
 
 ## The pool for `theme`: its own templates and the common ones.
@@ -77,12 +86,14 @@ static func read(path: String, theme: String) -> Dictionary:
 		push_warning("RoomLibrary: %s has no RoomTemplate root" % path)
 		return {}
 	var markers := {}
+	var names := PackedStringArray()
 	for child in room.find_children("*", "Marker3D", true, false):
 		var kind := RoomTemplate.marker_kind(str(child.name))
 		markers[kind] = int(markers.get(kind, 0)) + 1
+		names.append(str(child.name))
 	var entry := {"path": path, "name": path.get_file().get_basename(), "theme": theme, "shape": room.shape,
 		"cells": room.cells(), "types": room.types, "weight": room.weight, "sockets": room.socket_edges(),
-		"markers": markers, "display_name": room.display_name, "problems": room.problems()}
+		"markers": markers, "marker_names": names, "display_name": room.display_name, "problems": room.problems()}
 	room.free()
 	return entry
 

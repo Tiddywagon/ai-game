@@ -23,6 +23,13 @@ extends Node3D
 @export var sealed := false
 ## Rolls only from its own table, whatever point of interest it stands in (raid event crates).
 @export var ignore_poi := false
+## On a generated floor: the floor's rules for this container (FloorLoot.rules(): its depth, room type
+## and theme, and "add": items it always holds) in place of the map's multipliers.
+var loot_rules := {}
+## The floor room it stands in (-1: none), for the loot overlay.
+var room_id := -1
+## What it was filled with (before you took anything), for the loot overlay.
+var rolled_items: Array[ItemInstance] = []
 
 var grid: InventoryGrid
 var search: LootSearch
@@ -49,6 +56,13 @@ func roll() -> void:
 		rng.seed = loot_seed
 	else:
 		rng.randomize()
+	if not loot_rules.is_empty():
+		rolled_items = FloorLoot.roll_container(container, rng, loot_rules)
+		for item in rolled_items:
+			grid.add(item)
+		_roll_figure(rng, rolled_items)
+		search.hide_all()
+		return
 	var boost := LootZone.boost_at(get_tree(), global_position) if is_inside_tree() else PackedFloat32Array()
 	var poi := PointOfInterest.at(get_tree(), global_position) if is_inside_tree() and loot_seed == 0 and not ignore_poi else null
 	if poi and not poi.spot_active(self):
@@ -60,13 +74,18 @@ func roll() -> void:
 	var rolled := container.loot_table.roll_items(rng, MapInfo.find(GameState.raid.get("map", "")), boost, focus)
 	for item in rolled:
 		grid.add(item)
-	# Now and then a collectible figure too (DESIGN.md §6.6), rolled on a stream of its own.
-	var figure := FigureTable.roll_container(container.id, FigureTable.stream(rng, "container")) if FigureTable.drops_in_raid() else null
-	if figure and grid.add(figure):
-		rolled.append(figure)
+	_roll_figure(rng, rolled)
+	rolled_items = rolled
 	if poi:
 		poi.record(self, "container", true, rolled)
 	search.hide_all()
+
+
+## Now and then a collectible figure too (DESIGN.md §6.6), rolled on a stream of its own.
+func _roll_figure(rng: RandomNumberGenerator, rolled: Array[ItemInstance]) -> void:
+	var figure := FigureTable.roll_container(container.id, FigureTable.stream(rng, "container")) if FigureTable.drops_in_raid() else null
+	if figure and grid.add(figure):
+		rolled.append(figure)
 
 
 ## Shows a concealed container (its hatch was opened).
@@ -171,6 +190,13 @@ func _build_look() -> void:
 			_box(Vector3(0, size.y + 0.01, 0), Vector3(size.z * 0.15, 0.01, size.z * 0.5), red)
 			for x in [-0.45, 0.45]:  # Carry handles.
 				_box(Vector3(x * size.x, size.y * 0.6, front - 0.02), Vector3(0.1, 0.03, 0.04), dark)
+		LootContainer.Look.CHEST:
+			var gold := Color(0.95, 0.75, 0.25)
+			_box(Vector3(0, size.y * 0.62, 0), Vector3(size.x * 1.02, 0.02, size.z * 1.02), dark)  # The lid's seam.
+			for x in [-0.36, 0.36]:  # Gold bands over the lid.
+				_box(Vector3(x * size.x, size.y + 0.006, 0), Vector3(0.07, 0.012, size.z * 1.03), gold)
+				_box(Vector3(x * size.x, size.y * 0.5, front - 0.006), Vector3(0.07, size.y, 0.012), gold)
+			_box(Vector3(0, size.y * 0.6, front - 0.012), Vector3(0.14, 0.16, 0.025), gold)  # The lock plate.
 		LootContainer.Look.FILING_CABINET:
 			for i in 3:  # Drawers, each with a handle.
 				var y := size.y * (0.2 + 0.31 * i)

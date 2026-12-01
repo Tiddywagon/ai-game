@@ -10,14 +10,19 @@ extends Node3D
 ## while out of sight, like enemies. A small box the size of the item, in its rarity colour, for now; a
 ## lottery ticket is a flat card in its own colours (DESIGN.md §6.8).
 
+const LOOSE := preload("res://data/loot_tables/loose_loot.tres")
+
 ## A set item, or "" to roll one from `loot_table`.
 @export var item_id := ""
 @export var count := 1
-@export var loot_table: LootTable = preload("res://data/loot_tables/loose_loot.tres")
+@export var loot_table: LootTable = LOOSE
 ## Chance (0-1) that a rolled spot has anything on it this raid.
 @export_range(0.0, 1.0, 0.05) var spawn_chance := 1.0
 ## Rolls the same item every time when not 0 (for tests).
 @export var loot_seed := 0
+## On a generated floor: the floor's rules for this spot (FloorLoot.rules(): its depth, room type and
+## theme) in place of the map's multipliers.
+var loot_rules := {}
 
 var item: ItemInstance
 
@@ -66,6 +71,9 @@ func _make_item() -> ItemInstance:
 		rng.seed = loot_seed
 	else:
 		rng.randomize()
+	if not loot_rules.is_empty():
+		var floor_rolled := FloorLoot.roll_loose(loot_table, rng, loot_rules, spawn_chance)
+		return floor_rolled[0] if not floor_rolled.is_empty() else null
 	var boost := LootZone.boost_at(get_tree(), global_position) if is_inside_tree() else PackedFloat32Array()
 	var table := loot_table
 	if poi:

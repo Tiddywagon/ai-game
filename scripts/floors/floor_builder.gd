@@ -17,11 +17,6 @@ extends RefCounted
 const SCAV_PROFILE := preload("res://data/bots/scav.tres")
 const GUARD_PROFILE := preload("res://data/bots/guard.tres")
 const GRID_TEXTURE := preload("res://assets/textures/prototype_grid.png")
-const CONTAINERS := "res://data/loot_tables/containers/%s.tres"
-## What a Supply room's crates are (food, ammo, meds), in turn; and the Treasure and Challenge chests.
-const SUPPLY_CONTAINERS: Array[String] = ["fridge", "weapon_box", "medical_crate"]
-const CHEST_CONTAINER := "safe"
-const REWARD_CONTAINER := "weapon_box"
 const LIGHT_HEIGHT := 2.6
 const LIGHT_RANGE := 9.0
 ## Metres the dark ground reaches past the rooms (out of sight of the camera).
@@ -80,7 +75,7 @@ func build(level: Node3D) -> FloorBuilder:
 
 ## A seed for one roll of this floor: (run seed, floor, parts...), never 0.
 func seed_of(parts: Array) -> int:
-	return maxi(hash([plan.run_seed, plan.floor_number] + parts) & 0x7FFFFFFF, 1)
+	return plan.seed_of(parts)
 
 
 static func _node(level: Node3D, path: String) -> Node3D:
@@ -212,11 +207,13 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 			"Enemy":
 				enemy_points.append(xform.origin)
 			"Container":
-				_container(RoomTemplate.container_path(str(marker.name)), xform, ["container", room.id, index])
+				_loot_spot(room, node, str(marker.name), index, xform)
 			"Loose":
+				var loose := FloorLoot.spot(plan, room, str(marker.name), index)
 				var pickup := LootPickup.new()
 				pickup.name = "Loose%d_%d" % [room.id, index]
-				pickup.loot_seed = seed_of(["loose", room.id, index])
+				pickup.loot_seed = loose.seed
+				pickup.loot_rules = loose.rules
 				pickup.transform = xform
 				_content.add_child(pickup)
 			"Light":
@@ -227,17 +224,8 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 			"FlipTable", "FlipCrate":
 				flip_spots.append({"kind": "table" if kind == "FlipTable" else "crate", "at": [xform.origin.x, xform.origin.z],
 					"yaw": rad_to_deg(xform.basis.get_euler().y)})
-			"Supply":
-				if type == "supply":
-					_container(CONTAINERS % SUPPLY_CONTAINERS[index % SUPPLY_CONTAINERS.size()], xform, ["supply", room.id, index])
-					_spot(node, kind, xform.origin)
-			"Chest":
-				if type == "treasure":
-					_container(CONTAINERS % CHEST_CONTAINER, xform, ["chest", room.id])
-					_spot(node, kind, xform.origin)
-				elif type == "challenge":
-					var reward := _container(CONTAINERS % REWARD_CONTAINER, xform, ["reward", room.id])
-					reward.sealed = true  # Opens when the challenge is beaten (E19c).
+			"Supply", "Chest":
+				if _loot_spot(room, node, str(marker.name), index, xform):
 					_spot(node, kind, xform.origin)
 			"Trader":
 				if type == "trader":
@@ -295,13 +283,24 @@ func _spot(node: FloorRoom, kind: String, at: Vector3) -> void:
 	node.spots[kind].append(at)
 
 
-func _container(path: String, xform: Transform3D, seed_parts: Array) -> LootBox:
+## The container a loot marker stands for in `room` (FloorLoot.spot(): its type, seed and the floor's
+## rules), or null if it's nothing here. A sealed one (the Challenge reward chest) is the room's `chest`.
+func _loot_spot(room: Dictionary, node: FloorRoom, marker_name: String, index: int, xform: Transform3D) -> LootBox:
+	var found := FloorLoot.spot(plan, room, marker_name, index)
+	if found.is_empty():
+		return null
 	var box := LootBox.new()
-	box.name = "Box_%s" % "_".join(seed_parts.map(func(part: Variant) -> String: return str(part)))
-	box.container = load(path) as LootContainer
-	box.loot_seed = seed_of(seed_parts)
+	box.name = "Box_%s_%d_%d" % [found.kind, room.id, index]
+	box.container = FloorLoot.container(str(found.container))
+	box.loot_seed = found.seed
+	box.loot_rules = found.rules
+	box.room_id = room.id
+	box.sealed = found.sealed
 	box.transform = xform
 	_loot.add_child(box)
+	node.boxes.append(box)
+	if found.kind in ["chest", "reward"]:
+		node.chest = box
 	return box
 
 

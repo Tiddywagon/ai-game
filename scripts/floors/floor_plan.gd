@@ -35,6 +35,11 @@ var plan_usec := 0
 var _cell_rooms := {}
 
 
+## A seed for one roll of this floor: (run seed, floor, parts...), never 0 (FloorBuilder, FloorLoot).
+func seed_of(parts: Array) -> int:
+	return maxi(hash([run_seed, floor_number] + parts) & 0x7FFFFFFF, 1)
+
+
 ## The room on grid cell `at` (-1 if none).
 func room_at(at: Vector2i) -> int:
 	return int(_cell_rooms.get(at, -1))

@@ -10,7 +10,7 @@ extends Resource
 
 ## Saved as numbers in the .tres files: only add new looks at the end.
 enum Look { BOX, CRATE, TOOLBOX, JACKET, MEDICAL_BAG, SAFE, FILING_CABINET, FRIDGE, SHELF, KITCHEN_CABINET, COUNTER, MEDICINE_CABINET, LAB_CABINET,
-	PC, SERVER_RACK, DRAWER, MEDICAL_CRATE }
+	PC, SERVER_RACK, DRAWER, MEDICAL_CRATE, CHEST }
 
 @export var id := ""
 @export var display_name := ""

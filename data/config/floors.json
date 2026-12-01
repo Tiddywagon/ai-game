@@ -3,11 +3,11 @@
   "bottom": 12,
   "tiers": [
     {"floors": [1, 2], "theme": "customs", "name": "Customs Yard", "map": "test_yard", "boss_map": "test_yard", "exit": "stairs", "key": ""},
-    {"floors": [3, 4], "theme": "foundry", "name": "Foundry", "map": "factory", "boss_map": "factory", "exit": "stairs", "key": "office_key"},
-    {"floors": [5, 6], "theme": "pinewood", "name": "Pinewood", "map": "woodland", "boss_map": "woodland", "exit": "stairs", "key": "lodge_key"},
-    {"floors": [7, 8], "theme": "bayside", "name": "Bayside", "map": "shoreline", "boss_map": "shoreline", "exit": "stairs", "key": "resort_west_key"},
-    {"floors": [9, 10], "theme": "megamall", "name": "Megamall", "map": "customs_yard", "boss_map": "customs_yard", "exit": "elevator", "key": "dorm_key"},
-    {"floors": [11, 12], "theme": "lab_zero", "name": "Lab Zero", "map": "labs", "boss_map": "labs", "exit": "elevator", "key": "keycard_red", "entry_item": "lab_keycard"}
+    {"floors": [3, 4], "theme": "foundry", "name": "Foundry", "map": "factory", "boss_map": "factory", "exit": "stairs", "key": "foundry_office_key"},
+    {"floors": [5, 6], "theme": "pinewood", "name": "Pinewood", "map": "woodland", "boss_map": "woodland", "exit": "stairs", "key": "pinewood_cabin_key"},
+    {"floors": [7, 8], "theme": "bayside", "name": "Bayside", "map": "shoreline", "boss_map": "shoreline", "exit": "stairs", "key": "bayside_villa_key"},
+    {"floors": [9, 10], "theme": "megamall", "name": "Megamall", "map": "customs_yard", "boss_map": "customs_yard", "exit": "elevator", "key": "megamall_security_key"},
+    {"floors": [11, 12], "theme": "lab_zero", "name": "Lab Zero", "map": "labs", "boss_map": "labs", "exit": "elevator", "key": "lab_keycard", "entry_item": "lab_keycard"}
   ],
   "rooms": {"first": [8, 12], "last": [18, 22]},
   "grid": {"cell": 12.0, "wall_thickness": 0.4, "door_width": 1.8, "inset": 1.0, "centre_clear": 1.6, "loops": 0.25, "secret_wall_health": 250},

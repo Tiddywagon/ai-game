@@ -1,0 +1,48 @@
+{
+  "_comment": "Loot by depth on generated floors, the tier keys and the special rooms' contents (DESIGN.md §5.3, §6.2; read by FloorLoot, checked when the items load: FloorLoot.problems()). from_rarity: the rarities from this one up take a tier's multiplier. depth: per tier (floors [first, last], covering 1 to the bottom floor in order) its multiplier on Rare-and-above rolls and rarity: its own multipliers per rarity (Common, Uncommon, Rare, Ultra Rare, Epic, Legendary), the floors' answer to the old map multipliers: they keep Epic and Legendary scarce up top (the generated table in DESIGN.md §5.3). rooms: per room type, its multipliers per rarity (on top of the container's table and the tier's), min (the lowest rarity a roll there can be), legendary (a chance 0-1 a roll there is Legendary whatever the floor, when the container holds one). fallback: the table a roll uses when nothing at or above a room's minimum can drop from the container's own (a fridge in a Locked room). containers: what the special markers become: supply (a Supply room's crates at its Supply markers, in turn: food, ammo, meds), chest (a Treasure room's chest), reward (a Challenge room's sealed reward chest), locked_extras (the tables a Locked room's guaranteed valuable or stim come from). supply_extra_every: a Supply crate rolls one more item every this many floors (floor 4: +1). locked_extra: a Locked room's guaranteed extra in its first container: chance (0-1) and the weights of figure, valuable and stim. themes: per theme the item groups its floors favour: entries of groups, categories, types (all matched), from (the lowest rarity an entry counts at) and weight (× for a matching item among its rarity). boss_keys: the floor boss carries a key: own (its own tier's key, if the tier has one) and next (the next tier's that has one: Customs' boss the Foundry office key, Megamall's the Lab Zero keycard), chances 0-1. events: random floor events (FloorEvents) from floor from: airdrop and cache, the chance a floor has one; window: seconds on the floor (from, to) it goes off at; airdrop_fall_seconds. challenge: the Challenge room's fight (FloorChallenge): waves, size (enemies in the first wave on floor 1 [count, more per floor], more_per_wave), guard_share (of a wave, boss guards rather than Scavs: [floor 1, more per floor], at most 1), health (× the enemies' health), gap (seconds between a wave dying and the next).",
+  "from_rarity": "rare",
+  "depth": [
+    {"floors": [1, 2], "multiplier": 1.0, "rarity": [1, 1, 1, 1, 0.35, 0.002]},
+    {"floors": [3, 4], "multiplier": 1.3, "rarity": [1, 1, 1, 1, 0.35, 0.003]},
+    {"floors": [5, 6], "multiplier": 1.6, "rarity": [1, 1, 1, 1, 0.45, 0.05]},
+    {"floors": [7, 8], "multiplier": 2.0, "rarity": [1, 1, 1, 1, 0.5, 0.06]},
+    {"floors": [9, 10], "multiplier": 2.5, "rarity": [1, 1, 1, 1, 0.55, 0.25]},
+    {"floors": [11, 12], "multiplier": 3.0, "rarity": [1, 1, 1, 1, 0.6, 0.35]}
+  ],
+  "rooms": {
+    "start": {},
+    "combat": {},
+    "loot": {"multipliers": [1, 1, 1.1, 1.1, 1.1, 1.1]},
+    "extraction": {},
+    "supply": {},
+    "trader": {},
+    "boss": {},
+    "treasure": {"min": "rare", "multipliers": [1, 1, 1, 1.2, 1.3, 1.3]},
+    "locked": {"min": "ultra_rare", "multipliers": [1, 1, 1, 1, 1.3, 1.3]},
+    "secret": {"legendary": 0.001, "multipliers": [1, 1, 1.3, 1.3, 1.3, 1.3]},
+    "challenge": {"min": "rare", "multipliers": [1, 1, 1, 1.3, 1.5, 1.5]}
+  },
+  "fallback": "res://data/loot_tables/loose_loot.tres",
+  "containers": {
+    "supply": ["fridge", "ammo_crate", "medical_crate"],
+    "chest": "treasure_chest",
+    "reward": "challenge_chest",
+    "locked_extras": {"valuable": "res://data/loot_tables/floor_valuables.tres", "stim": "res://data/loot_tables/floor_stims.tres"}
+  },
+  "supply_extra_every": 4,
+  "locked_extra": {"chance": 0.5, "kinds": {"figure": 1, "valuable": 2, "stim": 2}},
+  "themes": {
+    "customs": [{"groups": ["Household", "Materials", "Fuel"], "categories": ["ammo"], "weight": 2.5}],
+    "foundry": [{"groups": ["Hardware", "Tools"], "weight": 2.5}],
+    "pinewood": [{"categories": ["weapon", "food"], "weight": 2.5}],
+    "bayside": [{"groups": ["Jewelry"], "categories": ["meds"], "weight": 2.5}],
+    "megamall": [{"groups": ["Electronics", "Tech"], "weight": 2.5}],
+    "lab_zero": [
+      {"types": ["stim"], "groups": ["Intel"], "weight": 2.5},
+      {"categories": ["weapon", "armor", "helmet", "rig", "backpack", "attachment"], "from": "ultra_rare", "weight": 2.5}
+    ]
+  },
+  "boss_keys": {"own": 0.1, "next": 0.25},
+  "events": {"from": 3, "airdrop": 0.35, "cache": 0.3, "window": [60, 300], "airdrop_fall_seconds": 8.0},
+  "challenge": {"waves": 3, "size": [3, 0.25], "more_per_wave": 1, "guard_share": [0.4, 0.04], "health": 1.25, "gap": 3.0}
+}

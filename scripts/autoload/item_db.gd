@@ -20,6 +20,8 @@ const ITEMS_DIR := "res://data/items"
 var _items: Dictionary[String, ItemData] = {}
 ## Items by rarity, for loot rolls.
 var _by_rarity: Array[Array] = []
+## Goes up with every item added (LootTable keeps what it can roll until it changes).
+var revision := 0
 
 
 func _ready() -> void:
@@ -140,3 +142,4 @@ func _add(item: ItemData, file_path: String) -> void:
 		push_error("ItemDB: duplicate id '%s' in %s" % [item.id, file_path])
 	else:
 		_items[item.id] = item
+		revision += 1
