@@ -90,7 +90,8 @@ func can_interact(player: Player) -> bool:
 func interact_text() -> String:
 	if not is_open:
 		return "Sealed: kill the boss and its guards"
-	return "%s to floor %d" % ["Take the elevator down" if kind == "elevator" else "Go down the stairs", next_floor]
+	var text := "%s to floor %d" % ["Take the elevator down" if kind == "elevator" else "Go down the stairs", next_floor]
+	return text + ("  (takes a %s)" % ExtractTable.item_name(required_item) if required_item != "" else "")
 
 
 func interact(player: Player) -> void:
