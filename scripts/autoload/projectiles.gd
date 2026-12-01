@@ -248,6 +248,8 @@ func _advance(shot: Round, space: PhysicsDirectSpaceState3D, delta: float) -> bo
 		var material := Ballistics.material_of(collider)
 		if collider.has_meta(FlipCover.META):
 			(collider.get_meta(FlipCover.META) as FlipCover).struck()  # One of its hits.
+		if collider.has_meta(SecretWall.META):
+			(collider.get_meta(SecretWall.META) as SecretWall).take_damage(shot.damage)  # A floor's cracked wall.
 		ImpactEffects.spawn(get_tree(), hit.position, hit.normal, ImpactEffects.kind_for(material))
 		if material == CoverBox.CoverMaterial.WOOD and shot.penetration >= config.wood_min_penetration:
 			shot.exclude.append(hit.rid)

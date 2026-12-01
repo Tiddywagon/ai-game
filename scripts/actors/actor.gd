@@ -640,6 +640,7 @@ func melee_strike() -> Dictionary:
 	NoiseSystem.emit_noise(global_position, 6.0, self, &"melee")
 	var target := melee_target()
 	if target == null:
+		SecretWall.strike_near(self, melee_damage())  # A floor's cracked wall in front of you.
 		melee_swung.emit(null, false)
 		return {"target": null, "parried": false, "damage": 0.0}
 	if target.can_parry(self):

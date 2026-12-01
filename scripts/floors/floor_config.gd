@@ -156,6 +156,8 @@ static func problems_of(table: Dictionary) -> Array[String]:
 		found.append("floors.json: grid.door_width must be 1.2 metres to a third of a cell")
 	if PmcAi.number(grid_entry, "wall_thickness", 0.0) <= 0.0 or PmcAi.number(grid_entry, "centre_clear", -1.0) < 0.0:
 		found.append("floors.json: grid.wall_thickness must be above 0 and centre_clear 0 or more")
+	if PmcAi.number(grid_entry, "secret_wall_health", 0.0) <= 0.0:
+		found.append("floors.json: grid.secret_wall_health must be above 0")
 	var loops := PmcAi.number(grid_entry, "loops", -1.0)
 	if loops < 0.0 or loops > 1.0:
 		found.append("floors.json: grid.loops must be a chance, 0 to 1")

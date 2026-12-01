@@ -14,6 +14,9 @@ extends Area3D
 ## the map's power on, PowerSwitch; fire a signal flare here with F; `no_gear` slots empty; and a
 ## `quest` that must be completed for the extract to exist at all). `sides` limits it to PMCs or Scavs.
 ## AI Scavs and PMCs use the same extracts, except paid, flare and quest ones (usable_by()).
+## On a generated floor (DESIGN.md §5.6) an extract is `found` once you've seen its room (the compass and
+## the floor map show it from then), and the boss room's is `dormant` (not there at all) until wake():
+## the boss and its guards are dead (FloorExit).
 
 const OPEN_COLOR := Color(0.35, 1.0, 0.45)
 const CONDITION_COLOR := Color(0.95, 0.72, 0.25)
@@ -51,6 +54,10 @@ var no_gear := PackedStringArray()
 var sides := "Both"
 ## A quest id: the extract only exists once that quest is completed ("" for always there).
 var quest := ""
+## Not there until wake() (a floor's post-boss extract).
+@export var dormant := false
+## You know where it is: always on a fixed map; on a generated floor once you've seen its room.
+var found := true
 
 ## Exists for you this raid (its quest is done, if it has one; set at roll()).
 var available := true
@@ -127,11 +134,19 @@ func configure_for_map(map_id: String) -> bool:
 
 ## Rolls the raid: whether it exists for you (quest), whether it's open (random), nothing paid or fired.
 func roll(rng: RandomNumberGenerator) -> void:
-	available = quest == "" or GameState.quests.get(quest, {}).get("state", "") == "completed"
+	available = not dormant and (quest == "" or GameState.quests.get(quest, {}).get("state", "") == "completed")
 	open = kind != "random" or chance >= 1.0 or rng.randf() < chance
 	confirmed = kind != "random"
 	paid = false
 	flare_fired = false
+	visible = available
+	monitoring = available
+
+
+## Makes a dormant extract usable (the floor's boss is dead).
+func wake() -> void:
+	dormant = false
+	available = quest == "" or GameState.quests.get(quest, {}).get("state", "") == "completed"
 	visible = available
 	monitoring = available
 

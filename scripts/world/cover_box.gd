@@ -25,6 +25,11 @@ const COLORS := {
 		_rebuild()
 ## Turn off for parts that shouldn't create cover spots, like a car's roof.
 @export var provides_cover := true
+## A colour that replaces its material's (alpha 0: the material's own), e.g. a generated floor's theme.
+@export var tint := Color(0, 0, 0, 0):
+	set(value):
+		tint = value
+		_rebuild()
 
 static var _materials: Dictionary = {}
 
@@ -95,20 +100,21 @@ func _rebuild() -> void:
 	var box_mesh := BoxMesh.new()
 	box_mesh.size = size
 	_mesh.mesh = box_mesh
-	_mesh.material_override = _material_for(cover_material)
+	_mesh.material_override = _material_for(cover_material, tint)
 	var box_shape := BoxShape3D.new()
 	box_shape.size = size
 	_shape.shape = box_shape
 
 
-static func _material_for(kind: CoverMaterial) -> StandardMaterial3D:
-	if not _materials.has(kind):
+static func _material_for(kind: CoverMaterial, tinted := Color(0, 0, 0, 0)) -> StandardMaterial3D:
+	var key: Variant = kind if tinted.a <= 0.0 else "%d:%s" % [kind, tinted.to_html()]
+	if not _materials.has(key):
 		var material := StandardMaterial3D.new()
-		material.albedo_color = COLORS[kind]
+		material.albedo_color = COLORS[kind] if tinted.a <= 0.0 else Color(tinted, 1.0)
 		material.albedo_texture = load("res://assets/textures/prototype_grid.png")
 		material.uv1_triplanar = true
 		material.uv1_world_triplanar = true
 		material.metallic = 0.5 if kind == CoverMaterial.METAL else 0.0
 		material.roughness = 0.45 if kind == CoverMaterial.METAL else 0.9
-		_materials[kind] = material
-	return _materials[kind]
+		_materials[key] = material
+	return _materials[key]

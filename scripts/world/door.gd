@@ -11,6 +11,9 @@ extends Node3D
 ## middle of the doorway at floor level; the panel lies along local X, opening toward local -Z (or +Z
 ## with `opens_back`). An open panel blocks sight, bullets and you, but not the AI (let_through()): the
 ## navmesh is baked with the doorway clear, so a bot walking past the hinge side would run into it.
+## A room can hold a door shut for a while (hold(): a generated floor's Combat room until its enemies
+## are dead, DESIGN.md §5.6): it closes, nobody opens it and F says why, until release(). A locked door
+## with `show_key` shows the key it needs over the doorway when you come near.
 
 const SWING_TIME := 0.35
 ## AI within this distance of a closed, unlocked door opens it.
@@ -20,6 +23,8 @@ const POWER_COLOR := Color(0.95, 0.65, 0.15)
 const LEVER_COLOR := Color(0.35, 0.55, 0.85)
 ## Seconds between checks whether the power or lever has opened a shut door.
 const MECHANISM_CHECK := 0.25
+## Metres from the doorway within which a locked door's key label shows.
+const KEY_LABEL_RANGE := 5.0
 
 @export var width := 1.2:
 	set(value):
@@ -45,6 +50,11 @@ const MECHANISM_CHECK := 0.25
 @export var lever_id := ""
 ## For the map and prompts: "Office door".
 @export var door_name := "Door"
+## Shows the key it needs over the doorway while it's locked and you're within KEY_LABEL_RANGE.
+@export var show_key := false
+
+## Why a room holds it shut ("" while it doesn't): hold(), release().
+var held_reason := ""
 
 var is_open := false
 ## The player who last looked at it, for the prompt (set by can_interact()).
@@ -54,6 +64,7 @@ var _mechanism_timer := 0.0
 var _pivot: Node3D
 var _panel: StaticBody3D
 var _tween: Tween
+var _key_label: Label3D
 
 const THICKNESS := 0.1
 
@@ -81,6 +92,11 @@ func _physics_process(delta: float) -> void:
 		return
 	if _tween and _tween.is_running():
 		VisionSystem.mark_dirty()  # Sight follows the swinging panel.
+	if _key_label:
+		var player := get_tree().get_first_node_in_group("player") as Node3D
+		_key_label.visible = locked and player != null and _flat_distance(player.global_position) < KEY_LABEL_RANGE
+	if held_reason != "":
+		return
 	if locked and is_mechanical():
 		_mechanism_timer -= delta
 		if _mechanism_timer <= 0.0:
@@ -150,6 +166,8 @@ func mechanism_ready() -> bool:
 
 
 func interact_text() -> String:
+	if held_reason != "":
+		return held_reason
 	if locked and needs_power:
 		return "Shut: the %s has no power" % door_name.to_lower()
 	if locked and lever_id != "":
@@ -161,6 +179,9 @@ func interact_text() -> String:
 
 
 func interact(player: Player) -> void:
+	if held_reason != "":
+		player.action_blocked.emit(held_reason)
+		return
 	if not locked:
 		set_open(not is_open)
 		return
@@ -189,6 +210,19 @@ func _held_key(player: Player) -> ItemInstance:
 		if item.data.id == key_id:
 			return item
 	return null
+
+
+## Shuts the door and keeps it shut (nobody can open it; F shows `reason`) until release().
+func hold(reason: String) -> void:
+	held_reason = reason
+	set_open(false)
+
+
+## Lets go of a held door, swinging it open if `open`.
+func release(open := true) -> void:
+	held_reason = ""
+	if open:
+		set_open(true)
 
 
 ## A box the AI's navigation is baked against while the door is locked (RaidLevel frees it after).
@@ -262,6 +296,21 @@ func _build() -> void:
 		red.emission = plate_color * 0.5
 		plate.material_override = red
 		_panel.add_child(plate)
+	if _key_label:
+		_key_label.free()
+		_key_label = null
+	if locked and show_key and key_id != "" and not is_mechanical():
+		_key_label = Label3D.new()
+		_key_label.text = "NEEDS: %s" % key_name().to_upper()
+		_key_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_key_label.no_depth_test = true
+		_key_label.font_size = 40
+		_key_label.pixel_size = 0.01
+		_key_label.outline_size = 10
+		_key_label.modulate = LOCKED_COLOR.lightened(0.3)
+		_key_label.position = Vector3(0, height + 0.6, 0)
+		_key_label.visible = false
+		add_child(_key_label)
 	_pivot.add_child(_panel)
 
 

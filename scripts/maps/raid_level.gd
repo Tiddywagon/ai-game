@@ -37,7 +37,7 @@ func _ready() -> void:
 	get_tree().call_group("nav_bake_only", "queue_free")
 	CoverSystem.mark_dirty()
 	# Tables and crates to flip into cover (after the bake: they're not part of the navigation mesh).
-	FlipCover.spawn_for_map(self, str(_raid.map.id) if _raid.map else _raid.map_id)
+	_place_flip_cover()
 	_apply_raid()
 	FigureTable.place_landmarks(get_tree())  # An original point of interest's figure, some raids.
 	_start_msec = Time.get_ticks_msec()
@@ -58,6 +58,11 @@ func _ready() -> void:
 	touch.player = _player
 	touch.wheel = wheel
 	add_child(touch)
+
+
+## The map's flippable cover (flip_cover.json); a generated floor places its own (FloorLevel).
+func _place_flip_cover() -> void:
+	FlipCover.spawn_for_map(self, str(_raid.map.id) if _raid.map else _raid.map_id)
 
 
 ## Plays as the side picked in ENTER RAID, carrying that loadout (an Inventory). Run on its own, the

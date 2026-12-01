@@ -26,6 +26,8 @@ func run() -> void:
 	_data()
 	_templates()
 	_layouts()
+	await _built()
+	await _budget()
 
 
 func _data() -> void:
@@ -221,3 +223,252 @@ func _layouts() -> void:
 			if room.extract == "always":
 				distances.append(int(room.distance))
 	check(distances.filter(func(d: int) -> bool: return d >= 2 and d <= 4).size() >= distances.size() - 1, "the always-open extract is usually 2-4 rooms from Start: %s" % [distances])
+
+
+const SCENE := "res://maps/floor.tscn"
+
+
+## A floor built into a level (headless): {"level", "usec"} (the whole build, with the navigation bake).
+func _build_level(run_seed: int, floor_number: int) -> Dictionary:
+	gs.raid = {"seed": run_seed, "floor": floor_number, "floor_side": "pmc"}
+	var started := Time.get_ticks_usec()
+	var level: Node3D = load(SCENE).instantiate()
+	root.add_child(level)
+	var usec := Time.get_ticks_usec() - started
+	var placed := _bots(level)  # Where they start, before any frame moves them.
+	for bot in level.get_tree().get_nodes_in_group("bots"):
+		bot.ai_enabled = false
+	var map := level.get_world_3d().navigation_map
+	var arrival: Vector3 = level.plan.cell_centre(level.plan.rooms[1].origin)  # Not the origin: an empty map answers that.
+	for i in 120:  # Until the navigation map has the baked floor in it.
+		await physics_frame
+		if NavigationServer3D.map_get_iteration_id(map) > 0 and NavigationServer3D.map_get_closest_point(map, arrival).distance_to(arrival) < 1.0:
+			break
+	return {"level": level, "usec": usec, "bots": placed}
+
+
+func _free_level(level: Node) -> void:
+	level.queue_free()
+	await process_frame
+	await process_frame
+
+
+## What every container on the level holds: {name: [item ids]} (the loot as rolled at the start).
+func _contents(level: Node) -> Dictionary:
+	var result := {}
+	for box in level.find_children("Box_*", "Node3D", true, false):
+		if box.grid:
+			result[str(box.name)] = box.grid.all_items().map(func(it: RefCounted) -> String: return it.data.id)
+	return result
+
+
+func _bots(level: Node) -> Array:
+	return level.get_tree().get_nodes_in_group("bots").map(func(bot: Node3D) -> String: return "%s %.2f %.2f" % [bot.name, bot.global_position.x, bot.global_position.z])
+
+
+## True if the navigation mesh has a path from `from` to `to` that ends there.
+func _path(level: Node3D, from: Vector3, to: Vector3) -> bool:
+	var map := level.get_world_3d().navigation_map
+	var start := NavigationServer3D.map_get_closest_point(map, from)
+	var end := NavigationServer3D.map_get_closest_point(map, to)
+	if start.distance_to(from) > 0.8 or end.distance_to(to) > 0.8:
+		return false
+	var path := NavigationServer3D.map_get_path(map, start, end, true)
+	return not path.is_empty() and path[path.size() - 1].distance_to(end) < 0.3
+
+
+func _built() -> void:
+	section("A built floor")
+	var made := await _build_level(42, 4)
+	var level: Node3D = made.level
+	var plan: RefCounted = level.plan
+	print(plan.to_text())
+	check(level.rooms.size() == plan.rooms.size(), "a FloorRoom for each of the %d rooms" % plan.rooms.size())
+	var doors := level.get_node("Doors").get_children()
+	var walls := level.find_children("SecretWall*", "StaticBody3D", true, false)
+	var plain: int = plan.doors.filter(func(door: Dictionary) -> bool: return door.kind != "secret").size()
+	check(doors.size() == plain and walls.size() == plan.doors.size() - plain, "a door for each connection (%d) and a cracked wall for each Secret room (%d)" % [doors.size(), walls.size()])
+	check(level.get_node("Raid").map_id == str(plan.tier.map) and gs.raid.map == str(plan.tier.map), "the raid runs as the tier's map (%s)" % plan.tier.map)
+	var arrival: Node3D = level.find_child("Arrival", true, false)
+	var player: Node3D = level.get_node("Player")
+	check(arrival != null and level.rooms[plan.start].contains(arrival.global_position), "the arrival point is in the Start room")
+	check(player.global_position.distance_to(arrival.global_position) < 0.5, "you arrive there")
+	# The navigation mesh: through every doorway, and up to locked doors and cracked walls from both sides.
+	var through := true
+	for link: Dictionary in level.builder.links:
+		var door: Dictionary = plan.doors[plan.doors.map(func(d: Dictionary) -> Vector2i: return Vector2i(d.rooms[0], d.rooms[1])).find(Vector2i(link.rooms[0], link.rooms[1]))]
+		var a_centre: Vector3 = plan.cell_centre(door.cells[0])
+		var b_centre: Vector3 = plan.cell_centre(door.cells[1])
+		var dir: Vector3 = (b_centre - a_centre).normalized()
+		var ok := false
+		if link.kind == "door":
+			ok = _path(level, a_centre, b_centre)
+		else:
+			ok = _path(level, a_centre, a_centre + dir * 4.0) and _path(level, b_centre, link.at) and not _path(level, a_centre, b_centre)
+		if not ok:
+			print("    no way through link %s (%s)" % [link.rooms, link.kind])
+		through = through and ok
+	check(through, "the navigation mesh joins every pair of rooms through their doorway; locked doors and cracked walls are shut to the AI, reachable from both sides")
+	var reach := true
+	var start_centre: Vector3 = plan.cell_centre(plan.rooms[plan.start].origin)
+	var open_reach: Dictionary = {}
+	for room: Dictionary in plan.rooms:
+		if room.type in ["locked", "secret"]:
+			continue
+		for at: Vector2i in room.cells:
+			var ok := _path(level, start_centre, plan.cell_centre(at))
+			reach = reach and ok
+			if not ok:
+				print("    room %d cell %s unreachable" % [room.id, at])
+	check(reach, "every cell of every room but the Locked and Secret ones is reachable from Start on the navigation mesh")
+	# Locked door.
+	var locked: Array = doors.filter(func(door: Node) -> bool: return door.locked)
+	if check(not locked.is_empty(), "floor 4 has a Locked Key Room"):
+		var door: Node = locked[0]
+		check(door.key_id == str(plan.tier.key) and door.show_key, "its door needs the tier's key (%s) and shows it" % door.key_id)
+		door._viewer = level.get_node("Player")
+		check("Locked: needs the" in door.interact_text(), "walking up to it says which key: \"%s\"" % door.interact_text())
+		var label: Node = door.find_child("*", false, false)
+		var shows := door.get_children().any(func(child: Node) -> bool: return child is Label3D and "NEEDS" in child.text)
+		check(shows, "a label over the doorway names the key")
+	# The combat lock.
+	var combat: Array = level.rooms.filter(func(room: Node) -> bool: return room.type() == "combat" and not room.enemies_alive().is_empty())
+	if check(not combat.is_empty(), "a Combat room with enemies"):
+		var room: Node = combat[0]
+		var held_doors: Array = room.doors.filter(func(door: Node) -> bool: return not door.locked)
+		player.global_position = plan.cell_centre(room.room.origin) + Vector3(0, 0.1, 0)
+		for bot in room.enemies_alive():
+			bot.global_position = plan.cell_centre(room.room.origin) + Vector3(2.5, 0.1, 2.5)
+		await wait(0.5)
+		check(room.is_locked and held_doors.all(func(door: Node) -> bool: return door.held_reason != "" and not door.is_open), "walking into it locks its doors")
+		door_interact_check(held_doors[0], player)
+		for bot in room.enemies_alive():
+			bot.die()
+		await wait(0.5)
+		check(not room.is_locked and room.cleared and held_doors.all(func(door: Node) -> bool: return door.held_reason == "" and door.is_open), "every enemy dead: the doors swing open and the room is cleared")
+	# The secret wall.
+	if check(not walls.is_empty(), "this floor has a Secret room behind a cracked wall"):
+		var wall: Node = walls[0]
+		check(wall.get_children().filter(func(child: Node) -> bool: return child is MeshInstance3D).size() >= 10, "the wall shows cracks")
+		var origin: Vector3 = wall.global_position + Vector3(0, 0.0, 0)
+		var into: Vector3 = Vector3.ZERO
+		for link: Dictionary in level.builder.links:
+			if link.node == wall:
+				into = Vector3(link.at.x - wall.global_position.x, 0.0, link.at.z - wall.global_position.z).normalized()
+		var from: Vector3 = wall.global_position - into * 3.0
+		from.y = 1.2
+		var projectiles: Node = root.get_node("Projectiles")
+		projectiles.fire(player, from, into, db.get_item("ammo_762x39_ps"), from)
+		await wait(0.3)
+		check(wall.damage_taken > 0.0 and not wall.is_broken, "a round that strikes it damages it (%.0f of %.0f)" % [wall.damage_taken, wall.health])
+		var load_script: GDScript = load("res://scripts/world/secret_wall.gd")
+		load_script.blast(level.get_tree(), wall.global_position + into * -1.5, 7.0, 140.0)
+		check(wall.damage_taken > 100.0, "a grenade blast beside it damages it")
+		wall.take_damage(wall.health)
+		await physics_frame
+		check(wall.is_broken and wall.collision_layer == 0, "enough damage breaks it: nothing stops you going through")
+	# The sealed stairs and the post-boss extract.
+	var exit: Node = level.builder.floor_exit
+	var boss_spawn: Node = level.builder.boss_spawn
+	check(exit != null and exit.has_stairs and level.rooms[plan.boss].contains(exit.global_position), "the stairs stand in the Boss room")
+	check(boss_spawn.boss != null and boss_spawn.guards.size() == int(plan.boss_room().guards), "the boss is always there, with the floor's %d guards" % plan.boss_room().guards)
+	var boss_extract: Node = exit.extract
+	check(not exit.is_open and boss_extract.dormant and not boss_extract.available, "sealed, and the post-boss extract not there, while the boss lives")
+	exit.found = true
+	check(exit.compass_mark().get("kind", "") == "stairs", "once found the stairs are on the compass")
+	boss_spawn.boss.die()
+	await wait(0.4)
+	check(not exit.is_open, "the guards still guard it after the boss falls")
+	for guard in boss_spawn.guards:
+		guard.die()
+	await wait(0.4)
+	check(exit.is_open and boss_extract.available and not boss_extract.dormant, "boss and guards dead: the stairs open and the extract beside them wakes")
+	check(exit.global_position.distance_to(boss_extract.global_position) < 8.0, "the extract is next to the stairs")
+	var asked := []
+	exit.descend_requested.connect(func(who: Node) -> void: asked.append(who))
+	exit.interact(player)
+	check(asked.size() == 1, "F at the open stairs asks to go down (the run flow takes it from there)")
+	# Extract zones by kind.
+	var kinds_ok := true
+	for room: Dictionary in plan.rooms:
+		if room.extract in ["", "boss"]:
+			continue
+		var zones: Array = level.rooms[room.id].extracts
+		var zone: Node = zones[0] if not zones.is_empty() else null
+		if zone == null:
+			kinds_ok = false
+			continue
+		match str(room.condition.get("kind", "")):
+			"pay":
+				kinds_ok = kinds_ok and zone.kind == "conditional" and zone.price == int(room.condition.price)
+			"item":
+				kinds_ok = kinds_ok and zone.required_item == str(room.condition.item) and zone.consumes_item
+			"power":
+				kinds_ok = kinds_ok and zone.needs_power and level.find_children("PowerSwitch*", "Node3D", true, false).size() == 1
+			_:
+				kinds_ok = kinds_ok and zone.kind == "always"
+		kinds_ok = kinds_ok and not zone.found
+	check(kinds_ok, "every extraction room has its extract zone, by kind, unfound until its room is seen")
+	# Seen rooms, the minimap and the floor map.
+	var minimap: Node = level.minimap
+	check(minimap != null and minimap.is_inside_tree() and minimap.follow, "the minimap sits in the HUD")
+	await _free_level(level)
+
+
+func door_interact_check(door: Node, player: Node) -> void:
+	var said := []
+	player.action_blocked.connect(func(text: String) -> void: said.append(text))
+	door.interact(player)
+	check(not door.is_open and said.size() == 1 and "clear the room" in said[0], "a held door won't open: \"%s\"" % [said])
+
+
+func _budget() -> void:
+	section("Seeds, the maps and the time budget")
+	var first := await _build_level(7, 2)
+	var contents: Dictionary = _contents(first.level)
+	var bots: Array = first.bots
+	var rooms: Array = first.level.rooms
+	var start: Node = rooms[first.level.plan.start]
+	var player: Node3D = first.level.get_node("Player")
+	await wait(0.3)
+	check(start.seen and start.visited and rooms.filter(func(room: Node) -> bool: return room.seen).size() == 1, "at the start only the Start room is seen")
+	var next_id: int = first.level.plan.neighbours(first.level.plan.start)[0]
+	var link: Dictionary = first.level.builder.links.filter(func(l: Dictionary) -> bool: return first.level.plan.start in l.rooms and next_id in l.rooms)[0]
+	player.global_position = link.at + (first.level.plan.cell_centre(first.level.plan.rooms[first.level.plan.start].origin) - link.at).normalized() * 2.0
+	await wait(0.4)
+	check(not rooms[next_id].seen, "a closed door hides the next room")
+	if link.node.has_method("set_open"):
+		link.node.set_open(true)
+	await wait(0.4)
+	check(rooms[next_id].seen and not rooms[next_id].visited, "through an open doorway you see into it (on the maps, not yet visited)")
+	var map: Node = first.level.minimap
+	check(map.seen_rooms().size() == 2, "the minimap draws the rooms you've seen")
+	first.level.toggle_map()
+	var overlay: Node = first.level.get_node_or_null("MapOverlay")
+	check(overlay != null and overlay.map != null and not overlay.map.follow, "the Map button opens the full-floor map, no map item needed")
+	first.level.toggle_map()
+	await process_frame
+	check(first.level.get_node_or_null("MapOverlay") == null, "and closes it")
+	await _free_level(first.level)
+	var again := await _build_level(7, 2)
+	check(_contents(again.level) == contents and not contents.is_empty(), "the same seed and floor fill every container the same (%d containers)" % contents.size())
+	check(again.bots == bots and not bots.is_empty(), "and put the same enemies in the same places (%d)" % bots.size())
+	await _free_level(again.level)
+	var other := await _build_level(8, 2)
+	check(_contents(other.level) != contents, "another seed rolls other loot")
+	await _free_level(other.level)
+	var slowest := 0
+	for floor_number in [1, 6, 12]:
+		var made := await _build_level(2024, floor_number)
+		var level: Node = made.level
+		slowest = maxi(slowest, int(made.usec))
+		print("    floor %d: %d rooms, built in %.0f ms (layout %.1f ms), bake and set-up %.0f ms, %.0f ms in all" % [floor_number,
+			level.plan.rooms.size(), level.generate_usec / 1000.0, level.plan.plan_usec / 1000.0, level.setup_usec / 1000.0, made.usec / 1000.0])
+		if floor_number == 12:
+			check(not level.builder.floor_exit.has_stairs and level.builder.floor_exit.extract != null, "floor 12 is the bottom: its boss room has only the extract")
+		await _free_level(level)
+	check(slowest < 1500000, "a floor is generated, built and baked in under 1.5 s (slowest %.0f ms)" % (slowest / 1000.0))
+	var asked: Dictionary = load("res://scripts/floors/floor_level.gd").cmdline_request(PackedStringArray(["--floor=5", "--seed=9"]))
+	check(asked == {"floor": 5, "seed": 9, "side": "pmc"}, "the command line asks for a debug floor: --floor=5 --seed=9")
+	check("Floor 5 (Pinewood), seed 9" in generator.plan(9, 5).to_text(), "and its room layout prints as text")
+	gs.raid = {}

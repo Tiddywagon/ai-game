@@ -55,10 +55,15 @@ static func kind_entry(id: String) -> Dictionary:
 ## Places the map `map_id`'s flippable cover (flip_cover.json maps) under `parent`, standing on the
 ## floor below each spot. A spot that overlaps a wall is skipped (with a warning). Returns them.
 static func spawn_for_map(parent: Node3D, map_id: String) -> Array[FlipCover]:
-	var placed: Array[FlipCover] = []
 	var spots: Variant = PmcAi.dict(data().get("maps")).get(map_id, [])
-	if not spots is Array:
-		return placed
+	return spawn_spots(parent, spots if spots is Array else [], map_id)
+
+
+## Places flippable cover at `spots` ({"kind", "at": [x, z], "yaw"}: flip_cover.json's placements, or a
+## generated floor's FlipTable / FlipCrate markers) under `parent`, as spawn_for_map() does; `label` names
+## them in warnings.
+static func spawn_spots(parent: Node3D, spots: Array, label: String) -> Array[FlipCover]:
+	var placed: Array[FlipCover] = []
 	var space := parent.get_world_3d().direct_space_state
 	for spot: Variant in spots:
 		var entry := PmcAi.dict(spot)
@@ -78,7 +83,7 @@ static func spawn_for_map(parent: Node3D, map_id: String) -> Array[FlipCover]:
 		probe.transform = Transform3D(basis, position + Vector3.UP * (size.y / 2.0 + 0.05))
 		probe.collision_mask = Actor.WORLD_MASK
 		if not space.intersect_shape(probe, 1).is_empty():
-			push_warning("FlipCover: %s's %s at %s overlaps a wall; skipped" % [map_id, cover.kind, at])
+			push_warning("FlipCover: %s's %s at %s overlaps a wall; skipped" % [label, cover.kind, at])
 			cover.free()
 			continue
 		cover.transform = Transform3D(basis, position)

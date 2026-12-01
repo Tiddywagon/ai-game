@@ -11,7 +11,9 @@ extends Node3D
 ## keep them in the raid; if the boss falls a guard leads the rest. The boss is tougher
 ## (data/bots/boss.tres; guards: guard.tres), wears class 5-6 armor (guards 4-5) and always carries its
 ## unique and Epic or Legendary loot (BossTable.add_boss_loot()). Place it before the RaidController,
-## so the player's spawn keeps away from the squad.
+## so the player's spawn keeps away from the squad. A generated floor's boss room (DESIGN.md §5.6) has
+## the boss `always`, `guard_count` guards and health scaled by depth (`health_scale`, on the boss and
+## its guards), all from floors.json's scaling row; its rolls seeded by `spawn_seed`.
 
 const BOT_SCENE := preload("res://scenes/actors/bot.tscn")
 const BOSS_PROFILE := preload("res://data/bots/boss.tres")
@@ -19,6 +21,14 @@ const GUARD_PROFILE := preload("res://data/bots/guard.tres")
 
 ## The map whose boss this is ("": the raid's map).
 @export var map_id := ""
+## Always there (a floor's boss), whatever the chance.
+@export var always := false
+## How many guards (-1: rolled from the boss's entry).
+@export var guard_count := -1
+## Multiplies the boss's and guards' health.
+@export var health_scale := 1.0
+## Seeds its rolls when not 0 (a floor's: from the run's seed and the floor).
+@export var spawn_seed := 0
 
 ## This raid's boss and guards (null and empty if the boss didn't show), its entry, and the guaranteed
 ## loot it carries (its unique first).
@@ -37,13 +47,15 @@ func _ready() -> void:
 	if entry.is_empty():
 		return
 	var rng := RandomNumberGenerator.new()
-	if GameState.raid.has("seed"):
+	if spawn_seed != 0:
+		rng.seed = spawn_seed
+	elif GameState.raid.has("seed"):
 		rng.seed = hash([int(GameState.raid.seed), "boss", boss_map()])
 	else:
 		rng.randomize()
 	var roll := rng.randf()
 	var forced: Variant = GameState.raid.get("boss")
-	if (forced == null and roll < BossTable.chance(entry)) or (forced != null and bool(forced)):
+	if always or (forced == null and roll < BossTable.chance(entry)) or (forced != null and bool(forced)):
 		spawn(rng)
 
 
@@ -63,7 +75,9 @@ func spawn(rng: RandomNumberGenerator) -> Array[Bot]:
 	squad.append(boss)
 	var spots := haunt().slice(1)
 	var count := rng.randi_range(int(entry.guards[0]), int(entry.guards[1]))
-	if GameState.raid.has("guards"):  # Scouted by the hideout's Security (Hideout.scout()).
+	if guard_count >= 0:
+		count = guard_count
+	elif GameState.raid.has("guards"):  # Scouted by the hideout's Security (Hideout.scout()).
 		count = clampi(int(GameState.raid.guards), int(entry.guards[0]), int(entry.guards[1]))
 	for i in count:
 		var at: Vector3 = to_local(spots[i % spots.size()]) if not spots.is_empty() else Vector3(cos(TAU * i / count), 0, sin(TAU * i / count)) * 2.0
@@ -93,6 +107,9 @@ func haunt() -> PackedVector3Array:
 func _make(profile: BotProfile, title: String, kit: Inventory, at: Vector3) -> Bot:
 	var bot: Bot = BOT_SCENE.instantiate()
 	bot.name = "Boss"
+	if not is_equal_approx(health_scale, 1.0):
+		profile = profile.duplicate()
+		profile.health_multiplier *= health_scale
 	bot.profile = profile
 	bot.title = title
 	bot.inventory = kit

@@ -6,13 +6,16 @@ extends Node3D
 ## all it needs). A gunshot one of its Scavs hears brings the others nearby (Bot.same_zone()). Scav waves
 ## during the raid can spawn at its points too (RaidController.spawn_wave()). A player Scav's spawn points sit
 ## in these zones too (SpawnPoint, side Scav). Shown on the map item as a Scav area. Place zones before
-## the RaidController in the scene, so its spawn choice knows where the Scavs are.
+## the RaidController in the scene, so its spawn choice knows where the Scavs are. A generated floor's
+## rooms have zones of their own (DESIGN.md §5.6), seeded by `spawn_seed`.
 
 const BOT_SCENE := preload("res://scenes/actors/bot.tscn")
 
 @export var zone_name := "Scav zone"
 @export_range(0, 12) var count := 2
 @export var profile: BotProfile = preload("res://data/bots/scav.tres")
+## Seeds where its Scavs start when not 0 (a floor's room: from the run's seed, the floor and the room).
+@export var spawn_seed := 0
 
 ## The Scavs spawned this raid.
 var spawned: Array[Bot] = []
@@ -27,7 +30,9 @@ func _ready() -> void:
 	if points.is_empty() or count <= 0:
 		return
 	var rng := RandomNumberGenerator.new()
-	if GameState.raid.has("seed"):
+	if spawn_seed != 0:
+		rng.seed = spawn_seed
+	elif GameState.raid.has("seed"):
 		rng.seed = int(GameState.raid.seed) + hash(name)
 	else:
 		rng.randomize()

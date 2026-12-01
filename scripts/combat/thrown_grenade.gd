@@ -101,8 +101,10 @@ func _shake_player(at: Vector3) -> void:
 		CombatFx.shake(tuning.explosion_shake * share)
 
 
-## Everyone within the radius in the open takes damage, falling off with distance.
+## Everyone within the radius in the open takes damage, falling off with distance (and a generated
+## floor's cracked walls: SecretWall).
 func _blast(at: Vector3) -> void:
+	SecretWall.blast(get_tree(), at, radius, damage)
 	var space := get_world_3d().direct_space_state
 	for node in get_tree().get_nodes_in_group("actors"):
 		var actor := node as Actor

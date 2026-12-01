@@ -7,7 +7,9 @@ extends Control
 ## amber caret, and the heading reads under it ("NE 047"). Markers along the
 ## strip's bottom edge: the tracked quests' objectives on this map (an amber diamond) and the extracts you
 ## know (a square in the extract's state colour: open, needs something, closed; one you haven't found is
-## left off, as on the extract list). There is no squad or placed marker in the game to show. A marker
+## left off, as on the extract list; on a generated floor, those whose room you've seen), and on a
+## generated floor the stairs or elevator down once you've seen the boss room (a triangle pointing
+## down, grey while sealed: FloorExit). There is no squad or placed marker in the game to show. A marker
 ## behind you sits at the strip's nearer edge as an arrow. Heading every frame, markers every
 ## MARKER_INTERVAL seconds; it redraws only when either changes.
 
@@ -100,9 +102,15 @@ func refresh_markers() -> void:
 				if not place.is_empty():
 					_add("quest", place.position, UiTheme.AMBER, QuestLog.title(quest))
 	for zone in raid.available_extracts():
+		if not zone.found:
+			continue  # A generated floor's extract you haven't seen yet.
 		var state := zone.status_state(player)
 		if state != "unknown":
 			_add("extract", zone.global_position, ExtractZone.STATE_COLORS[state], zone.extract_name)
+	for node in get_tree().get_nodes_in_group("compass_marks"):  # The stairs down, once found (FloorExit).
+		var mark: Dictionary = node.compass_mark()
+		if not mark.is_empty():
+			_add(str(mark.kind), mark.at, mark.color, str(mark.name))
 
 
 func _add(kind: String, at: Vector3, color: Color, label: String) -> void:
@@ -161,6 +169,8 @@ func _draw_marker(marker: Dictionary) -> void:
 	var shape: PackedVector2Array
 	if marker.kind == "quest":
 		shape = PackedVector2Array([Vector2(x, y - 7.0), Vector2(x + 7.0, y), Vector2(x, y + 7.0), Vector2(x - 7.0, y)])
+	elif marker.kind == "stairs":
+		shape = PackedVector2Array([Vector2(x - 7.0, y - 5.5), Vector2(x + 7.0, y - 5.5), Vector2(x, y + 6.5)])
 	else:
 		shape = PackedVector2Array([Vector2(x - 5.5, y - 5.5), Vector2(x + 5.5, y - 5.5), Vector2(x + 5.5, y + 5.5), Vector2(x - 5.5, y + 5.5)])
 	var outline := shape.duplicate()

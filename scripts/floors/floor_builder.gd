@@ -1,0 +1,577 @@
+class_name FloorBuilder
+extends RefCounted
+## Builds a FloorPlan into a level from world nodes (DESIGN.md §5.6): for each room its floor, its outer
+## walls (in the theme's colour) with a doorway on every edge it has a door on, its template scene (the
+## gray-box cover takes the theme's tint) and what its markers stand for; between rooms a short corridor
+## with a Door (a locked one for a Locked Key Room, showing its key) or, for a Secret room, a SecretWall
+## where the doorway would be. Markers: the Start room's arrival (SpawnPoint "Arrival"), containers
+## (LootBox) and loose loot (LootPickup) with seeds from (seed, floor, room, marker), lights, the theme's
+## props, flippable cover spots (placed after the bake), Supply crates, the Treasure chest, the Challenge
+## plate and its sealed reward chest, the Wandering Trader's stand, the Boss room's BossSpawn (always
+## there, guards and health by depth), stairs or elevator (FloorExit) and dormant post-boss extract, the
+## extraction rooms' ExtractZones by kind, the power switch, the rooms' Scav and guard zones (ScavZone,
+## seeded) and AI PMC starts (SpawnPoint, side PMC). Each room gets a FloorRoom node.
+## The level must have Navigation/Geometry, Navigation/Loot, Doors and Rooms nodes (maps/floor.tscn):
+## everything solid goes under Navigation so the runtime bake walks round it.
+
+const SCAV_PROFILE := preload("res://data/bots/scav.tres")
+const GUARD_PROFILE := preload("res://data/bots/guard.tres")
+const GRID_TEXTURE := preload("res://assets/textures/prototype_grid.png")
+const CONTAINERS := "res://data/loot_tables/containers/%s.tres"
+## What a Supply room's crates are (food, ammo, meds), in turn; and the Treasure and Challenge chests.
+const SUPPLY_CONTAINERS: Array[String] = ["fridge", "weapon_box", "medical_crate"]
+const CHEST_CONTAINER := "safe"
+const REWARD_CONTAINER := "weapon_box"
+const LIGHT_HEIGHT := 2.6
+const LIGHT_RANGE := 9.0
+
+var plan: FloorPlan
+var rooms: Array[FloorRoom] = []
+## A connection: {"node": Door or SecretWall, "kind", "rooms": [a, b], "at": the doorway's middle}.
+var links: Array[Dictionary] = []
+## Flippable cover to place after the bake: {"kind", "at": [x, z], "yaw"}.
+var flip_spots: Array = []
+var arrival: SpawnPoint
+var floor_exit: FloorExit
+var boss_spawn: BossSpawn
+var extracts: Array[ExtractZone] = []
+var build_usec := 0
+
+var _look := {}
+var _wall_color := Color.GRAY
+var _half_in := 5.0
+var _thick := 0.4
+var _door_width := 1.8
+var _wall_height := 3.0
+var _geometry: Node3D
+var _loot: Node3D
+var _doors: Node3D
+var _content: Node3D
+
+
+func _init(floor_plan: FloorPlan) -> void:
+	plan = floor_plan
+
+
+## Builds the floor into `level`. Returns self.
+func build(level: Node3D) -> FloorBuilder:
+	var started := Time.get_ticks_usec()
+	_geometry = _node(level, "Navigation/Geometry")
+	_loot = _node(level, "Navigation/Loot")
+	_doors = _node(level, "Doors")
+	_content = _node(level, "Rooms")
+	_look = FloorConfig.look(plan.theme)
+	_wall_color = FloorConfig.color(plan.theme, "wall")
+	var grid := FloorConfig.grid()
+	_thick = PmcAi.number(grid, "wall_thickness", 0.4)
+	_half_in = plan.cell / 2.0 - PmcAi.number(grid, "inset", 1.0)
+	_door_width = PmcAi.number(grid, "door_width", 1.8)
+	_wall_height = PmcAi.number(_look, "wall_height", 3.0)
+	_backdrop()
+	for room in plan.rooms:
+		_build_room(room)
+	for door in plan.doors:
+		_build_link(door)
+	build_usec = Time.get_ticks_usec() - started
+	return self
+
+
+## A seed for one roll of this floor: (run seed, floor, parts...), never 0.
+func seed_of(parts: Array) -> int:
+	return maxi(hash([plan.run_seed, plan.floor_number] + parts) & 0x7FFFFFFF, 1)
+
+
+static func _node(level: Node3D, path: String) -> Node3D:
+	var found := level.get_node_or_null(path) as Node3D
+	if found:
+		return found
+	var parent := level if path.get_base_dir() == "" else _node(level, path.get_base_dir())
+	var made := Node3D.new()
+	made.name = path.get_file()
+	parent.add_child(made)
+	return made
+
+
+## A dark ground under the whole floor (only seen between rooms; nothing stands on it).
+func _backdrop() -> void:
+	var rect := plan.grid_rect()
+	var mesh := MeshInstance3D.new()
+	mesh.name = "Backdrop"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(rect.size.x * plan.cell + 40.0, rect.size.y * plan.cell + 40.0)
+	mesh.mesh = plane
+	mesh.material_override = _material(FloorConfig.color(plan.theme, "background").darkened(0.2), false)
+	mesh.position = Vector3((rect.position.x + rect.size.x / 2.0 - 0.5) * plan.cell, -0.3, (rect.position.y + rect.size.y / 2.0 - 0.5) * plan.cell)
+	_content.add_child(mesh)
+
+
+func _build_room(room: Dictionary) -> void:
+	var node := FloorRoom.new()
+	node.name = "Room%d_%s" % [room.id, room.type]
+	node.room = room
+	node.cell_size = plan.cell
+	node.half_inside = _half_in - _thick / 2.0
+	node.position = plan.cell_centre(room.origin)
+	_content.add_child(node)
+	rooms.append(node)
+	var floor_color := FloorConfig.color(plan.theme, "floor")
+	var cells: Array = room.cells
+	for at: Vector2i in cells:
+		var centre := plan.cell_centre(at)
+		var east := plan.cell / 2.0 if cells.has(at + Vector2i(1, 0)) else _half_in + _thick / 2.0
+		var west := plan.cell / 2.0 if cells.has(at + Vector2i(-1, 0)) else _half_in + _thick / 2.0
+		var south := plan.cell / 2.0 if cells.has(at + Vector2i(0, 1)) else _half_in + _thick / 2.0
+		var north := plan.cell / 2.0 if cells.has(at + Vector2i(0, -1)) else _half_in + _thick / 2.0
+		_slab("Floor%d_%d_%d" % [room.id, at.x, at.y], centre + Vector3((east - west) / 2.0, 0, (south - north) / 2.0),
+			Vector2(east + west, south + north), floor_color)
+		for side: String in RoomTemplate.SIDES:
+			if not cells.has(at + RoomTemplate.SIDES[side]):
+				_outer_wall(room, at, side)
+	var template := load(room.template) as PackedScene if room.template != "" else null
+	if template == null:
+		return
+	var scene := template.instantiate() as RoomTemplate
+	scene.name = "Template%d" % room.id
+	scene.position = plan.cell_centre(room.origin)
+	for box in scene.find_children("*", "CoverBox", true, false):
+		box.tint = CoverBox.COLORS[box.cover_material].lerp(_wall_color, 0.45)
+	_geometry.add_child(scene)
+	_markers(room, node, scene)
+
+
+## The outer wall of cell `at` on `side`: along the edge, its ends meeting the walls round the corner,
+## with a doorway gap in the middle if a door or the secret wall goes there.
+func _outer_wall(room: Dictionary, at: Vector2i, side: String) -> void:
+	var step: Vector2i = RoomTemplate.SIDES[side]
+	var along := Vector2i(absi(step.y), absi(step.x))  # Unit vector along the wall.
+	var cells: Array = room.cells
+	var reach := _half_in + _thick / 2.0
+	var low := -(plan.cell - _half_in + _thick / 2.0) if cells.has(at - along) else -reach
+	var high := (plan.cell - _half_in + _thick / 2.0) if cells.has(at + along) else reach
+	var gap := _has_gap(room, at, side)
+	var pieces: Array = [[low, -_door_width / 2.0], [_door_width / 2.0, high]] if gap else [[low, high]]
+	var centre := plan.cell_centre(at) + Vector3(step.x, 0, step.y) * _half_in
+	for piece: Array in pieces:
+		var length := float(piece[1]) - float(piece[0])
+		var mid := (float(piece[0]) + float(piece[1])) / 2.0
+		var offset := Vector3(along.x, 0, along.y) * mid
+		var size := Vector3(length if along.x == 1 else _thick, _wall_height, _thick if along.x == 1 else length)
+		_wall("Wall%d_%d_%d_%s_%d" % [room.id, at.x, at.y, side, pieces.find(piece)], centre + offset, size, _wall_color)
+	if bool(_look.get("outdoor", false)):
+		_tree_line(centre, along, low, high, gap)
+
+
+## True if a door or a secret wall sits on cell `at`'s `side`.
+func _has_gap(room: Dictionary, at: Vector2i, side: String) -> bool:
+	var other: Vector2i = at + RoomTemplate.SIDES[side]
+	for door_id: int in room.doors:
+		var door := plan.doors[door_id]
+		if (door.cells[0] == at and door.cells[1] == other) or (door.cells[1] == at and door.cells[0] == other):
+			return true
+	return false
+
+
+## Tree crowns along an outdoor theme's wall (they only look like a forest edge).
+func _tree_line(centre: Vector3, along: Vector2i, low: float, high: float, gap: bool) -> void:
+	var at := low + 1.0
+	var crown := FloorConfig.color(plan.theme, "wall").darkened(0.15)
+	while at < high - 0.5:
+		if not gap or absf(at) > _door_width / 2.0 + 0.8:
+			var tree := MeshInstance3D.new()
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0.0
+			cone.bottom_radius = 1.0 + 0.25 * (int(absf(at) * 3.0) % 3)
+			cone.height = 2.4
+			tree.mesh = cone
+			tree.material_override = _material(crown.lightened(0.06 * (int(absf(at)) % 3)), false)
+			tree.position = centre + Vector3(along.x, 0, along.y) * at + Vector3.UP * (_wall_height + 1.0)
+			_content.add_child(tree)
+		at += 2.2
+
+
+## What the template's markers stand for, in this room.
+func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
+	var type: String = room.type
+	var enemy_points: Array[Vector3] = []
+	var count := {}
+	var has_light := false
+	for marker in scene.find_children("*", "Marker3D", true, false):
+		var kind := RoomTemplate.marker_kind(str(marker.name))
+		var xform: Transform3D = scene.transform * (marker as Node3D).transform
+		var index := int(count.get(kind, 0))
+		count[kind] = index + 1
+		match kind:
+			"Spawn":
+				if type == "start" and arrival == null:
+					arrival = SpawnPoint.new()
+					arrival.name = "Arrival"
+					arrival.transform = xform
+					_content.add_child(arrival)
+			"Enemy":
+				enemy_points.append(xform.origin)
+			"Container":
+				_container(RoomTemplate.container_path(str(marker.name)), xform, ["container", room.id, index])
+			"Loose":
+				var pickup := LootPickup.new()
+				pickup.name = "Loose%d_%d" % [room.id, index]
+				pickup.loot_seed = seed_of(["loose", room.id, index])
+				pickup.transform = xform
+				_content.add_child(pickup)
+			"Light":
+				has_light = true
+				_light(xform.origin)
+			"Prop":
+				_prop(xform, room.id, index)
+			"FlipTable", "FlipCrate":
+				flip_spots.append({"kind": "table" if kind == "FlipTable" else "crate", "at": [xform.origin.x, xform.origin.z],
+					"yaw": rad_to_deg(xform.basis.get_euler().y)})
+			"Supply":
+				if type == "supply":
+					_container(CONTAINERS % SUPPLY_CONTAINERS[index % SUPPLY_CONTAINERS.size()], xform, ["supply", room.id, index])
+					_spot(node, kind, xform.origin)
+			"Chest":
+				if type == "treasure":
+					_container(CONTAINERS % CHEST_CONTAINER, xform, ["chest", room.id])
+					_spot(node, kind, xform.origin)
+				elif type == "challenge":
+					var reward := _container(CONTAINERS % REWARD_CONTAINER, xform, ["reward", room.id])
+					reward.sealed = true  # Opens when the challenge is beaten (E19c).
+					_spot(node, kind, xform.origin)
+			"Trader":
+				if type == "trader":
+					_trader_stand(xform)
+					_spot(node, kind, xform.origin)
+			"Plate":
+				if type == "challenge":
+					_plate(xform.origin)
+					_spot(node, kind, xform.origin)
+			"Boss":
+				if type == "boss":
+					_boss(room, node, scene, xform)
+			"Stairs":
+				if type == "boss":
+					_stairs(xform)
+					node.floor_exit = floor_exit
+			"BossExtract":
+				if type == "boss":
+					var zone := _extract(room, node, xform.origin, {"name": "Way out", "type": "always"})
+					zone.dormant = true
+					zone.visible = false
+					zone.monitoring = false
+					if floor_exit:
+						floor_exit.extract = zone
+			"Extract":
+				if room.extract in ["always", "conditional", "hidden"] and not node.extracts.any(func(zone: ExtractZone) -> bool: return not zone.dormant):
+					_extract(room, node, xform.origin, _extract_rules(room, scene))
+			"PowerSwitch":
+				if room.power_switch:
+					_power_switch(xform)
+	if room.extract in ["always", "conditional", "hidden"] and node.extracts.is_empty():
+		_extract(room, node, plan.room_centre(room.id), _extract_rules(room, scene))
+	if room.power_switch and not count.has("PowerSwitch"):
+		_power_switch(Transform3D(Basis.IDENTITY, plan.cell_centre(room.origin) + Vector3(-1.3, 0, -_half_in + _thick / 2.0 + 0.15)))
+	if not has_light:
+		for at: Vector2i in room.cells:
+			_light(plan.cell_centre(at))
+	if enemy_points.is_empty():
+		enemy_points.append(plan.room_centre(room.id))
+	if int(room.enemies) > 0:
+		node.zones.append(_zone(room, "Scavs", SCAV_PROFILE, int(room.enemies), enemy_points))
+	if int(room.guards) > 0 and type != "boss":
+		node.zones.append(_zone(room, "Guards", GUARD_PROFILE, int(room.guards), enemy_points))
+	if room.pmc_spawn:
+		var start := SpawnPoint.new()
+		start.name = "PmcStart%d" % room.id
+		start.side = "PMC"
+		start.position = enemy_points[0]
+		_content.add_child(start)
+
+
+func _spot(node: FloorRoom, kind: String, at: Vector3) -> void:
+	if not node.spots.has(kind):
+		node.spots[kind] = []
+	node.spots[kind].append(at)
+
+
+func _container(path: String, xform: Transform3D, seed_parts: Array) -> LootBox:
+	var box := LootBox.new()
+	box.name = "Box_%s" % "_".join(seed_parts.map(func(part: Variant) -> String: return str(part)))
+	box.container = load(path) as LootContainer
+	box.loot_seed = seed_of(seed_parts)
+	box.transform = xform
+	_loot.add_child(box)
+	return box
+
+
+func _light(at: Vector3) -> void:
+	var light := OmniLight3D.new()
+	light.light_color = FloorConfig.color(plan.theme, "light", Color.WHITE)
+	light.light_energy = PmcAi.number(_look, "light_energy", 1.2)
+	light.omni_range = LIGHT_RANGE
+	light.position = at + Vector3.UP * LIGHT_HEIGHT
+	_content.add_child(light)
+
+
+## One of the theme's props at a Prop marker, picked by the floor's seed.
+func _prop(xform: Transform3D, room_id: int, index: int) -> void:
+	var props: Array = _look.get("props", [])
+	if props.is_empty():
+		return
+	var entry := PmcAi.dict(props[seed_of(["prop", room_id, index]) % props.size()])
+	var size_list: Array = entry.get("size", [1, 1, 1])
+	var size := Vector3(float(size_list[0]), float(size_list[1]), float(size_list[2]))
+	var colors: Array = entry.get("color", [0.5, 0.5, 0.5])
+	var color := Color(float(colors[0]), float(colors[1]), float(colors[2]))
+	if str(entry.get("shape", "box")) == "box":
+		var box := CoverBox.new()
+		box.name = "Prop%d_%d" % [room_id, index]
+		box.size = size
+		box.cover_material = CoverBox.CoverMaterial.METAL if size.y > 1.4 else CoverBox.CoverMaterial.WOOD
+		box.tint = color
+		box.transform = Transform3D(xform.basis, xform.origin + Vector3.UP * size.y / 2.0)
+		_geometry.add_child(box)
+		return
+	var body := StaticBody3D.new()
+	body.name = "Prop%d_%d" % [room_id, index]
+	body.set_meta("cover_material", CoverBox.CoverMaterial.METAL)
+	var shape := CollisionShape3D.new()
+	var cylinder := CylinderShape3D.new()
+	cylinder.radius = size.x / 2.0
+	cylinder.height = size.y
+	shape.shape = cylinder
+	body.add_child(shape)
+	var mesh := MeshInstance3D.new()
+	var cylinder_mesh := CylinderMesh.new()
+	cylinder_mesh.top_radius = size.x / 2.0
+	cylinder_mesh.bottom_radius = size.x / 2.0
+	cylinder_mesh.height = size.y
+	mesh.mesh = cylinder_mesh
+	mesh.material_override = _material(color, false)
+	body.add_child(mesh)
+	body.position = xform.origin + Vector3.UP * size.y / 2.0
+	_geometry.add_child(body)
+
+
+## A placeholder stand where the Wandering Trader will stand (E19c): a counter figure and a sign.
+func _trader_stand(xform: Transform3D) -> void:
+	var stand := Node3D.new()
+	stand.name = "TraderStand"
+	stand.transform = xform
+	var figure := MeshInstance3D.new()
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.35
+	capsule.height = 1.7
+	figure.mesh = capsule
+	figure.position.y = 0.85
+	figure.material_override = _material(FloorConfig.color(plan.theme, "accent"), false)
+	stand.add_child(figure)
+	var sign := Label3D.new()
+	sign.text = "WANDERING TRADER"
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign.font_size = 36
+	sign.pixel_size = 0.01
+	sign.outline_size = 8
+	sign.position.y = 2.3
+	stand.add_child(sign)
+	_content.add_child(stand)
+
+
+## The Challenge room's plate: a flat ring you step on.
+func _plate(at: Vector3) -> void:
+	var plate := MeshInstance3D.new()
+	plate.name = "ChallengePlate"
+	var disc := CylinderMesh.new()
+	disc.top_radius = 1.0
+	disc.bottom_radius = 1.0
+	disc.height = 0.04
+	plate.mesh = disc
+	var material := _material(Color(0.9, 0.25, 0.2), false)
+	material.emission_enabled = true
+	material.emission = Color(0.9, 0.25, 0.2) * 0.4
+	plate.material_override = material
+	plate.position = at + Vector3.UP * 0.03
+	_content.add_child(plate)
+
+
+func _boss(room: Dictionary, node: FloorRoom, scene: RoomTemplate, xform: Transform3D) -> void:
+	boss_spawn = BossSpawn.new()
+	boss_spawn.name = "BossSpawn"
+	boss_spawn.map_id = str(plan.tier.get("boss_map", ""))
+	boss_spawn.always = true
+	boss_spawn.guard_count = int(room.guards)
+	boss_spawn.health_scale = PmcAi.number(plan.scaling, "boss_health", 1.0)
+	boss_spawn.spawn_seed = seed_of(["boss"])
+	boss_spawn.transform = xform
+	var index := 0
+	for marker in scene.find_children("Guard*", "Marker3D", true, false):
+		var haunt := Marker3D.new()
+		haunt.name = "Haunt%d" % (index + 1)
+		haunt.transform = xform.affine_inverse() * scene.transform * (marker as Node3D).transform
+		boss_spawn.add_child(haunt)
+		index += 1
+	_content.add_child(boss_spawn)
+	node.boss_spawn = boss_spawn
+
+
+func _stairs(xform: Transform3D) -> void:
+	floor_exit = FloorExit.new()
+	floor_exit.name = "FloorExit"
+	floor_exit.kind = str(plan.tier.get("exit", "stairs"))
+	floor_exit.has_stairs = plan.floor_number < FloorConfig.bottom()
+	floor_exit.next_floor = plan.floor_number + 1
+	floor_exit.required_item = str(FloorConfig.tier_of(plan.floor_number + 1).get("entry_item", "")) \
+		if FloorConfig.theme_of(plan.floor_number + 1) != plan.theme else ""
+	floor_exit.transform = xform
+	floor_exit.boss_spawn = boss_spawn
+	_geometry.add_child(floor_exit)
+
+
+## The extract rules of an extraction room (ExtractZone.configure()).
+func _extract_rules(room: Dictionary, scene: RoomTemplate) -> Dictionary:
+	var name := scene.display_name
+	match str(room.extract):
+		"hidden":
+			return {"name": "Hidden exit", "type": "always"}
+		"conditional":
+			var condition: Dictionary = room.condition
+			match str(condition.get("kind", "")):
+				"pay":
+					return {"name": "%s (paid)" % name, "type": "conditional", "price": int(condition.price)}
+				"item":
+					return {"name": "%s (supplies)" % name, "type": "conditional", "item": str(condition.item), "consumes": true}
+				"power":
+					return {"name": "%s (power)" % name, "type": "conditional", "power": true}
+	return {"name": name, "type": "always"}
+
+
+func _extract(room: Dictionary, node: FloorRoom, at: Vector3, rules: Dictionary) -> ExtractZone:
+	var zone := ExtractZone.new()
+	zone.name = "Extract%d_%d" % [room.id, node.extracts.size()]
+	zone.configure(rules)
+	zone.extract_name = str(rules.name)
+	zone.radius = PmcAi.number(FloorConfig.extraction(), "radius", 1.8)
+	zone.found = false
+	zone.position = at
+	_content.add_child(zone)
+	node.extracts.append(zone)
+	extracts.append(zone)
+	return zone
+
+
+func _power_switch(xform: Transform3D) -> void:
+	var switch := PowerSwitch.new()
+	switch.name = "PowerSwitch"
+	switch.switch_name = "Floor power switch"
+	switch.transform = xform
+	_content.add_child(switch)
+
+
+func _zone(room: Dictionary, label: String, profile: BotProfile, count: int, points: Array[Vector3]) -> ScavZone:
+	var zone := ScavZone.new()
+	zone.name = "Room%d_%s" % [room.id, label]
+	zone.zone_name = "%s %d" % [str(room.type).capitalize(), room.id]
+	zone.profile = profile
+	zone.count = count
+	zone.spawn_seed = seed_of([label, room.id])
+	for point in points:
+		var marker := Marker3D.new()
+		marker.position = point
+		zone.add_child(marker)
+	_content.add_child(zone)
+	return zone
+
+
+## A door (or the secret wall) and the corridor between two rooms.
+func _build_link(door: Dictionary) -> void:
+	var a: int = door.rooms[0]
+	var b: int = door.rooms[1]
+	var cell_a: Vector2i = door.cells[0]
+	var step: Vector2i = door.cells[1] - cell_a
+	var dir := Vector3(step.x, 0, step.y)
+	var across := Vector3(absf(dir.z), 0, absf(dir.x))
+	var at := plan.cell_centre(cell_a) + dir * _half_in
+	var middle := plan.cell_centre(cell_a) + dir * plan.cell / 2.0
+	var length := plan.cell - 2.0 * _half_in
+	var corridor_size := Vector2(_door_width + 2.0 * _thick, length + _thick) if step.y != 0 else Vector2(length + _thick, _door_width + 2.0 * _thick)
+	_slab("Corridor%d" % door.id, middle, corridor_size, FloorConfig.color(plan.theme, "corridor"))
+	for side in [-1.0, 1.0]:
+		var wall_size := Vector3(_thick, _wall_height, length - _thick) if step.y != 0 else Vector3(length - _thick, _wall_height, _thick)
+		_wall("CorridorWall%d_%d" % [door.id, int(side)], middle + across * side * (_door_width / 2.0 + _thick / 2.0), wall_size, _wall_color)
+	var basis := Basis(Vector3.UP.cross(dir), Vector3.UP, dir)
+	var node: Node3D
+	if door.kind == "secret":
+		var wall := SecretWall.new()
+		wall.name = "SecretWall%d" % door.id
+		wall.size = Vector3(_door_width + 0.02, _wall_height, _thick) if step.y != 0 else Vector3(_thick, _wall_height, _door_width + 0.02)
+		wall.tint = _wall_color
+		wall.health = PmcAi.number(FloorConfig.grid(), "secret_wall_health", 250.0)
+		wall.position = at + Vector3.UP * _wall_height / 2.0
+		_geometry.add_child(wall)
+		rooms[a].secret_wall = wall
+		rooms[b].secret_wall = wall
+		node = wall
+	else:
+		var gate := Door.new()
+		gate.name = "Door%d" % door.id
+		gate.width = _door_width
+		gate.cover_material = 2 if plan.theme in ["lab_zero", "megamall"] else 0
+		gate.transform = Transform3D(basis, at)
+		if door.kind == "locked":
+			gate.locked = true
+			gate.key_id = str(door.key)
+			gate.show_key = true
+			gate.door_name = "Locked door"
+		else:
+			gate.door_name = "Gate" if bool(_look.get("outdoor", false)) else "Door"
+		_doors.add_child(gate)
+		rooms[a].doors.append(gate)
+		rooms[b].doors.append(gate)
+		node = gate
+	links.append({"node": node, "kind": door.kind, "rooms": [a, b], "at": middle})
+
+
+## A walkable floor: a slab the navigation mesh is baked on (its top at 0) in `color`.
+func _slab(label: String, centre: Vector3, size: Vector2, color: Color) -> void:
+	var body := StaticBody3D.new()
+	body.name = label
+	body.position = centre + Vector3.DOWN * 0.25
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(size.x, 0.5, size.y)
+	shape.shape = box
+	body.add_child(shape)
+	var mesh := MeshInstance3D.new()
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = box.size
+	mesh.mesh = box_mesh
+	mesh.material_override = _material(color, true)
+	body.add_child(mesh)
+	_geometry.add_child(body)
+
+
+func _wall(label: String, centre: Vector3, size: Vector3, color: Color) -> void:
+	var wall := CoverBox.new()
+	wall.name = label
+	wall.size = size
+	wall.cover_material = CoverBox.CoverMaterial.CONCRETE
+	wall.tint = color
+	wall.position = centre + Vector3.UP * size.y / 2.0
+	_geometry.add_child(wall)
+
+
+static var _materials := {}
+
+
+## A plain material of `color` (with the grid texture for floors), shared by every floor.
+func _material(color: Color, gridded: bool) -> StandardMaterial3D:
+	var key := "%s:%s" % [color.to_html(), gridded]
+	if not _materials.has(key):
+		var material := StandardMaterial3D.new()
+		material.albedo_color = color
+		material.roughness = 0.92
+		if gridded:
+			material.albedo_texture = GRID_TEXTURE
+			material.uv1_triplanar = true
+			material.uv1_world_triplanar = true
+		_materials[key] = material
+	return _materials[key]
