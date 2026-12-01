@@ -7,7 +7,7 @@ extends Node3D
 ## during the raid can spawn at its points too (RaidController.spawn_wave()). A player Scav's spawn points sit
 ## in these zones too (SpawnPoint, side Scav). Shown on the map item as a Scav area. Place zones before
 ## the RaidController in the scene, so its spawn choice knows where the Scavs are. A generated floor's
-## rooms have zones of their own (DESIGN.md §5.6), seeded by `spawn_seed`.
+## rooms have zones of their own (DESIGN.md §5.3), seeded by `spawn_seed`.
 
 const BOT_SCENE := preload("res://scenes/actors/bot.tscn")
 

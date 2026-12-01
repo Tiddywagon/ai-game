@@ -1,6 +1,6 @@
 class_name FloorMapOverlay
 extends CanvasLayer
-## The full-floor map on the Map button in a generated floor (DESIGN.md §5.6): the whole floor as far as
+## The full-floor map on the Map button in a generated floor (DESIGN.md §5.3): the whole floor as far as
 ## you've seen it (FloorMap, not following you), the floor and theme as a title, a legend, and how to
 ## close it (Map again, or Back). No map item needed: it replaces the fixed maps' MapOverlay on floors.
 

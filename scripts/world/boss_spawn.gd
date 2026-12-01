@@ -11,7 +11,7 @@ extends Node3D
 ## keep them in the raid; if the boss falls a guard leads the rest. The boss is tougher
 ## (data/bots/boss.tres; guards: guard.tres), wears class 5-6 armor (guards 4-5) and always carries its
 ## unique and Epic or Legendary loot (BossTable.add_boss_loot()). Place it before the RaidController,
-## so the player's spawn keeps away from the squad. A generated floor's boss room (DESIGN.md §5.6) has
+## so the player's spawn keeps away from the squad. A generated floor's boss room (DESIGN.md §5.3) has
 ## the boss `always`, `guard_count` guards and health scaled by depth (`health_scale`, on the boss and
 ## its guards), all from floors.json's scaling row; its rolls seeded by `spawn_seed`.
 

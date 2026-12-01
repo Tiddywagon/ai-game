@@ -1,15 +1,15 @@
 class_name FloorLevel
 extends RaidLevel
-## A generated floor (DESIGN.md §5.6): maps/floor.tscn, the raid map script (RaidLevel) round a floor laid
+## A generated floor (DESIGN.md §5.3): maps/floor.tscn, the raid map script (RaidLevel) round a floor laid
 ## out by FloorGenerator from GameState.raid "seed", "floor" and "side" (or "floor_side" on a debug floor,
 ## which doesn't touch your profile) and built by FloorBuilder as it enters the tree, before anything in
 ## it is ready, so the RaidController runs it like any map: the raid's map is the tier's (floors.json
-## "map"), you arrive at the Start room's SpawnPoint "Arrival", and the AI PMC count is the floor's
-## (scaling ai_pmcs) unless the raid sets "pmcs". Then the navigation mesh is baked (RaidLevel), the
+## "map"), you arrive at the Start room's SpawnPoint "Arrival", the AI PMC count is the floor's
+## (scaling ai_pmcs) unless the raid sets "pmcs", and their gear rolls by the floor's pmc_difficulty. Then the navigation mesh is baked (RaidLevel), the
 ## flippable cover placed at the templates' spots, the minimap put in the HUD's top left corner, and the
 ## Map button opens the full-floor map (FloorMapOverlay; no map item needed). Rooms are seen when you
 ## stand in them or come within SEE_DISTANCE of an open doorway into them (FloorRoom.reveal()).
-## Debug (DESIGN.md §5.6): start(seed, floor, side) opens a debug floor (the test level's F11, or
+## Debug (DESIGN.md §5.3): start(seed, floor, side) opens a debug floor (the test level's F11, or
 ## `-- --floor=N --seed=S [--side=scav]` on the command line: cmdline_request()); on a floor F11 builds the
 ## next seed's floor, Shift+F11 the next floor down, and the room layout is printed (FloorPlan.to_text())
 ## each time; its open stairs take you straight down.
@@ -46,6 +46,7 @@ func _enter_tree() -> void:
 	raid["spawn"] = "Arrival"
 	if not raid.has("pmcs"):
 		raid["pmcs"] = int(plan.scaling.get("ai_pmcs", 0))
+	raid["pmc_difficulty"] = int(plan.scaling.get("pmc_difficulty", 1))
 	var controller := get_node("Raid") as RaidController
 	controller.map_id = raid.map
 	if builder.arrival:

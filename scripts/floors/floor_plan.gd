@@ -1,6 +1,6 @@
 class_name FloorPlan
 extends RefCounted
-## A generated floor as data (DESIGN.md §5.6), made by FloorGenerator.plan() and built into a level by
+## A generated floor as data (DESIGN.md §5.3), made by FloorGenerator.plan() and built into a level by
 ## FloorBuilder. Rooms sit on a grid of FloorConfig.cell_size() cells (x east, y south), Start's first
 ## cell at (0, 0).
 ## A room: {"id", "type" (FloorConfig.ROOM_TYPES), "shape", "origin" (its template's cell (0, 0) on the

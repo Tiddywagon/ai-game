@@ -1,6 +1,6 @@
 class_name FloorBuilder
 extends RefCounted
-## Builds a FloorPlan into a level from world nodes (DESIGN.md §5.6): for each room its floor, its outer
+## Builds a FloorPlan into a level from world nodes (DESIGN.md §5.3): for each room its floor, its outer
 ## walls (in the theme's colour) with a doorway on every edge it has a door on, its template scene (the
 ## gray-box cover takes the theme's tint) and what its markers stand for; between rooms a short corridor
 ## with a Door (a locked one for a Locked Key Room, showing its key) or, for a Secret room, a SecretWall
@@ -24,6 +24,8 @@ const CHEST_CONTAINER := "safe"
 const REWARD_CONTAINER := "weapon_box"
 const LIGHT_HEIGHT := 2.6
 const LIGHT_RANGE := 9.0
+## Metres the dark ground reaches past the rooms (out of sight of the camera).
+const BACKDROP_MARGIN := 120.0
 
 var plan: FloorPlan
 var rooms: Array[FloorRoom] = []
@@ -98,7 +100,7 @@ func _backdrop() -> void:
 	var mesh := MeshInstance3D.new()
 	mesh.name = "Backdrop"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(rect.size.x * plan.cell + 40.0, rect.size.y * plan.cell + 40.0)
+	plane.size = Vector2(rect.size.x * plan.cell, rect.size.y * plan.cell) + Vector2.ONE * BACKDROP_MARGIN * 2.0
 	mesh.mesh = plane
 	mesh.material_override = _material(FloorConfig.color(plan.theme, "background").darkened(0.2), false)
 	mesh.position = Vector3((rect.position.x + rect.size.x / 2.0 - 0.5) * plan.cell, -0.3, (rect.position.y + rect.size.y / 2.0 - 0.5) * plan.cell)

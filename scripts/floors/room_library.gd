@@ -1,6 +1,6 @@
 class_name RoomLibrary
 extends RefCounted
-## The room templates (DESIGN.md §5.6): every RoomTemplate scene in rooms/<theme>/ and rooms/common/,
+## The room templates (DESIGN.md §5.3): every RoomTemplate scene in rooms/<theme>/ and rooms/common/,
 ## found by scanning the folders the first time they're needed (a new template is a new file, no code).
 ## A theme's pool is its own folder's templates and the common ones. Each is read once into an entry:
 ## {"path", "name", "theme" (its folder), "shape", "cells", "types", "weight", "sockets" (the edges a door

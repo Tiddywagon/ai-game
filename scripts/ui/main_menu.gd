@@ -4,6 +4,8 @@ extends Node
 ## "Level 15" before then: FleaMarket), HIDEOUT, QUESTS (the quest log: QuestsScreen), a gap, QUIT), the profile top-right (faction, "LEVEL 10 · 36,250 / 39,500
 ## XP" with a thin bar toward the next level, money) and Settings bottom-right.
 ## Each button opens a screen on top of the menu; screens emit `closed` when the player backs out.
+## Started with `-- --floor=N --seed=S [--side=scav]` it opens that generated floor at once (a debug floor,
+## FloorLevel.cmdline_request(); once a session).
 ## On first launch the player picks a faction, which creates the profile (each button says what the
 ## faction is and starts with, from data/config/factions.json: Factions). After a raid's summary it
 ## opens straight on the hideout (GameState.menu_return). Insured items on their way back (Insurance)
@@ -45,6 +47,9 @@ var _notice: PanelContainer
 @onready var _quit_dialog: ConfirmationDialog = %QuitDialog
 @onready var _faction_picker: Control = %FactionPicker
 
+## The command line's debug floor has been opened (only once a session).
+static var _cmdline_floor_done := false
+
 
 func _ready() -> void:
 	get_tree().paused = false
@@ -68,6 +73,10 @@ func _ready() -> void:
 	%UsecButton.pressed.connect(_choose_faction.bind(GameState.Faction.USEC))
 	%BearButton.text = faction_text(GameState.Faction.BEAR)
 	%UsecButton.text = faction_text(GameState.Faction.USEC)
+	var floor_request := FloorLevel.cmdline_request()  # Debug: `-- --floor=N --seed=S` opens a generated floor.
+	if not floor_request.is_empty() and not _cmdline_floor_done:
+		_cmdline_floor_done = true
+		get_tree().create_timer(0.0).timeout.connect(FloorLevel.start.bind(int(floor_request.seed), int(floor_request.floor), str(floor_request.side)))
 	_insurance_label = Label.new()
 	_insurance_label.name = "InsuranceLabel"
 	_insurance_label.theme_type_variation = &"DimLabel"

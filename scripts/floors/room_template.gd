@@ -1,6 +1,6 @@
 class_name RoomTemplate
 extends Node3D
-## A hand-built room for generated floors (DESIGN.md §5.6): a gray-box scene in rooms/<theme>/ (that
+## A hand-built room for generated floors (DESIGN.md §5.3): a gray-box scene in rooms/<theme>/ (that
 ## theme's floors) or rooms/common/ (any theme), with this script on its root. RoomLibrary finds every
 ## scene there when the game starts, so a new template is a new file and no code.
 ## The root's origin is the centre of the footprint's first cell (0, 0); cells run +X (east) and +Z

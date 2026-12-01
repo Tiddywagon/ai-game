@@ -12,7 +12,7 @@ extends Node3D
 ## with `opens_back`). An open panel blocks sight, bullets and you, but not the AI (let_through()): the
 ## navmesh is baked with the doorway clear, so a bot walking past the hinge side would run into it.
 ## A room can hold a door shut for a while (hold(): a generated floor's Combat room until its enemies
-## are dead, DESIGN.md §5.6): it closes, nobody opens it and F says why, until release(). A locked door
+## are dead, DESIGN.md §5.3): it closes, nobody opens it and F says why, until release(). A locked door
 ## with `show_key` shows the key it needs over the doorway when you come near.
 
 const SWING_TIME := 0.35

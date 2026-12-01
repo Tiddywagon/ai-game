@@ -1,6 +1,6 @@
 class_name FloorGenerator
 extends RefCounted
-## Lays out a floor (DESIGN.md §5.6) as data, a FloorPlan: everything comes from (seed, floor, side) through
+## Lays out a floor (DESIGN.md §5.3) as data, a FloorPlan: everything comes from (seed, floor, side) through
 ## seeded RandomNumberGenerators, so the same three always give the same floor. FloorBuilder builds it.
 ## The layout: Start is a 1x1 room at grid cell (0, 0); the rest of the body grows from it one room at a
 ## time (a footprint picked by floors.json shapes, put against a free edge of a random room already

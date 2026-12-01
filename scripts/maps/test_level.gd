@@ -5,7 +5,8 @@ extends RaidLevel
 ## and no backpack; the signal point, once Bulat's Flare Path quest is done, needs a signal flare fired
 ## in it (RaidController, ExtractZone). F12 shows the debug overlay.
 ## Debug keys: F1 left leg fracture, F2 overweight, F3 next round type for the gun's caliber (adds a stack if you have none), F4 AI on/off, F5 heal (and fill energy and hydration),
-## F6 cycle the gun's sight, F7 time of day, F8 weather, F9 flashbang at the reticle, F10 fog of war off.
+## F6 cycle the gun's sight, F7 time of day, F8 weather, F9 flashbang at the reticle, F10 fog of war off,
+## F11 a generated floor (floor 1, seed 1, with what you carry: FloorLevel.start(); F11 there rerolls it).
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -57,6 +58,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F9:
 			if _player.has_aim:
 				Flashbang.detonate(get_tree(), Vector3(_player.aim_point.x, 0.2, _player.aim_point.z))
+		KEY_F11:
+			FloorLevel.start(1, 1, "pmc", _player.inventory)
 		KEY_F10:
 			_vision.enabled = not _vision.enabled
 			_hud.show_message("Fog of war " + ("on" if _vision.enabled else "off"))

@@ -245,6 +245,14 @@ func available_extracts() -> Array[ExtractZone]:
 	return zones
 
 
+## The difficulty AI PMC squads roll their gear tier by (1-5): the map's, or a generated floor's
+## (GameState.raid "pmc_difficulty", floors.json scaling: FloorLevel).
+func pmc_difficulty() -> int:
+	if GameState.raid.has("pmc_difficulty"):
+		return clampi(int(GameState.raid.pmc_difficulty), 1, 5)
+	return map.difficulty if map else 1
+
+
 ## "pmc" or "scav".
 func side() -> String:
 	return str(GameState.raid.get("side", "pmc"))
@@ -614,7 +622,7 @@ func spawn_pmc_squad(size: int, faction: StringName, at: Vector3, yaw: float, jo
 	var plan: RaidPlan = null
 	if not PmcAi.personalities().is_empty():
 		var plan_seed := hash([int(GameState.raid.seed), "plan", number]) if GameState.raid.has("seed") else randi()
-		plan = RaidPlan.roll(plan_seed, raid_seconds(), joined_at if joined_at >= 0.0 else elapsed, map.difficulty if map else 1)
+		plan = RaidPlan.roll(plan_seed, raid_seconds(), joined_at if joined_at >= 0.0 else elapsed, pmc_difficulty())
 	var spots := spawn_spots(at, size)
 	var stops := _roam_points()
 	var members: Array[Bot] = []

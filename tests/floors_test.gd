@@ -1,5 +1,5 @@
 extends "res://tests/test_base.gd"
-## Generated floors (DESIGN.md §5.6; plan E19a): floors.json and its checks, the room templates found by
+## Generated floors (DESIGN.md §5.3; plan E19a): floors.json and its checks, the room templates found by
 ## scanning their folders (a new file is picked up), the layout as data (the same seed and floor give the
 ## same floor, other seeds differ; room counts by floor; Boss the farthest; no Extraction room next to
 ## it; every room reachable; Locked Key Rooms only on their floors; 1-3 extracts with one always-open a
@@ -216,6 +216,19 @@ func _layouts() -> void:
 	check(supply_ok, "one Start and one Supply room on every floor")
 	check(seen_types.size() == config.ROOM_TYPES.size(), "every room type turns up: %s" % [seen_types.keys()])
 	check(slowest < 300000, "laying out a floor takes under 0.3 s (slowest %.1f ms)" % (slowest / 1000.0))
+	# DESIGN.md §5.3's depth scaling table is the config's.
+	var design := FileAccess.get_file_as_string("res://DESIGN.md")
+	var table_ok := true
+	for floor_number in range(1, 13):
+		var row: Dictionary = config.scaling(floor_number)
+		var span: Vector2i = config.room_range(floor_number)
+		var line := "| %d | %d–%d | %d–%d | %d–%d | %d%% | %d | %d | ×%s | %d–%d |" % [floor_number, span.x, span.y, row.enemies[0], row.enemies[1],
+			row.loot_enemies[0], row.loot_enemies[1], roundi(float(row.guard_share) * 100.0), row.ai_pmcs, row.pmc_difficulty,
+			str(float(row.boss_health)).trim_suffix(".0"), row.boss_guards[0], row.boss_guards[1]]
+		if not line in design:
+			table_ok = false
+			print("    DESIGN.md lacks: " + line)
+	check(table_ok, "DESIGN.md's depth scaling table matches floors.json")
 	var distances := []
 	for run_seed in SEEDS:
 		var plan: RefCounted = generator.plan(run_seed, 6)
@@ -293,6 +306,9 @@ func _built() -> void:
 	var player: Node3D = level.get_node("Player")
 	check(arrival != null and level.rooms[plan.start].contains(arrival.global_position), "the arrival point is in the Start room")
 	check(player.global_position.distance_to(arrival.global_position) < 0.5, "you arrive there")
+	var row: Dictionary = plan.scaling
+	check(int(gs.raid.pmcs) == int(row.ai_pmcs) and level.get_node("Raid").pmc_difficulty() == int(row.pmc_difficulty),
+		"the floor's AI PMCs (%d) and their gear difficulty (%d) come from the scaling table" % [row.ai_pmcs, row.pmc_difficulty])
 	# The navigation mesh: through every doorway, and up to locked doors and cracked walls from both sides.
 	var through := true
 	for link: Dictionary in level.builder.links:
@@ -372,6 +388,8 @@ func _built() -> void:
 	var boss_spawn: Node = level.builder.boss_spawn
 	check(exit != null and exit.has_stairs and level.rooms[plan.boss].contains(exit.global_position), "the stairs stand in the Boss room")
 	check(boss_spawn.boss != null and boss_spawn.guards.size() == int(plan.boss_room().guards), "the boss is always there, with the floor's %d guards" % plan.boss_room().guards)
+	var base_health: float = load("res://data/bots/boss.tres").health_multiplier
+	check(is_equal_approx(boss_spawn.boss.profile.health_multiplier, base_health * float(row.boss_health)), "its health scaled by depth (x%s)" % row.boss_health)
 	var boss_extract: Node = exit.extract
 	check(not exit.is_open and boss_extract.dormant and not boss_extract.available, "sealed, and the post-boss extract not there, while the boss lives")
 	exit.found = true

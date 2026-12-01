@@ -1,6 +1,6 @@
 class_name FloorExit
 extends Node3D
-## The way down from a generated floor (DESIGN.md §5.6): stairs or an elevator in the boss room, sealed
+## The way down from a generated floor (DESIGN.md §5.3): stairs or an elevator in the boss room, sealed
 ## (a grey shutter over it; F says why) until the floor's boss and every one of its guards are dead.
 ## Then the seal lifts, `opened` fires and the boss room's extract wakes beside it (ExtractZone.wake()):
 ## extract, or go deeper. Open, F asks to go down (descend_requested: the run flow shows the "Descend to

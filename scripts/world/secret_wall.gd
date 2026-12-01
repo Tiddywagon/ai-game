@@ -1,6 +1,6 @@
 class_name SecretWall
 extends CoverBox
-## The cracked stretch of wall that hides a generated floor's Secret room (DESIGN.md §5.6): a wall like
+## The cracked stretch of wall that hides a generated floor's Secret room (DESIGN.md §5.3): a wall like
 ## the ones round it, with dark cracks across both faces as the only hint. Damage breaks it: rounds that
 ## strike it (Projectiles), a melee swing at it (Actor.melee_strike() with nobody to hit) and grenade
 ## blasts (ThrownGrenade) take off its `health`; at 0 it crumbles to rubble that stops nobody and the

@@ -1,6 +1,6 @@
 class_name FloorRoom
 extends Node3D
-## One room of a built floor (DESIGN.md §5.6), made by FloorBuilder: what the plan says about it (`room`:
+## One room of a built floor (DESIGN.md §5.3), made by FloorBuilder: what the plan says about it (`room`:
 ## type, cells, extract...), the doors and the cracked wall on its edges, its enemies (ScavZones, and the
 ## boss's squad in the Boss room), its extracts and the stairs, and its marker spots for what E19c puts in
 ## special rooms (`spots`: "Trader", "Chest", "Plate", "Supply").

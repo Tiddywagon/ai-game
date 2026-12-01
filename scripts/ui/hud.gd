@@ -427,11 +427,11 @@ func _update_raid_clock() -> void:
 
 ## The extract list (BBCode): "EXTRACTS", then each of your extracts with its mark (Open, Unknown,
 ## Closed or what it still needs), green when you can use it, amber while a condition isn't met, red
-## when it's closed, grey while unknown.
+## when it's closed, grey while unknown. On a generated floor only those you've found (ExtractZone.found).
 func extract_list_text() -> String:
 	if _raid == null:
 		return ""
-	var zones := _raid.available_extracts()
+	var zones := _raid.available_extracts().filter(func(zone: ExtractZone) -> bool: return zone.found)
 	if zones.is_empty():
 		return ""
 	var lines := ["[right][b]EXTRACTS[/b]  (%s)" % Settings.key_label("show_extracts")]

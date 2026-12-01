@@ -1,6 +1,6 @@
 class_name FloorMap
 extends Control
-## The map of a generated floor (DESIGN.md §5.6), drawn from its FloorRooms: the minimap in the HUD's top
+## The map of a generated floor (DESIGN.md §5.3), drawn from its FloorRooms: the minimap in the HUD's top
 ## left corner (`follow`: centred on you, a fixed scale, clipped to its square) and the full-floor map
 ## (FloorMapOverlay: the whole floor fitted in). Only rooms you've seen are drawn (the ones you've walked
 ## through lighter), with their doorways; a room's icon shows once you've seen it: EXIT (an extraction
@@ -22,7 +22,7 @@ const ICONS := {"extraction": ["EXIT", UiTheme.GOOD], "boss": ["B", UiTheme.DANG
 var level: FloorLevel
 var follow := true
 ## Minimap scale.
-var pixels_per_metre := 2.0
+var pixels_per_metre := 3.0
 
 var _timer := 0.0
 

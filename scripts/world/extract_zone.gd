@@ -14,7 +14,7 @@ extends Area3D
 ## the map's power on, PowerSwitch; fire a signal flare here with F; `no_gear` slots empty; and a
 ## `quest` that must be completed for the extract to exist at all). `sides` limits it to PMCs or Scavs.
 ## AI Scavs and PMCs use the same extracts, except paid, flare and quest ones (usable_by()).
-## On a generated floor (DESIGN.md §5.6) an extract is `found` once you've seen its room (the compass and
+## On a generated floor (DESIGN.md §5.3) an extract is `found` once you've seen its room (the compass and
 ## the floor map show it from then), and the boss room's is `dormant` (not there at all) until wake():
 ## the boss and its guards are dead (FloorExit).
 

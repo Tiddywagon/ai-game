@@ -1,6 +1,6 @@
 class_name FloorConfig
 extends RefCounted
-## The numbers of a descent (DESIGN.md §5.6): data/config/floors.json, read once. The tiers (floors, theme,
+## The numbers of a descent (DESIGN.md §5.3): data/config/floors.json, read once. The tiers (floors, theme,
 ## the map a floor runs as, its boss, stairs or elevator, its key), how many rooms a floor has, the room
 ## grid, the room mix by floor, extraction, the soft pressure (for the run flow), the depth scaling table
 ## (one row per floor) and each theme's look. problems() checks it when the items load.
