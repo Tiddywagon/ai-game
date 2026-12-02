@@ -159,7 +159,9 @@ func _draw_icons(room: FloorRoom, font: Font, scale_now: float) -> void:
 		if not follow:
 			var text := room.poi.poi_name()
 			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-			draw_string(font, mark + Vector2(-width / 2.0, 19.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LANDMARK)
+			var at := mark + Vector2(-width / 2.0, 19.0)
+			draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(UiTheme.OUTLINE, 0.8))  # Readable over the cell lines.
+			draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LANDMARK)
 	for zone in room.extracts:
 		if zone.available and zone.found:
 			var at := to_canvas(Vector2(zone.global_position.x, zone.global_position.z))
