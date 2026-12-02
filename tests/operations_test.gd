@@ -71,8 +71,8 @@ func _pool() -> void:
 	var saved: Dictionary = ops.data().duplicate(true)
 	var cases := [
 		[{"id": "x", "name": "X", "kind": "daily", "levels": [1, 60], "objective": {"type": "kill", "target": "cow"}, "counts": [[1, 2], [1, 2], [1, 2], [1, 2], [1, 2]]}, "kill target cow"],
-		[{"id": "x", "name": "X", "kind": "daily", "levels": [1, 60], "objective": {"type": "extract"}, "pick": {"map": ["moon"]}, "counts": [[1, 2], [1, 2], [1, 2], [1, 2], [1, 2]]}, "map moon"],
-		[{"id": "x", "name": "X", "kind": "daily", "levels": [1, 60], "objective": {"type": "extract"}, "pick": {"map": ["woodland"]}, "counts": [[1, 2], [1, 2], [1, 2], [1, 2], [1, 2]]}, "playable"],
+		[{"id": "x", "name": "X", "kind": "daily", "levels": [1, 60], "objective": {"type": "extract"}, "pick": {"theme": ["moon"]}, "counts": [[1, 2], [1, 2], [1, 2], [1, 2], [1, 2]]}, "isn't a floor theme"],
+		[{"id": "x", "name": "X", "kind": "daily", "levels": [1, 60], "objective": {"type": "extract"}, "pick": {"map": ["test_yard"]}, "counts": [[1, 2], [1, 2], [1, 2], [1, 2], [1, 2]]}, "pick map isn't"],
 		[{"id": "x", "name": "X", "kind": "daily", "levels": [1, 60], "objective": {"type": "hand_in"}, "pick": {"item": ["screws"]}, "counts": [[1, 2], [1, 2], [1, 2], [1, 2], [1, 2]]}, "found in raid"],
 		[{"id": "x", "name": "X", "kind": "daily", "levels": [1, 60], "objective": {"type": "hand_in", "fir": true}, "pick": {"item": ["duct_tape"]}, "counts": [[1, 2], [1, 2], [1, 2], [1, 2], [1, 2]]}, "made in the hideout"],
 		[{"id": "x", "name": "X", "kind": "daily", "levels": [1, 60], "objective": {"type": "kill"}, "counts": [[3, 2], [1, 2], [1, 2], [1, 2], [1, 2]]}, "count range"],
@@ -200,10 +200,10 @@ func _doable() -> void:
 	section("Only tasks the profile can do")
 	_profile(11)
 	var all: Array[Dictionary] = _rolls("daily", 150) + _rolls("weekly", 150)
-	var maps_ok := all.all(func(task: Dictionary) -> bool:
-		var map_id := str(task.objectives[0].get("map", ""))
-		return map_id == "" or load("res://scripts/data/map_info.gd").find(map_id).is_playable())
-	check(maps_ok, "only playable maps (Test Yard and Factory) in %d tasks" % all.size())
+	var reach: Array = ops.reachable_themes()
+	var themes_ok := all.all(func(task: Dictionary) -> bool: return str(task.objectives[0].get("theme", "customs")) in ["customs", "foundry"])
+	check(reach == ["customs", "foundry"] and themes_ok, "a new profile is sent only where it can reach: the Customs Yard and the Foundry (%s), in %d tasks" % [reach, all.size()])
+	check(all.any(func(task: Dictionary) -> bool: return task.objectives[0].get("theme", "") == "foundry"), "the Foundry, one tier below, among them")
 	check(not all.any(func(task: Dictionary) -> bool: return task.objectives[0].type == "craft"), "no craft before a station that crafts is built")
 	check(not all.any(func(task: Dictionary) -> bool: return task.objectives[0].has("faction")), "no faction kills at level 1 (from level 10)")
 	var classes: Array = ops.weapon_classes()
@@ -211,9 +211,17 @@ func _doable() -> void:
 		"weapon classes only ones you have or can buy (%s)" % ", ".join(classes))
 	check(not all.any(func(task: Dictionary) -> bool: return task.objectives[0].get("target", "") == "boss"), "no boss bounty before level 20")
 	var visits := all.filter(func(task: Dictionary) -> bool: return task.objectives[0].type == "visit")
+	var poi_table: GDScript = load("res://scripts/data/poi_table.gd")
 	check(not visits.is_empty() and visits.all(func(task: Dictionary) -> bool:
-		var poi: Dictionary = load("res://scripts/data/poi_table.gd").find(task.objectives[0].map, task.objectives[0].poi)
-		return not poi.is_empty() and not poi.get("hidden", false) and not poi.has("requires")), "visits go to points of interest anyone can walk into (%d)" % visits.size())
+		var landmark: Dictionary = poi_table.find(task.objectives[0].theme, task.objectives[0].landmark)
+		return not landmark.is_empty() and not landmark.get("hidden", false) and poi_table.landmark_rooms(landmark).has("loot")),
+		"visits go to landmarks any floor of the theme can name, never a Secret or Locked room's (%d)" % visits.size())
+	# Deeper: the deepest floor reached moves the reach down a tier at a time.
+	gs.stats.deepest_pmc = 6
+	check(ops.reachable_themes() == ["customs", "foundry", "pinewood", "bayside"], "after reaching floor 6: down to Bayside (%s)" % [ops.reachable_themes()])
+	gs.stats.deepest_pmc = 12
+	check(ops.reachable_themes().size() == 6, "after floor 12: every theme")
+	gs.stats.deepest_pmc = 0
 	gs.hideout.workbench = 1
 	var crafts := _rolls("daily", 150).filter(func(task: Dictionary) -> bool: return task.objectives[0].type == "craft")
 	check(not crafts.is_empty() and crafts.all(func(task: Dictionary) -> bool: return task.objectives[0].station == "workbench"), "with the Workbench built: crafts there only (%d)" % crafts.size())
@@ -299,6 +307,18 @@ func _saves() -> void:
 	gs.from_dict(old.duplicate(true))
 	check(_ids(ops.all_tasks()) == first, "and loading the same old save again rolls the same sets")
 	check(gs.roubles == int(old.profile.roubles) and gs.xp == int(old.profile.xp), "an old save keeps its money and experience")
+	# Tasks saved before the floors (E19d) name a fixed map and a point of interest: they move onto its theme.
+	var on_maps: Dictionary = saved.duplicate(true)
+	on_maps.version = 24
+	on_maps.profile.operations.daily.tasks[0].objectives = [{"type": "kill", "target": "scav", "map": "factory", "count": 4}]
+	on_maps.profile.operations.daily.tasks[1].objectives = [{"type": "visit", "map": "test_yard", "poi": "signal_hut"}]
+	on_maps.profile.operations.daily.tasks[2].objectives = [{"type": "visit", "map": "customs_yard", "poi": "marked_room_gone"}]
+	gs.from_dict(on_maps)
+	var moved: Array = ops.tasks("daily").map(func(each: Dictionary) -> Dictionary: return each.objectives[0])
+	check(moved[0] == {"type": "kill", "target": "scav", "theme": "foundry", "count": 4} and moved[1] == {"type": "visit", "theme": "customs", "landmark": "signal_hut"},
+		"an old save's tasks move onto the themes: %s" % [moved.slice(0, 2)])
+	check(moved[2].theme == "customs" and ops.landmarks("customs", [1, 2, 3]).has(moved[2].landmark) and quests.problems().is_empty(),
+		"a place that's no landmark any more becomes one of the theme's (%s)" % moved[2])
 
 
 ## A task of `template_id` (its first options, `overrides` merged into its objective) put on set `kind`'s
@@ -337,12 +357,12 @@ func _scavs() -> Array:
 func _raid_progress() -> void:
 	section("Progress in a PMC raid: the quest tracking, the HUD tracker, toasts")
 	_profile(3)
-	var sweep := _put("scav_sweep", {"map": "test_yard", "count": 4}, "daily", 0)
-	var hold := _put("hold_the_line", {"map": "test_yard", "count": 3}, "daily", 1)
-	var recon := _put("recon", {"map": "test_yard", "poi": "signal_hut"}, "daily", 2)
+	var sweep := _put("scav_sweep", {"theme": "customs", "count": 4}, "daily", 0)
+	var hold := _put("hold_the_line", {"theme": "customs", "count": 3}, "daily", 1)
+	var recon := _put("recon", {"theme": "customs", "landmark": "signal_hut"}, "daily", 2)
 	var hunt := _put("scav_hunt", {"count": 20}, "weekly", 0)
-	var rummage := _put("scavenger", {"map": "test_yard", "count": 2}, "weekly", 1)
-	var home := _put("home_ground", {"map": "test_yard", "count": 2}, "weekly", 2)
+	var rummage := _put("scavenger", {"theme": "customs", "count": 2}, "weekly", 1)
+	var home := _put("home_ground", {"theme": "customs", "count": 2}, "weekly", 2)
 	check(quests.find(str(sweep.id)) == sweep and quests.state(sweep) == "active", "QuestLog finds a task by its id")
 	check(quests.set_tracked(sweep, true) == "" and quests.is_tracked(sweep), "a daily is tracked on the HUD like a quest")
 	var status: Dictionary = load("res://scripts/raid/raid_outcome.gd").Status
@@ -353,13 +373,13 @@ func _raid_progress() -> void:
 	_kill(controller, scavs[0], 0)
 	check(ops.progress(sweep) == 1 and ops.progress(hunt) == 1, "a Scav kill counts at once for the daily and the weekly")
 	check(ops.progress(hold) == 0 and controller.quest_raid.pending_of(hold, 0) == 1, "Hold the Line's kill waits for the extract")
-	check(toasts.has("Daily: Kill Scavs on Test Yard: 1 / 4"), "a toast: %s" % (toasts[0] if not toasts.is_empty() else "none"))
+	check(toasts.has("Daily: Kill Scavs on Customs Yard: 1 / 4"), "a toast: %s" % (toasts[0] if not toasts.is_empty() else "none"))
 	var hud: Node = root.get_tree().current_scene.find_child("HUD", true, false)
 	var lines: Array = hud.tracker_lines()
 	check(not lines.is_empty() and lines[0][0] == "DAILY · SCAV SWEEP" and str(lines[1][0]).contains("1 / 4"), "the HUD tracker: %s" % str(lines.slice(0, 2)))
 	controller.player.global_position = Vector3(17.5, 0, -5.5)
 	await wait(0.5)
-	check(ops.state(recon) == "ready" and toasts.has("Daily: Objective complete: Reach Signal hut on Test Yard"), "walking into Signal hut finishes Recon")
+	check(ops.state(recon) == "ready" and toasts.has("Daily: Objective complete: Reach Signal hut on Customs Yard"), "walking into Signal hut finishes Recon")
 	# A container searched to its last item, through the inventory screen.
 	var boxes := root.get_tree().get_nodes_in_group("interactables").filter(func(node: Node) -> bool: return node.get("search") is RefCounted and node.get("grid") != null)
 	check(boxes.size() >= 2, "the Test Yard has containers (%d)" % boxes.size())
@@ -382,15 +402,15 @@ func _raid_progress() -> void:
 	check(ops.progress(rummage) == 2, "a body doesn't count as a container")
 	var outcome: RefCounted = controller.end_raid(status.SURVIVED)
 	check(ops.progress(home) == 1 and ops.progress(hold) == 1, "extracting counts Home Ground and adds Hold the Line's kill")
-	check(outcome.quest_lines.has("Daily · Scav Sweep: Kill Scavs on Test Yard +1 (1 / 4)"), "the raid summary: %s" % str(outcome.quest_lines.slice(0, 2)))
+	check(outcome.quest_lines.has("Daily · Scav Sweep: Kill Scavs on Customs Yard +1 (1 / 4)"), "the raid summary: %s" % str(outcome.quest_lines.slice(0, 2)))
 	gs.raid = {}
 
 
 func _not_counted() -> void:
 	section("Scav runs count nothing")
 	_profile(3)
-	var sweep := _put("scav_sweep", {"map": "test_yard", "count": 4}, "daily", 0)
-	var out := _put("get_out", {"map": "test_yard", "count": 1}, "daily", 1)
+	var sweep := _put("scav_sweep", {"theme": "customs", "count": 4}, "daily", 0)
+	var out := _put("get_out", {"theme": "customs", "count": 1}, "daily", 1)
 	var status: Dictionary = load("res://scripts/raid/raid_outcome.gd").Status
 	var controller: Node = await _start({"side": "scav", "map": "test_yard", "seed": 4, "boss": false, "pmcs": 0})
 	_kill(controller, _scavs()[0], 1)

@@ -2,8 +2,9 @@ class_name Operations
 extends RefCounted
 ## Daily and weekly operational tasks (DESIGN.md §11, Operations): a set of dailies every real day and
 ## of weeklies every real week (data/tasks/operations.json: the reset hours in UTC, the rewards, the pool
-## of task templates), rolled from the templates you can do (playable maps, stations you've built that
-## have crafts, a weapon class you have or can buy, the other faction's PMCs) by a generator seeded by
+## of task templates), rolled from the templates you can do (floor themes you can reach: reachable_themes(),
+## stations you've built that have crafts, a weapon class you have or can buy, the other faction's PMCs)
+## by a generator seeded by
 ## the profile's seed, the kind and the day or week number, so reloading never re-rolls and time away
 ## just moves on to the current set. Counts and rewards follow the player level at the roll.
 ##
@@ -34,9 +35,12 @@ const FIRST_MONDAY := 4
 ## The objective types a template may use (QuestLog's types; "sell" and "search" were added for these).
 const TYPES: Array[String] = ["kill", "extract", "visit", "search", "hand_in", "sell", "craft"]
 const TEMPLATE_KEYS := ["id", "name", "kind", "levels", "weight", "objective", "pick", "counts", "reward"]
-## What a template's "pick" may list: the roll picks one of each (poi_tiers: a point of interest of
-## those tiers on the picked map).
-const PICK_KEYS := ["map", "item", "weapon_class", "station", "poi_tiers"]
+## What a template's "pick" may list: the roll picks one of each (landmark_tiers: a landmark of those
+## tiers on the picked theme).
+const PICK_KEYS := ["theme", "item", "weapon_class", "station", "landmark_tiers"]
+## The old fixed maps' themes: a task saved with a "map" (before E19d) moves onto its theme (_clean_task()).
+const OLD_MAP_THEMES := {"test_yard": "customs", "factory": "foundry", "customs_yard": "customs", "woodland": "pinewood",
+	"shoreline": "bayside", "labs": "lab_zero"}
 const KIND_KEYS := ["name", "count", "reward_scale", "rare_chance", "drip", "rerolls"]
 ## Money rounds to this many roubles, experience to this many points.
 const ROUBLE_STEP := 500
@@ -184,16 +188,26 @@ static func rival() -> StringName:
 	return &""
 
 
-## `template`'s pick lists narrowed to what this profile can do now, in file order: playable maps (with
-## a point of interest of the tiers asked, if any), items that exist, weapon classes you have a gun of
+## The floor themes you can reach for a task (DESIGN.md §11): the tier of the deepest floor you've
+## reached as a PMC (Stats "deepest_pmc"; floor 1 on a new profile) and reach "tiers_ahead" tiers below
+## it, in floor order. A new profile: the Customs Yard and the Foundry.
+static func reachable_themes() -> Array[String]:
+	var themes := FloorConfig.theme_ids()
+	var deepest := FloorConfig.theme_of(maxi(FloorRun.deepest_pmc(), 1))
+	var last := themes.find(deepest) + int(PmcAi.dict(data().get("reach")).get("tiers_ahead", 1))
+	return themes.slice(0, clampi(last, 0, themes.size() - 1) + 1)
+
+
+## `template`'s pick lists narrowed to what this profile can do now, in file order: themes you can reach
+## (with a landmark of the tiers asked, if any), items that exist, weapon classes you have a gun of
 ## or can buy, stations built far enough to have crafts. {} entries mean nothing is left.
 static func pick_options(template: Dictionary) -> Dictionary:
 	var pick: Dictionary = template.get("pick", {})
 	var result := {}
-	if pick.has("map"):
-		result.map = pick.map.filter(func(map_id: Variant) -> bool:
-			var map := MapInfo.find(str(map_id))
-			return map != null and map.is_playable() and (not pick.has("poi_tiers") or not pois(str(map_id), pick.poi_tiers).is_empty()))
+	if pick.has("theme"):
+		var reachable := reachable_themes()
+		result.theme = pick.theme.filter(func(theme: Variant) -> bool:
+			return str(theme) in reachable and (not pick.has("landmark_tiers") or not landmarks(str(theme), pick.landmark_tiers).is_empty()))
 	if pick.has("item"):
 		result.item = pick.item.filter(func(id: Variant) -> bool: return ItemDB.has_item(str(id)))
 	if pick.has("weapon_class"):
@@ -206,13 +220,14 @@ static func pick_options(template: Dictionary) -> Dictionary:
 	return result
 
 
-## The points of interest on `map_id` a visit task may pick: of `tiers`, not hidden, not behind a key,
-## a lever or power, and always there (no spawn chance of their own).
-static func pois(map_id: String, tiers: Array) -> Array[String]:
+## The landmarks of `theme` a visit task may pick: of `tiers`, ones a Loot or Combat room can be named
+## after (not hidden in a Secret room, not behind a Locked room's key), so every floor of the theme can
+## name them.
+static func landmarks(theme: String, tiers: Array) -> Array[String]:
 	var result: Array[String] = []
-	for entry: Dictionary in PoiTable.for_place(map_id):
+	for entry: Dictionary in PoiTable.for_place(theme) if PoiTable.is_theme(theme) else []:
 		if int(entry.get("tier", 1)) in tiers.map(func(tier: Variant) -> int: return int(tier)) and not entry.get("hidden", false) \
-				and not entry.has("requires") and not entry.has("spawn_chance"):
+				and PoiTable.landmark_rooms(entry).any(func(type: Variant) -> bool: return str(type) in ["loot", "combat"]):
 			result.append(str(entry.get("id", "")))
 	return result
 
@@ -238,13 +253,12 @@ static func weapon_classes() -> Array[String]:
 
 
 ## True when this profile can do a task of `template` now: everything it picks has an option left, a
-## rival kill has a rival faction, and a boss kill a boss on a playable map.
+## rival kill has a rival faction, and a boss kill a boss on a theme you can reach.
 static func doable(template: Dictionary) -> bool:
 	var objective: Dictionary = template.get("objective", {})
 	if str(objective.get("faction", "")) == "rival" and rival() == &"":
 		return false
-	if str(objective.get("target", "")) == "boss" and not MapInfo.load_all().any(func(map: MapInfo) -> bool:
-			return map.is_playable() and not BossTable.for_place(map.id).is_empty()):
+	if str(objective.get("target", "")) == "boss" and not reachable_themes().any(func(theme: String) -> bool: return not BossTable.for_place(theme).is_empty()):
 		return false
 	var options := pick_options(template)
 	for key: String in options:
@@ -300,13 +314,13 @@ static func make_task(template: Dictionary, rng: RandomNumberGenerator, kind: St
 		suffix: String) -> Dictionary:
 	var objective: Dictionary = template.get("objective", {}).duplicate(true)
 	var options := pick_options(template)
-	for key: String in ["map", "item", "weapon_class", "station"]:
+	for key: String in ["theme", "item", "weapon_class", "station"]:
 		if options.has(key):
 			var list: Array = options[key]
 			objective[key] = str(list[rng.randi_range(0, list.size() - 1)])
-	if template.get("pick", {}).has("poi_tiers"):
-		var found := pois(str(objective.get("map", "")), template.pick.poi_tiers)
-		objective["poi"] = found[rng.randi_range(0, found.size() - 1)]
+	if template.get("pick", {}).has("landmark_tiers"):
+		var found := landmarks(str(objective.get("theme", "")), template.pick.landmark_tiers)
+		objective["landmark"] = found[rng.randi_range(0, found.size() - 1)]
 	if str(objective.get("faction", "")) == "rival":
 		objective["faction"] = String(rival())
 	var count := 1
@@ -384,6 +398,16 @@ static func _clean_task(task: Dictionary, kind: String) -> Dictionary:
 	var objective: Dictionary = (task.objectives as Array)[0]
 	if objective.has("count"):
 		objective.count = int(objective.count)
+	if objective.has("map"):  # Saved before the floors (E19d): onto the old map's theme, a place there.
+		var theme := str(OLD_MAP_THEMES.get(str(objective.map), "customs"))
+		objective.erase("map")
+		objective.theme = theme
+		if objective.has("poi") or objective.has("spot"):
+			var id := str(objective.get("poi", objective.get("spot", "")))
+			objective.erase("poi")
+			objective.erase("spot")
+			var options := landmarks(theme, [1, 2, 3])
+			objective.landmark = id if id in options else options[0]
 	result.objectives = [objective]
 	return result
 
@@ -708,7 +732,7 @@ static func design_table() -> String:
 static func _design_objective(entry: Dictionary) -> String:
 	var objective: Dictionary = entry.get("objective", {})
 	var pick: Dictionary = entry.get("pick", {})
-	var on := " on a map" if pick.has("map") else ""
+	var on := " on a floor theme you can reach" if pick.has("theme") else ""
 	var text := ""
 	match str(objective.get("type", "")):
 		"kill":
@@ -720,9 +744,9 @@ static func _design_objective(entry: Dictionary) -> String:
 				text += " with a weapon class you have or can buy"
 			text += on
 		"extract":
-			text = "Survive and extract" + (" from a map" if pick.has("map") else "")
+			text = "Survive and extract" + (" from a floor theme you can reach" if pick.has("theme") else "")
 		"visit":
-			text = "Reach a tier %s point of interest on a map" % "-".join((pick.get("poi_tiers", []) as Array).map(func(tier: Variant) -> String: return str(int(tier))))
+			text = "Reach a tier %s landmark on a floor theme you can reach" % "-".join((pick.get("landmark_tiers", []) as Array).map(func(tier: Variant) -> String: return str(int(tier))))
 		"search":
 			text = "Search containers" + on
 		"hand_in":
@@ -757,6 +781,9 @@ static func problems() -> Array[String]:
 			found.append("reset %s must be an hour, 0-23" % key)
 	if int(reset.get("weekly_day", -1)) < 0 or int(reset.get("weekly_day", -1)) > 6:
 		found.append("reset weekly_day must be 0 (Monday) to 6 (Sunday)")
+	var ahead: Variant = PmcAi.dict(data().get("reach")).get("tiers_ahead")
+	if not (ahead is float or ahead is int) or int(ahead) < 0:
+		found.append("reach tiers_ahead must be 0 or more (tiers below the deepest floor's you can be sent to)")
 	for kind in KINDS:
 		var config := kind_config(kind)
 		if config.is_empty():
@@ -865,20 +892,18 @@ static func _template_problems(entry: Dictionary) -> Array[String]:
 	for key: String in pick:
 		if not key in PICK_KEYS or not pick[key] is Array or (pick[key] as Array).is_empty():
 			found.append("%s: pick %s isn't a list of %s" % [where, key, ", ".join(PICK_KEYS)])
-	if objective.has("map") or objective.has("item") or objective.has("weapon_class") or objective.has("station") or objective.has("poi"):
-		found.append("%s: maps, items, weapon classes, stations and points of interest are picked (pick), not fixed" % where)
-	if type == "visit" and (not pick.has("map") or not pick.has("poi_tiers")):
-		found.append("%s: a visit picks a map and poi_tiers" % where)
+	if objective.has("theme") or objective.has("item") or objective.has("weapon_class") or objective.has("station") or objective.has("landmark"):
+		found.append("%s: themes, items, weapon classes, stations and landmarks are picked (pick), not fixed" % where)
+	if type == "visit" and (not pick.has("theme") or not pick.has("landmark_tiers")):
+		found.append("%s: a visit picks a theme and landmark_tiers" % where)
 	if type == "hand_in" and (not pick.has("item") or objective.get("fir", false) != true):
 		found.append("%s: a hand-in picks items and is found in raid (fir: true)" % where)
 	if type == "craft" and not pick.has("station"):
 		found.append("%s: a craft picks a station" % where)
 	if str(objective.get("faction", "rival")) != "rival":
 		found.append("%s: a kill's faction is \"rival\" (the other faction's PMCs)" % where)
-	if pick.has("map") and not pick.map.any(func(map_id: Variant) -> bool:
-			var map := MapInfo.find(str(map_id))
-			return map != null and map.is_playable()):
-		found.append("%s: no map it picks is playable" % where)
+	if pick.has("theme") and (pick.theme as Array).any(func(theme: Variant) -> bool: return not str(theme) in FloorConfig.theme_ids()):
+		found.append("%s: a theme it picks isn't a floor theme" % where)
 	for item_id: Variant in pick.get("item", []):
 		if made_in_hideout(str(item_id)):
 			found.append("%s: %s is made in the hideout, so it could be crafted instead of found" % [where, item_id])
@@ -892,25 +917,25 @@ static func _template_problems(entry: Dictionary) -> Array[String]:
 	return found
 
 
-## Every objective a template can roll (each option of each pick list on its own; a visit: every point
-## of interest it can pick on every map), for the check.
+## Every objective a template can roll (each option of each pick list on its own; a visit: every landmark
+## it can pick on every theme), for the check.
 static func _variants(objective: Dictionary, pick: Dictionary) -> Array[Dictionary]:
 	var base := objective.duplicate(true)
 	if str(base.get("faction", "")) == "rival":
 		base.faction = "usec"
 	var result: Array[Dictionary] = []
-	if pick.has("poi_tiers"):
-		for map_id: Variant in pick.get("map", []):
-			for poi in pois(str(map_id), pick.poi_tiers):
+	if pick.has("landmark_tiers"):
+		for theme: Variant in pick.get("theme", []):
+			for id in landmarks(str(theme), pick.landmark_tiers):
 				var visit := base.duplicate(true)
-				visit.map = str(map_id)
-				visit.poi = poi
+				visit.theme = str(theme)
+				visit.landmark = id
 				result.append(visit)
 		return result
-	for key: String in ["map", "item", "weapon_class", "station"]:
+	for key: String in ["theme", "item", "weapon_class", "station"]:
 		for option: Variant in pick.get(key, []):
 			var variant := base.duplicate(true)
-			for other: String in ["map", "item", "weapon_class", "station"]:
+			for other: String in ["theme", "item", "weapon_class", "station"]:
 				if pick.has(other):
 					variant[other] = str(pick[other][0])
 			variant[key] = str(option)

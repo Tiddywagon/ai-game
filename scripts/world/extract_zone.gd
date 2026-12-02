@@ -58,6 +58,9 @@ var quest := ""
 @export var dormant := false
 ## You know where it is: always on a fixed map; on a generated floor once you've seen its room.
 var found := true
+## A floor extract's kind (FloorBuilder): always, pay, item, power, hidden or boss (the boss room's way
+## out); "" on a fixed map.
+var floor_kind := ""
 
 ## Exists for you this raid (its quest is done, if it has one; set at roll()).
 var available := true
@@ -117,6 +120,24 @@ func configure(entry: Dictionary) -> void:
 	no_gear = PackedStringArray(entry.get("no_gear", []))
 	sides = str(entry.get("sides", "Both"))
 	quest = str(entry.get("quest", ""))
+
+
+## The kind of extract this is for a quest's extract objective (QuestLog.EXTRACT_KINDS): a floor's
+## floor_kind; on a fixed map always for an always-open one, pay, item or power for a conditional one
+## that takes that ("" for anything else).
+func quest_kind() -> String:
+	if floor_kind != "":
+		return floor_kind
+	if kind == "always":
+		return "always"
+	if kind == "conditional":
+		if price > 0:
+			return "pay"
+		if required_item != "":
+			return "item"
+		if needs_power:
+			return "power"
+	return ""
 
 
 ## Takes this extract's rules from the table for `map_id` (if it has an extract_id). False if the table

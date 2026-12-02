@@ -251,7 +251,7 @@ func _process(delta: float) -> void:
 	if not found.is_empty() and not was_done and loot_search.is_done() and loot_box:
 		var raid := get_tree().get_first_node_in_group("raid_controller") as RaidController
 		if raid and raid.quest_raid:
-			raid.quest_raid.on_search()
+			raid.quest_raid.on_search(raid.room_type_at(loot_box.global_position))
 	if not found.is_empty() or was_done != loot_search.is_done():
 		_update_loot_title()
 

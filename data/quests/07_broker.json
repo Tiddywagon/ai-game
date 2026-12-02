@@ -19,12 +19,12 @@
     "trader": "broker",
     "chain": "intro",
     "requires": ["due_diligence"],
-    "description": "My clients value discretion. Go through the factory offices, remove two PMCs who were asking questions about me, and leave without being seen leaving. Quietly, if you can manage it.",
+    "description": "My clients value discretion. Go through the Foundry offices, remove two PMCs who were asking questions about me, and leave without being seen leaving. Quietly, if you can manage it.",
     "success": "Two fewer questions. Discretion is a habit. Keep it.",
     "objectives": [
-      {"type": "visit", "map": "factory", "poi": "offices"},
-      {"type": "kill", "target": "pmc", "map": "factory", "survive": true, "count": 2},
-      {"type": "extract", "count": 1, "map": "factory"}
+      {"type": "visit", "theme": "foundry", "landmark": "offices"},
+      {"type": "kill", "target": "pmc", "theme": "foundry", "count": 2, "survive": true},
+      {"type": "extract", "theme": "foundry", "count": 1}
     ],
     "rewards": {"dollars": 250, "xp": 1000, "reputation": 0.02, "items": [{"item": "ammo_9x19_ap", "count": 50}]}
   },
@@ -64,11 +64,11 @@
     "chain": "mid",
     "requires": ["fine_print"],
     "level": 22,
-    "description": "There is a room in the customs dorms with a mark on its door. A client left something in it and wants to know it's still there. Look, don't take, and leave by the crossroads.",
+    "description": "There is a room on the Customs Yard with a red mark on its door. A client left something in it and wants to know it's still there. Look, don't take, and leave by the exit that's always open.",
     "success": "Still there. My client sleeps better, and pays better when he sleeps.",
     "objectives": [
-      {"type": "visit", "map": "customs_yard", "poi": "marked_room"},
-      {"type": "extract", "count": 1, "map": "customs_yard", "extract": "crossroads"}
+      {"type": "visit", "theme": "customs", "landmark": "marked_room"},
+      {"type": "extract", "theme": "customs", "extract": "always", "count": 1}
     ],
     "rewards": {"dollars": 350, "xp": 1700, "reputation": 0.01}
   },
@@ -79,11 +79,11 @@
     "chain": "mid",
     "requires": ["broker_marked_room"],
     "level": 25,
-    "description": "The resort's administrator kept an intelligence folder in his office safe, I'm told. Retrieve it and carry it out yourself. The folder stays with you. The information is for me.",
+    "description": "The Bayside resort's administrator kept an intelligence folder in his office safe, behind a door that takes the villa key, I'm told. Retrieve it and carry it out yourself. The folder stays with you. The information is for me.",
     "success": "Thank you. Keep the folder. What was in it is already in my head.",
     "objectives": [
-      {"type": "visit", "map": "shoreline", "poi": "resort_admin"},
-      {"type": "extract_with", "item": "intel_folder", "count": 1, "fir": true, "map": "shoreline"}
+      {"type": "visit", "theme": "bayside", "landmark": "resort_admin"},
+      {"type": "extract_with", "theme": "bayside", "item": "intel_folder", "count": 1, "fir": true}
     ],
     "rewards": {"dollars": 450, "xp": 1900, "reputation": 0.01}
   },
@@ -94,12 +94,12 @@
     "chain": "mid",
     "requires": ["broker_admin_office"],
     "level": 30,
-    "description": "The board of Lab Zero never adjourned its last meeting. Attend it: the manager's office, then the server hall, and leave by the parking gate as a board member would.",
+    "description": "The board of Lab Zero never adjourned its last meeting. Attend it: the manager's office, then the server hall, and leave by an exit that needs the power on, as a board member would.",
     "success": "Minutes taken. A fascinating meeting, I'm sure, for those who survived it.",
     "objectives": [
-      {"type": "visit", "map": "labs", "poi": "managers_office"},
-      {"type": "visit", "map": "labs", "poi": "server_hall"},
-      {"type": "extract", "count": 1, "map": "labs", "extract": "parking_gate"}
+      {"type": "visit", "theme": "lab_zero", "landmark": "managers_office"},
+      {"type": "visit", "theme": "lab_zero", "landmark": "server_hall"},
+      {"type": "extract", "theme": "lab_zero", "extract": "power", "count": 1}
     ],
     "rewards": {"dollars": 600, "xp": 2200, "reputation": 0.01}
   },

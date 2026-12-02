@@ -36,11 +36,11 @@
     "faction": "bear",
     "requires": ["bear_contractors"],
     "level": 10,
-    "description": "Before my people go into the customs yard I want eyes on every corner of it. Walk it, learn it, and walk back out.",
+    "description": "Before my people go down into the Customs Yard I want eyes on every corner of it. Walk it, learn it, and walk back out.",
     "success": "Every corner of it. My people go in with your map in their pockets.",
     "objectives": [
-      {"type": "explore", "map": "customs_yard", "count": 6},
-      {"type": "extract", "map": "customs_yard", "count": 1}
+      {"type": "explore", "theme": "customs", "count": 6},
+      {"type": "extract", "theme": "customs", "count": 1}
     ],
     "rewards": {"roubles": 75000, "xp": 1000, "reputation": 0.06, "items": [{"item": "armor_6b23", "count": 1}]}
   },
@@ -68,11 +68,11 @@
     "faction": "bear",
     "requires": ["bear_radio_silence"],
     "level": 20,
-    "description": "The factory is theirs now. Make it ours: six of them between its walls, and come back out of it twice so they know it wasn't luck. Then my old unit's stores are open to you.",
-    "success": "The factory is ours. My unit's stores are open to you, brother.",
+    "description": "The Foundry is theirs now. Make it ours: six of them on its floors, and come back out of it twice so they know it wasn't luck. Then my old unit's stores are open to you.",
+    "success": "The Foundry is ours. My unit's stores are open to you, brother.",
     "objectives": [
-      {"type": "kill", "target": "pmc", "faction": "usec", "map": "factory", "count": 6},
-      {"type": "extract", "map": "factory", "count": 2}
+      {"type": "kill", "target": "pmc", "faction": "usec", "theme": "foundry", "count": 6},
+      {"type": "extract", "theme": "foundry", "count": 2}
     ],
     "rewards": {"roubles": 150000, "xp": 1600, "reputation": 0.1}
   },
@@ -84,11 +84,11 @@
     "faction": "bear",
     "requires": ["bear_radio_silence"],
     "level": 18,
-    "description": "Some of my old unit's medals went missing with their owners. Bring me two Orders of the Red Star you found out there, and send four USEC on the yard after their owners. Then walk out.",
+    "description": "Some of my old unit's medals went missing with their owners. Bring me two Orders of the Red Star you found down there, and send four USEC on the Customs Yard after their owners. Then walk out.",
     "success": "Two medals home. Four contractors gone. A fair trade, the way my sergeant counted.",
     "objectives": [
       {"type": "hand_in", "item": "military_medal", "count": 2, "fir": true},
-      {"type": "kill", "target": "pmc", "faction": "usec", "map": "test_yard", "survive": true, "count": 4}
+      {"type": "kill", "target": "pmc", "faction": "usec", "theme": "customs", "count": 4, "survive": true}
     ],
     "rewards": {"roubles": 80000, "xp": 1500, "reputation": 0.03, "items": [{"item": "tundra_47", "count": 1}, {"item": "ammo_762x39_us", "count": 60}]}
   },
@@ -100,12 +100,12 @@
     "faction": "bear",
     "requires": ["bear_cold_storage"],
     "level": 25,
-    "description": "The factory was our post before the contractors came. Take back the generator bunker, put six USEC down inside, and leave through the cellars like we used to, with the key in your pocket.",
-    "success": "Through the cellars. You walked out the way my unit walked out. Wear this, it's theirs.",
+    "description": "The Foundry was our post before the contractors came. Take back the generator bunker, put six USEC down on its floors, and leave by an exit that needs the power on, like we used to.",
+    "success": "Out by the power, like the old days. You walked out the way my unit walked out. Wear this, it's theirs.",
     "objectives": [
-      {"type": "visit", "map": "factory", "poi": "generator_bunker"},
-      {"type": "kill", "target": "pmc", "faction": "usec", "map": "factory", "count": 6},
-      {"type": "extract", "count": 1, "map": "factory", "extract": "cellars"}
+      {"type": "visit", "theme": "foundry", "landmark": "generator_bunker"},
+      {"type": "kill", "target": "pmc", "faction": "usec", "theme": "foundry", "count": 6},
+      {"type": "extract", "theme": "foundry", "extract": "power", "count": 1}
     ],
     "rewards": {"roubles": 110000, "xp": 1900, "reputation": 0.03, "items": [{"item": "rig_bear", "count": 1}]}
   },
@@ -123,7 +123,7 @@
     "objectives": [
       {"type": "hand_in", "item": "military_medal", "count": 3, "fir": true},
       {"type": "hand_in", "item": "gold_bar", "count": 1, "fir": true},
-      {"type": "kill", "target": "pmc", "faction": "usec", "count": 10}
+      {"type": "kill", "target": "pmc", "faction": "usec", "count": 10, "floor_min": 5}
     ],
     "rewards": {"roubles": 150000, "xp": 3500, "reputation": 0.03, "items": [{"item": "altyn_helmet", "count": 1}]}
   },
@@ -164,11 +164,11 @@
     "faction": "usec",
     "requires": ["usec_hostile_contact"],
     "level": 10,
-    "description": "The resort on the shoreline could be a forward base. I need someone to walk the whole site and get back out to report.",
+    "description": "The Bayside resort could be a forward base. I need someone to walk the whole site and get back out to report.",
     "success": "Full survey. Command's already drawing the base on the map.",
     "objectives": [
-      {"type": "explore", "map": "shoreline", "count": 6},
-      {"type": "extract", "map": "shoreline", "count": 1}
+      {"type": "explore", "theme": "bayside", "count": 6},
+      {"type": "extract", "theme": "bayside", "count": 1}
     ],
     "rewards": {"roubles": 75000, "xp": 1000, "reputation": 0.06, "items": [{"item": "armor_mmac", "count": 1}]}
   },
@@ -196,11 +196,11 @@
     "faction": "usec",
     "requires": ["usec_data_recovery"],
     "level": 20,
-    "description": "The factory is their ground. Six of them inside, and two clean exfils so command believes it. After that, I build you something from the company crates.",
+    "description": "The Foundry is their ground. Six of them inside, and two clean exfils so command believes it. After that, I build you something from the company crates.",
     "success": "Two clean exfils. Command believes it. I'll start on the crate.",
     "objectives": [
-      {"type": "kill", "target": "pmc", "faction": "bear", "map": "factory", "count": 6},
-      {"type": "extract", "map": "factory", "count": 2}
+      {"type": "kill", "target": "pmc", "faction": "bear", "theme": "foundry", "count": 6},
+      {"type": "extract", "theme": "foundry", "count": 2}
     ],
     "rewards": {"roubles": 150000, "xp": 1600, "reputation": 0.1}
   },
@@ -212,10 +212,10 @@
     "faction": "usec",
     "requires": ["usec_clean_exfil"],
     "level": 24,
-    "description": "Command wants an after-action report from the yard. Four BEAR, and you extract to write it. Attach a secure flash drive you found out there, so the report has somewhere to live.",
+    "description": "Command wants an after-action report from the Customs Yard. Four BEAR, and you extract to write it. Attach a secure flash drive you found down there, so the report has somewhere to live.",
     "success": "Report filed. Command says good work. I say the rifle could use a clean.",
     "objectives": [
-      {"type": "kill", "target": "pmc", "faction": "bear", "map": "test_yard", "survive": true, "count": 4},
+      {"type": "kill", "target": "pmc", "faction": "bear", "theme": "customs", "count": 4, "survive": true},
       {"type": "hand_in", "item": "flash_drive", "count": 1, "fir": true}
     ],
     "rewards": {"roubles": 90000, "xp": 1800, "reputation": 0.03, "items": [{"item": "sentinel_ar", "count": 1}, {"item": "ammo_556_m856", "count": 60}]}
@@ -229,12 +229,12 @@
     "requires": ["usec_after_action"],
     "level": 28,
     "gives": [{"item": "quest_marker", "count": 1}],
-    "description": "We're pulling a team out of the factory and I need the overseer's office marked for the pickup. Set this beacon there, take out five BEAR between you and the door, and come home.",
+    "description": "We're pulling a team out of the Foundry and I need the overseer's office marked for the pickup. Set this beacon there, take out five BEAR between you and the door, and come home.",
     "success": "Beacon live, team out. Nobody left behind. That's the contract.",
     "objectives": [
-      {"type": "mark", "map": "factory", "poi": "overseers_office", "seconds": 5},
-      {"type": "kill", "target": "pmc", "faction": "bear", "map": "factory", "count": 5},
-      {"type": "extract", "count": 1, "map": "factory"}
+      {"type": "mark", "theme": "foundry", "landmark": "overseers_office", "seconds": 5},
+      {"type": "kill", "target": "pmc", "faction": "bear", "theme": "foundry", "count": 5},
+      {"type": "extract", "theme": "foundry", "count": 1}
     ],
     "rewards": {"roubles": 110000, "xp": 2100, "reputation": 0.03, "items": [{"item": "armor_redut", "count": 1}]}
   },
@@ -251,7 +251,7 @@
     "success": "The company is grateful, in writing. The carrier is better than the letter.",
     "objectives": [
       {"type": "hand_in", "item": "sat_phone", "count": 1, "fir": true},
-      {"type": "kill", "target": "pmc", "faction": "bear", "count": 10}
+      {"type": "kill", "target": "pmc", "faction": "bear", "count": 10, "floor_min": 5}
     ],
     "rewards": {"roubles": 150000, "xp": 3500, "reputation": 0.03, "items": [{"item": "armor_hexgrid", "count": 1}]}
   }

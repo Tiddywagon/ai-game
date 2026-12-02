@@ -26,6 +26,7 @@ func run() -> void:
 	await _raid_places()
 	await _raid_survive()
 	await _raid_not_counted()
+	await _raid_floors()
 	_saves()
 	quests.reload()
 	_design_table()
@@ -71,23 +72,33 @@ func _loader() -> void:
 		[{"objectives": [{"type": "kill", "target": "cow"}]}, "kill target cow"],
 		[{"objectives": [{"type": "kill", "target": "scav", "faction": "usec"}]}, "kill faction usec"],
 		[{"objectives": [{"type": "kill", "boss": "nobody"}]}, "boss nobody doesn't exist"],
-		[{"objectives": [{"type": "kill", "boss": "krane", "map": "factory"}]}, "boss krane isn't on factory"],
+		[{"objectives": [{"type": "kill", "boss": "krane", "theme": "foundry"}]}, "boss krane isn't foundry's"],
 		[{"objectives": [{"type": "kill", "weapon": "bandage"}]}, "isn't a gun"],
 		[{"objectives": [{"type": "kill", "weapon_class": "catapult"}]}, "weapon class catapult"],
 		[{"objectives": [{"type": "kill", "body_part": "tail"}]}, "body part tail"],
 		[{"objectives": [{"type": "kill", "min_distance": -5}]}, "min_distance"],
 		[{"objectives": [{"type": "kill", "colour": 1}]}, "has no \"colour\""],
-		[{"objectives": [{"type": "kill", "map": "moon"}]}, "map moon doesn't exist"],
+		[{"objectives": [{"type": "kill", "theme": "moon"}]}, "theme moon isn't a floor theme"],
+		[{"objectives": [{"type": "kill", "map": "test_yard"}]}, "has no \"map\""],
+		[{"objectives": [{"type": "kill", "room_type": "attic"}]}, "room type attic"],
+		[{"objectives": [{"type": "kill", "floor_min": 9, "floor_max": 4}]}, "aren't a range of floors"],
+		[{"objectives": [{"type": "kill", "floor_min": 13}]}, "aren't a range of floors"],
+		[{"objectives": [{"type": "kill", "theme": "customs", "floor_min": 5}]}, "aren't customs's"],
+		[{"objectives": [{"type": "depth", "floor": 1}]}, "depth objective needs a floor"],
+		[{"objectives": [{"type": "depth", "floor": 4, "count": 2}]}, "has no count"],
 		[{"objectives": [{"type": "hand_in", "item": "no_such_item"}]}, "hand_in item no_such_item"],
-		[{"objectives": [{"type": "visit", "map": "test_yard"}]}, "needs a poi or a spot"],
-		[{"objectives": [{"type": "visit", "map": "test_yard", "poi": "nowhere"}]}, "point of interest nowhere"],
-		[{"objectives": [{"type": "visit", "map": "test_yard", "spot": "nowhere"}]}, "quest spot nowhere"],
-		[{"objectives": [{"type": "mark", "map": "test_yard", "poi": "signal_hut"}]}, "needs the quest to give a marker"],
-		[{"objectives": [{"type": "place", "item": "bolts", "map": "test_yard", "poi": "signal_hut", "seconds": 0}]}, "seconds must be above 0"],
-		[{"objectives": [{"type": "visit", "map": "test_yard", "poi": "signal_hut", "survive": "yes"}]}, "survive must be true or false"],
-		[{"objectives": [{"type": "extract", "map": "test_yard", "extract": "nowhere"}]}, "extract nowhere isn't on map"],
+		[{"objectives": [{"type": "visit", "theme": "customs"}]}, "needs a landmark or a room_type"],
+		[{"objectives": [{"type": "visit", "theme": "customs", "landmark": "signal_hut", "room_type": "secret"}]}, "needs a landmark or a room_type"],
+		[{"objectives": [{"type": "visit", "theme": "customs", "landmark": "nowhere"}]}, "landmark nowhere isn't one of customs's"],
+		[{"objectives": [{"type": "visit", "theme": "foundry", "landmark": "signal_hut"}]}, "landmark signal_hut isn't one of foundry's"],
+		[{"objectives": [{"type": "place", "item": "bolts", "theme": "customs", "seconds": 2}]}, "needs a landmark"],
+		[{"objectives": [{"type": "mark", "theme": "customs", "landmark": "signal_hut"}]}, "needs the quest to give a marker"],
+		[{"objectives": [{"type": "place", "item": "bolts", "theme": "customs", "landmark": "signal_hut", "seconds": 0}]}, "seconds must be above 0"],
+		[{"objectives": [{"type": "visit", "theme": "customs", "landmark": "signal_hut", "survive": "yes"}]}, "survive must be true or false"],
+		[{"objectives": [{"type": "extract", "theme": "customs", "extract": "north_east_gate"}]}, "extract north_east_gate isn't one of"],
 		[{"objectives": [{"type": "extract_with", "item": "no_such_item"}]}, "extract_with item"],
-		[{"objectives": [{"type": "explore", "map": "test_yard", "count": 99}]}, "points to explore"],
+		[{"objectives": [{"type": "explore", "theme": "customs", "count": 99}]}, "landmarks to explore"],
+		[{"objectives": [{"type": "explore", "count": 2}]}, "theme  isn't a floor theme"],
 		[{"objectives": [{"type": "craft", "recipe": "nothing"}]}, "craft nothing doesn't exist"],
 		[{"objectives": [{"type": "craft", "item": "bandage", "station": "workbench"}]}, "names one of recipe, item or station"],
 		[{"objectives": [{"type": "craft", "item": "zsh_helmet"}]}, "no craft makes"],
@@ -121,40 +132,21 @@ func _loader() -> void:
 	list.clear()
 	list.append_array([usec, after])
 	check(quests.problems().any(func(line: String) -> bool: return "a quest for usec only" in line), "a prerequisite for the other faction is caught")
-	# Nothing on an open map waits for a map without a scene (E12): Customs Yard and Woodland aren't built.
-	var closed: Dictionary = base.duplicate(true)
-	closed.id = "probe_closed"
-	closed.objectives = [{"type": "explore", "map": "customs_yard", "count": 2}]
-	var closed_next: Dictionary = base.duplicate(true)
-	closed_next.id = "probe_closed_next"
-	closed_next.requires = ["probe_closed"]
-	closed_next.objectives = [{"type": "visit", "map": "woodland", "poi": "sawmill"}]
-	var open_after: Dictionary = base.duplicate(true)
-	open_after.id = "probe_open_after"
-	open_after.requires = ["probe_closed_next"]
-	open_after.objectives = [{"type": "extract", "map": "test_yard", "count": 1}]
-	check(quests.map_note(closed) == "Map not open yet: Customs Yard" and quests.map_note(open_after) == "" and quests.map_note(base) == "",
-		"a quest on Customs Yard says \"%s\"; one on the Test Yard or on no map says nothing" % quests.map_note(closed))
-	list.clear()
-	list.append_array([closed, closed_next])
-	check(not quests.problems().any(func(line: String) -> bool: return "waits for a map" in line), "a closed-map quest may follow another (%s)" % str(quests.problems().slice(0, 2)))
-	list.append(open_after)
-	check(quests.problems().any(func(line: String) -> bool: return "quest probe_open_after: requires probe_closed_next, which waits for a map that isn't open yet" in line),
-		"an open-map quest two links after a Customs Yard one is caught")
+	# Where a quest is played (E19d): its themes' floors, a floor range, a depth; "Map not open yet" is gone.
+	var on_floors: Dictionary = base.duplicate(true)
+	on_floors.objectives = [{"type": "explore", "theme": "foundry", "count": 2}, {"type": "kill", "theme": "megamall", "count": 2}]
+	var deep: Dictionary = base.duplicate(true)
+	deep.objectives = [{"type": "depth", "floor": 7}, {"type": "kill", "target": "pmc", "floor_min": 7, "count": 2}]
 	var boss_only: Dictionary = base.duplicate(true)
-	boss_only.id = "probe_boss"
 	boss_only.objectives = [{"type": "kill", "boss": "varga"}]
 	var brick: Dictionary = base.duplicate(true)
-	brick.id = "probe_brick"
 	brick.objectives = [{"type": "hand_in", "item": "tollkeeper_cash_brick", "count": 1, "fir": true}]
-	check(", ".join(quests.closed_maps(boss_only)) == "customs_yard" and ", ".join(quests.closed_maps(brick)) == "customs_yard" and quests.closed_maps(quests.find("krane_yard")).is_empty(),
-		"Varga's kill and his cash brick are on Customs Yard; Krane's Yard is open")
-	var after_boss: Dictionary = base.duplicate(true)
-	after_boss.id = "probe_after_boss"
-	after_boss.requires = ["probe_boss"]
-	list.clear()
-	list.append_array([boss_only, after_boss])
-	check(quests.problems().any(func(line: String) -> bool: return "quest probe_after_boss: requires probe_boss, which waits" in line), "so is one waiting for a boss on a closed map")
+	check(quests.where(on_floors) == "Floors 3–4 · Foundry, Floors 9–10 · Megamall" and quests.where(base) == "",
+		"a quest says where it's played: \"%s\"; one with no place says nothing" % quests.where(on_floors))
+	check(quests.where(deep) == "Floor 7 and below", "a floor range: \"%s\"" % quests.where(deep))
+	check(quests.where(boss_only) == "Floors 9–10 · Megamall" and quests.where(brick) == "Floors 9–10 · Megamall" and quests.where({"objectives": [{"type": "kill", "boss": "krane"}]}) == "Floors 1–2 · Customs Yard",
+		"Varga's kill and his cash brick are on the Megamall, Krane's on the Customs Yard")
+	check(not quests.get_script_method_list().any(func(method: Dictionary) -> bool: return method.name in ["map_note", "closed_maps"]), "\"Map not open yet\" is gone: every theme is reached by going down")
 	list.clear()
 	list.append_array(original)
 	check(quests.problems().is_empty(), "the files are clean again")
@@ -235,7 +227,7 @@ func _rewards_and_unlocks() -> void:
 	for each: Dictionary in quests.all():
 		for unlock: Dictionary in quests.unlocks(each):
 			kinds[unlock.kind] = true
-	for kind in ["barter", "offer", "craft", "extract", "quick_buy", "trader"]:
+	for kind in ["barter", "offer", "craft", "quick_buy", "trader"]:
 		check(kinds.has(kind), "some quest unlocks a %s" % kind)
 	check(quests.unlocks(quests.find("zoya_introduction")).any(func(each: Dictionary) -> bool: return each.kind == "trader" and each.id == "broker"),
 		"A Word in His Ear unlocks The Broker")
@@ -334,12 +326,13 @@ func _raid_kills() -> void:
 	weapon_id = player.weapon.item.id if player.weapon.item else ""
 	var scav: int = load("res://scripts/actors/actor.gd").Side.SCAV
 	var any := _quest("t_any", [{"type": "kill", "count": 10}])
-	var head := _quest("t_head", [{"type": "kill", "target": "scav", "body_part": "head", "count": 2, "map": "test_yard"}])
+	var head := _quest("t_head", [{"type": "kill", "target": "scav", "body_part": "head", "count": 2, "theme": "customs"}])
 	var gun := _quest("t_gun", [{"type": "kill", "weapon": weapon_id, "count": 1}])
 	var other_gun := _quest("t_other_gun", [{"type": "kill", "weapon": "mosin", "count": 1}])
 	var far := _quest("t_far", [{"type": "kill", "min_distance": 30, "count": 1}])
-	var boss := _quest("t_boss", [{"type": "kill", "boss": "krane", "map": "test_yard"}, {"type": "kill", "target": "guard", "count": 1}])
-	var factory := _quest("t_factory", [{"type": "kill", "map": "factory", "count": 1}])
+	var boss := _quest("t_boss", [{"type": "kill", "boss": "krane", "theme": "customs"}, {"type": "kill", "target": "guard", "count": 1}])
+	var factory := _quest("t_factory", [{"type": "kill", "theme": "foundry", "count": 1}])
+	var deep := _quest("t_deep", [{"type": "kill", "floor_min": 3, "count": 1}])
 	var pmc := _quest("t_pmc", [{"type": "kill", "target": "pmc", "count": 1}])
 	var toasts: Array = []
 	controller.quest_raid.progressed.connect(func(text: String, _done: bool) -> void: toasts.append(text))
@@ -352,7 +345,8 @@ func _raid_kills() -> void:
 	check(quests.progress(any, 0) == 1 and quests.progress(head, 0) == 0, "a thorax kill counts for any kill, not for the headshot one")
 	check(quests.progress(gun, 0) == 1 and quests.progress(other_gun, 0) == 0, "with the gun in hand it counts for that gun's objective, not another gun's")
 	check(quests.progress(far, 0) == 0, "at 2 m it isn't a 30 m kill")
-	check(quests.progress(factory, 0) == 0 and quests.progress(pmc, 0) == 0, "not for another map's objective nor a PMC kill")
+	check(quests.progress(factory, 0) == 0 and quests.progress(pmc, 0) == 0, "not for another theme's objective (the practice yard is the Customs Yard's) nor a PMC kill")
+	check(quests.progress(deep, 0) == 0, "nor for a floor range: a fixed map is no floor")
 	scavs[1].global_position = player.global_position + Vector3(0, 0, 35)
 	_kill(controller, scavs[1], 0)
 	check(quests.progress(head, 0) == 1 and quests.progress(far, 0) == 1, "a headshot from 35 m counts for both")
@@ -386,11 +380,12 @@ func _raid_places() -> void:
 	fresh_profile()
 	for i in 5:
 		gs.stash.add(item("bolts"))
-	var visit := _quest("t_visit", [{"type": "visit", "map": "test_yard", "poi": "signal_hut"}, {"type": "visit", "map": "test_yard", "spot": "yard_crossroads"}])
-	var mark := _quest("t_mark", [{"type": "mark", "map": "test_yard", "poi": "signal_hut", "seconds": 2}], {"gives": [{"item": "quest_marker"}]})
-	var place := _quest("t_place", [{"type": "place", "item": "bolts", "map": "test_yard", "spot": "yard_crossroads", "seconds": 1}])
-	var out := _quest("t_out", [{"type": "extract", "map": "test_yard", "extract": "north_east_gate"}, {"type": "extract_with", "item": "bolts", "count": 2},
-		{"type": "extract", "map": "test_yard", "extract": "signal_point"}])
+	# The practice yard counts as the Customs Yard, its points of interest as the landmarks with their ids.
+	var visit := _quest("t_visit", [{"type": "visit", "theme": "customs", "landmark": "signal_hut"}, {"type": "visit", "theme": "customs", "landmark": "field_clinic"}])
+	var mark := _quest("t_mark", [{"type": "mark", "theme": "customs", "landmark": "signal_hut", "seconds": 2}], {"gives": [{"item": "quest_marker"}]})
+	var place := _quest("t_place", [{"type": "place", "item": "bolts", "theme": "customs", "landmark": "field_clinic", "seconds": 1}])
+	var out := _quest("t_out", [{"type": "extract", "theme": "customs", "extract": "always"}, {"type": "extract_with", "item": "bolts", "count": 2},
+		{"type": "extract", "theme": "customs", "extract": "pay"}])
 	check(gs.stash.count_of("quest_marker") == 1, "accepting the mark quest puts its marker in the stash")
 	var marker: RefCounted = null
 	for each: RefCounted in gs.stash.all_items():
@@ -432,9 +427,9 @@ func _raid_places() -> void:
 		Input.action_release("interact")
 		check(quests.progress(mark, 0) == 1 and not player.inventory.all_items().any(func(each: RefCounted) -> bool: return each.data.id == "quest_marker"),
 			"held for 2 s: the marker is placed and leaves the inventory")
-	player.global_position = Vector3(-1, 0, -6)
+	player.global_position = controller.quest_raid.place_of(visit, 1, root.get_tree()).get("position", Vector3.ZERO)
 	await wait(0.5)
-	check(quests.progress(visit, 1) == 1, "the yard crossroads spot is reached")
+	check(quests.progress(visit, 1) == 1, "the field clinic is reached")
 	var crossroads: Node = sites.filter(func(site: Node) -> bool: return site.quest.id == "t_place")[0] if sites.size() > 1 else null
 	if crossroads:
 		crossroads.interact(player)
@@ -452,7 +447,7 @@ func _raid_places() -> void:
 		await wait(0.5)
 		waited += 0.5
 	check(controller.outcome != null and controller.outcome.status == status.SURVIVED, "out through the North-east gate")
-	check(quests.progress(out, 0) == 1 and quests.progress(out, 2) == 0, "the extract objective for that gate counts, another gate's doesn't")
+	check(quests.progress(out, 0) == 1 and quests.progress(out, 2) == 0, "the always-open gate counts for an always-open extract objective, not for a paid one")
 	check(quests.progress(out, 1) == 2 and gs.inventory.count_of("bolts") == 4, "extracting with 4 bolts fills the extract_with objective and keeps them")
 	quests.reload()
 
@@ -480,6 +475,82 @@ func _raid_survive() -> void:
 		_kill(controller, bot, 1)
 	controller.end_raid(status.SURVIVED)
 	check(quests.progress(keep, 0) == 2, "survived: it counts (2 / 3)")
+	quests.reload()
+
+
+## A Scav bot of no role put at `at` (AI off), for a kill.
+func _scav_at(controller: Node, at: Vector3) -> Node:
+	var bot: Node = load("res://scenes/actors/bot.tscn").instantiate()
+	bot.profile = load("res://data/bots/scav.tres")
+	controller.add_child(bot)
+	bot.side = bot.Side.SCAV
+	bot.ai_enabled = false
+	bot.global_position = at
+	return bot
+
+
+## On a descent's floor (plan E19d): the landmarks your quests want named, a visit to a landmark and to a
+## room type, kills by room type and floor range, the kind of extract, the depth reached.
+func _raid_floors() -> void:
+	section("Live raid on a floor: landmarks, room types, floor ranges, extract kinds, depth")
+	fresh_profile()
+	var landmark := _quest("t_landmark", [{"type": "visit", "theme": "customs", "landmark": "dorms"}])
+	var room := _quest("t_room", [{"type": "visit", "theme": "customs", "room_type": "start"}])
+	var in_combat := _quest("t_combat", [{"type": "kill", "theme": "customs", "room_type": "combat", "count": 1}])
+	var shallow := _quest("t_shallow", [{"type": "kill", "floor_max": 2, "count": 2}])
+	var deeper := _quest("t_deeper", [{"type": "kill", "floor_min": 3, "count": 1}])
+	var elsewhere := _quest("t_elsewhere", [{"type": "visit", "theme": "foundry", "landmark": "main_hall"}])
+	var out := _quest("t_out_floor", [{"type": "extract", "theme": "customs", "extract": "always"}, {"type": "extract", "theme": "customs", "extract": "boss"}])
+	var depth := _quest("t_depth", [{"type": "depth", "floor": 2}])
+	var wanted: Array = quests.wanted_landmarks()
+	check(wanted.slice(0, 2) == ["dorms", "main_hall"], "the landmarks your quests want (then the tasks'): %s" % [wanted])
+	check(quests.objective_text(room, 0) == "Find the Start room on Customs Yard" and quests.objective_text(deeper, 0) == "Kill enemies on floor 3 and below"
+		and quests.objective_text(out, 1) == "Survive and extract from Customs Yard through the boss room's way out" and quests.objective_text(depth, 0) == "Reach floor 2",
+		"the objectives say where: %s; %s; %s; %s" % [quests.objective_text(room, 0), quests.objective_text(deeper, 0), quests.objective_text(out, 1), quests.objective_text(depth, 0)])
+	load("res://scripts/floors/floor_run.gd").begin("pmc", gs.pmc_loadout(), 77)
+	check(gs.run.landmarks == wanted, "the run keeps them for every floor it builds")
+	gs.run.floor = 2
+	gs.run.deepest = 2
+	gs.raid.floor = 2
+	check(quests.progress(depth, 0) == 2 and quests.state(depth) == "ready", "a depth objective counts the run under way's deepest floor")
+	change_scene_to_file("res://maps/floor.tscn")
+	for i in 240:
+		await physics_frame
+		if current_scene and current_scene.get("plan") != null and current_scene.is_node_ready():
+			break
+	await wait(0.3)
+	for bot: Node in _bots():
+		bot.ai_enabled = false
+	var level: Node = current_scene
+	var controller: Node = level.get_node("Raid")
+	var player: Node = controller.player
+	check(level.plan.landmarks().has("dorms") and not level.plan.landmarks().has("main_hall"), "floor 2 names the Dorms your quest wants, not the Foundry's main hall: %s" % [level.plan.landmarks()])
+	check(quests.progress(room, 0) == 1, "standing in the Start room is a visit to a Start room")
+	player.global_position = controller.quest_raid.place_of(landmark, 0, root.get_tree()).get("position", Vector3.ZERO)
+	await wait(0.5)
+	for bot: Node in _bots():
+		bot.ai_enabled = false
+	check(quests.progress(landmark, 0) == 1 and quests.progress(elsewhere, 0) == 0, "walking into the Dorms counts; the Foundry's main hall doesn't")
+	var combat: Array = level.rooms.filter(func(each: Node) -> bool: return each.type() == "combat")
+	_kill(controller, _scav_at(controller, level.plan.room_centre(combat[0].id())), 1)
+	check(quests.progress(in_combat, 0) == 1 and quests.progress(shallow, 0) == 1 and quests.progress(deeper, 0) == 0,
+		"a kill in a Combat room on floor 2: the Combat room's and floors 1-2's count, floor 3 and below's doesn't")
+	_kill(controller, _scav_at(controller, level.plan.room_centre(level.plan.start)), 1)
+	check(quests.progress(shallow, 0) == 2 and quests.progress(in_combat, 0) == 1, "one in the Start room counts for the floor range only")
+	controller.xp = 1000  # Not a Run Through.
+	var always: Node = null
+	for each: Node in root.get_tree().get_nodes_in_group("extract_zones"):
+		if each.quest_kind() == "always" and each.available:
+			always = each
+	player.global_position = always.global_position
+	var waited := 0.0
+	while controller.outcome == null and waited < 12.0:
+		await wait(0.5)
+		waited += 0.5
+	check(controller.outcome != null and controller.outcome.status == status.SURVIVED, "out through the always-open extract")
+	check(quests.progress(out, 0) == 1 and quests.progress(out, 1) == 0, "it counts for an always-open extract objective, not for the boss room's way out")
+	paused = false
+	gs.raid = {}
 	quests.reload()
 
 
@@ -544,7 +615,7 @@ func _saves() -> void:
 func _design_table() -> void:
 	section("DESIGN.md's quest table")
 	fresh_profile()
-	var lines: Array[String] = ["| Quest | Trader | Chain | Needs | Objectives | Rewards and unlocks |", "|---|---|---|---|---|---|"]
+	var lines: Array[String] = ["| Quest | Trader | Chain | Needs | Where | Objectives | Rewards and unlocks |", "|---|---|---|---|---|---|---|"]
 	for quest: Dictionary in quests.all():
 		var needs: Array = quest.get("requires", []).map(func(id: String) -> String: return str(quests.find(id).get("name", id)))
 		if int(quest.get("level", 1)) > 1:
@@ -552,8 +623,6 @@ func _design_table() -> void:
 		var loyalty: Dictionary = quest.get("loyalty", {})
 		for trader: String in loyalty:
 			needs.append("%s LL%d" % [load("res://scripts/data/trader_table.gd").display_name(trader), int(loyalty[trader])])
-		if not quests.closed_maps(quest).is_empty():
-			needs.append("map not open yet (%s)" % ", ".join(quests.closed_maps(quest).map(func(map_id: String) -> String: return load("res://scripts/data/map_info.gd").find(map_id).display_name)))
 		var objectives := []
 		for i in quest.objectives.size():
 			var type: String = quests.objective_type(quest, i)
@@ -568,8 +637,10 @@ func _design_table() -> void:
 		for unlock: Dictionary in quests.unlocks(quest):
 			rewards.append("unlocks: " + str(unlock.text))
 		var name: String = quest.name + (" (%s)" % str(quest.faction).to_upper() if quest.has("faction") else "")
-		lines.append("| %s | %s | %s | %s | %s | %s |" % [name, load("res://scripts/data/trader_table.gd").display_name(quest.trader),
-			quests.CHAINS.get(str(quest.get("chain", "")), "—"), ", ".join(needs) if not needs.is_empty() else "—", "; ".join(objectives), ", ".join(rewards)])
+		var where: String = quests.where(quest)
+		lines.append("| %s | %s | %s | %s | %s | %s | %s |" % [name, load("res://scripts/data/trader_table.gd").display_name(quest.trader),
+			quests.CHAINS.get(str(quest.get("chain", "")), "—"), ", ".join(needs) if not needs.is_empty() else "—", where if where != "" else "—",
+			"; ".join(objectives), ", ".join(rewards)])
 	var table := "\n".join(lines)
 	var design := FileAccess.get_file_as_string("res://DESIGN.md")
 	if not table in design:

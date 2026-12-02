@@ -319,19 +319,18 @@ func _build_tracker() -> void:
 	%TopRight.get_node("RaidBox").add_child(_tracker)
 
 
-## The tracker's lines: each tracked quest's name, then its objectives on this map (or on any map) with
-## their live progress: [[text, color], ...].
+## The tracker's lines: each tracked quest's name, then its objectives that count on this floor (its
+## theme's, its floor range's, or anywhere: QuestRaid.fits()) with their live progress: [[text, color], ...].
 func tracker_lines() -> Array:
 	var lines := []
 	var raid := _raid.quest_raid if _raid else null
-	var map_id := _raid.place() if _raid else ""
 	for id in QuestLog.tracked():
 		var quest := QuestLog.find(id)
 		var rows := []
 		for i in quest.objectives.size():
 			var entry: Dictionary = quest.objectives[i]
-			if str(entry.get("map", map_id)) != map_id or not QuestLog.objective_type(quest, i) in QuestLog.RAID_TYPES:
-				continue  # Another map's, or one done out of raid.
+			if (raid and not raid.fits(entry)) or not QuestLog.objective_type(quest, i) in QuestLog.RAID_TYPES:
+				continue  # Another theme's or floor's, or one done out of raid.
 			var count := QuestLog.objective_count(quest, i)
 			var done := raid.progress(quest, i) if raid else QuestLog.progress(quest, i)
 			rows.append(["  %s  %d / %d" % [QuestLog.objective_text(quest, i), done, count], QUEST_DONE_COLOR if done >= count else UiTheme.TEXT])

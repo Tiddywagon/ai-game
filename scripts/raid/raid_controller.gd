@@ -93,6 +93,9 @@ var extract_time := 0.0
 var extracted_at := ""
 ## The id of the extract the player left through ("" if they didn't): extract objectives can name one.
 var extracted_id := ""
+## The kind of extract you left by, for extract objectives (ExtractZone.quest_kind()): always, pay, item,
+## power, hidden or boss (a floor's), "" for none.
+var extracted_kind := ""
 ## Quest progress this raid (DESIGN.md §11): counted live, only in a PMC raid that goes to the profile.
 var quest_raid: QuestRaid
 ## Where the raid started (null: the player's place in the scene).
@@ -157,7 +160,7 @@ func _ready() -> void:
 	elapsed = start_offset
 	time_left = raid_seconds() - start_offset
 	karma_start = ScavRuns.karma()
-	quest_raid = QuestRaid.new(map.id if map else map_id, counts_for_profile() and side() == "pmc")
+	quest_raid = QuestRaid.new(theme, floor_number, counts_for_profile() and side() == "pmc")
 	if GameState.raid.has("seed"):
 		rng.seed = int(GameState.raid.seed)
 		_join_rng.seed = hash([int(GameState.raid.seed), "mid_raid"])
@@ -225,6 +228,7 @@ func _physics_process(delta: float) -> void:
 		if extract_time >= extract_seconds():
 			extracted_at = extract_zone.extract_name
 			extracted_id = extract_zone.extract_id
+			extracted_kind = extract_zone.quest_kind()
 			extract_zone.use_up_item(player)
 			end_raid(RaidOutcome.extract_status(own_seconds(), xp, config, run_through_seconds()))
 	else:
@@ -1096,8 +1100,8 @@ func end_raid(status: RaidOutcome.Status) -> RaidOutcome:
 	outcome = RaidOutcome.settle(status, side(), player.inventory, own_seconds(), xp,
 		player.kills, counts_for_profile(), {"hits": player.trick_hits, "kills": trick_kills, "drip": drip},
 		{"xp_parts": xp_parts.duplicate(), "kill_list": kill_list.duplicate(), "extract": extracted_at, "looters": looters(),
-			"faction": String(player.faction), "karma": karma_changes.duplicate(true), "map": place(),
-			"quest_raid": quest_raid, "extract_id": extracted_id, "skills": skill_gains, "stats": raid_stats(), "floors": run_floors()})
+			"faction": String(player.faction), "karma": karma_changes.duplicate(true), "map": place(), "theme": theme, "floor": floor_number,
+			"quest_raid": quest_raid, "extract_id": extracted_id, "extract_kind": extracted_kind, "skills": skill_gains, "stats": raid_stats(), "floors": run_floors()})
 	raid_ended.emit(outcome)
 	return outcome
 
@@ -1207,7 +1211,17 @@ func kill_event(target: Actor, role := "") -> Dictionary:
 		event.weapon_class = player.weapon.data.weapon_class
 	if role == "boss" and target is Bot and (target as Bot).boss_spawn:
 		event.boss = str((target as Bot).boss_spawn.entry.get("id", ""))
+	var room := room_type_at(target.global_position)
+	if room != "":
+		event.room_type = room
 	return event
+
+
+## The type of the floor room `point` is in ("" off a floor or between rooms).
+func room_type_at(point: Vector3) -> String:
+	var level := get_tree().current_scene as FloorLevel if is_inside_tree() else null
+	var room := level.room_at(point) if level else null
+	return room.type() if room else ""
 
 
 ## A QuestSite at each active place / mark objective's location on this map (QuestRaid.placements()).

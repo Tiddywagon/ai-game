@@ -273,6 +273,7 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 			"BossExtract":
 				if type == "boss":
 					var zone := _extract(room, node, xform.origin, {"name": "Way out", "type": "always"})
+					zone.floor_kind = "boss"
 					zone.dormant = true
 					zone.visible = false
 					zone.monitoring = false
@@ -467,6 +468,7 @@ func _extract(room: Dictionary, node: FloorRoom, at: Vector3, rules: Dictionary)
 	zone.name = "Extract%d_%d" % [room.id, node.extracts.size()]
 	zone.configure(rules)
 	zone.extract_name = str(rules.name)
+	zone.floor_kind = str(room.condition.get("kind", "pay")) if room.extract == "conditional" else str(room.extract)
 	zone.radius = PmcAi.number(FloorConfig.extraction(), "radius", 1.8)
 	zone.found = false
 	zone.position = at

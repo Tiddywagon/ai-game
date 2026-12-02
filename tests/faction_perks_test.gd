@@ -218,13 +218,13 @@ func _chain_bear() -> void:
 	# A real raid end: killed, then extracted. Only a PMC raid survived counts.
 	var outcome: GDScript = load("res://scripts/raid/raid_outcome.gd")
 	var inventory: RefCounted = load("res://scripts/inventory/inventory.gd").new()
-	outcome.settle(outcome.Status.KILLED, "pmc", inventory, 600.0, 0, 0, true, {}, {"kill_list": [], "map": "factory"})
+	outcome.settle(outcome.Status.KILLED, "pmc", inventory, 600.0, 0, 0, true, {}, {"kill_list": [], "theme": "foundry", "floor": 3})
 	check(quests.progress(old, 0) == 0, "killed in raid: no extract")
-	outcome.settle(outcome.Status.SURVIVED, "scav", load("res://scripts/inventory/inventory.gd").new(), 600.0, 0, 0, true, {}, {"kill_list": [], "map": "factory"})
+	outcome.settle(outcome.Status.SURVIVED, "scav", load("res://scripts/inventory/inventory.gd").new(), 600.0, 0, 0, true, {}, {"kill_list": [], "theme": "foundry", "floor": 3})
 	check(quests.progress(old, 0) == 0, "a Scav run doesn't count")
-	outcome.settle(outcome.Status.RUN_THROUGH, "pmc", gs.inventory, 60.0, 0, 0, true, {}, {"kill_list": [], "map": "factory"})
+	outcome.settle(outcome.Status.RUN_THROUGH, "pmc", gs.inventory, 60.0, 0, 0, true, {}, {"kill_list": [], "theme": "foundry", "floor": 3})
 	check(quests.progress(old, 0) == 0, "nor a Run Through")
-	outcome.settle(outcome.Status.SURVIVED, "pmc", gs.inventory, 900.0, 0, 0, true, {}, {"kill_list": [], "map": "factory"})
+	outcome.settle(outcome.Status.SURVIVED, "pmc", gs.inventory, 900.0, 0, 0, true, {}, {"kill_list": [], "theme": "foundry", "floor": 3})
 	check(quests.progress(old, 0) == 1 and quests.state(old) == "active", "extracting from Factory does (1 / 1), the hand-in still to do")
 	_give_fir("tushonka", 2)
 	check(quests.hand_in(old, 1) == 2 and quests.state(old) == "ready", "two found-in-raid tushonka handed over: ready")
@@ -238,30 +238,30 @@ func _chain_bear() -> void:
 	check(quests.accept(next) and quests.objective_text(next, 0) == "Kill USEC operators", "at level 5 it's accepted: %s" % quests.objective_text(next, 0))
 	var kills := [{"name": "a", "side": "pmc", "faction": "usec"}, {"name": "b", "side": "pmc", "faction": "bear"}, {"name": "c", "side": "scav"},
 		{"name": "d", "side": "pmc", "faction": "usec"}]
-	outcome.settle(outcome.Status.KILLED, "pmc", load("res://scripts/inventory/inventory.gd").new(), 600.0, 0, 4, true, {}, {"kill_list": kills, "map": "woodland"})
+	outcome.settle(outcome.Status.KILLED, "pmc", load("res://scripts/inventory/inventory.gd").new(), 600.0, 0, 4, true, {}, {"kill_list": kills, "theme": "pinewood", "floor": 5})
 	check(quests.progress(next, 0) == 2, "a raid's kills: the two USEC count, the BEAR and the Scav don't, dead or alive (%d / 3)" % quests.progress(next, 0))
-	quests.record_raid([{"side": "pmc", "faction": "usec"}, {"side": "pmc", "faction": "usec"}], false, "labs")
+	quests.record_raid([{"side": "pmc", "faction": "usec"}, {"side": "pmc", "faction": "usec"}], false, "lab_zero", 11)
 	check(quests.progress(next, 0) == 3 and quests.state(next) == "ready", "never past the count (3 / 3): ready")
 	check(quests.complete(next) == "" and gs.stash.count_of("zsh_helmet") == 1, "the reward: a ZSh-1-2M helmet")
 	gs.level = 10
 	var survey: Dictionary = quests.find("bear_ground_truth")
-	check(quests.accept(survey) and quests.objective_text(survey, 0) == "Explore points of interest on Customs Yard" and quests.objective_text(survey, 1) == "Survive and extract from Customs Yard",
+	check(quests.accept(survey) and quests.objective_text(survey, 0) == "Explore landmarks on Customs Yard" and quests.objective_text(survey, 1) == "Survive and extract from Customs Yard",
 		"Ground Truth: %s, %s" % [quests.objective_text(survey, 0), quests.objective_text(survey, 1)])
-	var pois: Array = load("res://scripts/data/poi_table.gd").for_place("customs_yard")
-	gs.explore("customs_yard", str(pois[0].id))
-	check(quests.progress(survey, 0) == 1, "a point explored counts at once (1 / 6)")
+	var pois: Array = load("res://scripts/data/poi_table.gd").for_place("customs")
+	gs.explore("customs", str(pois[0].id))
+	check(quests.progress(survey, 0) == 1, "a landmark explored counts at once (1 / 6)")
 	for poi: Dictionary in pois.slice(1, 8):
-		gs.explore("customs_yard", str(poi.id))
+		gs.explore("customs", str(poi.id))
 	check(quests.progress(survey, 0) == 6, "eight explored: 6 / 6, no more")
-	quests.record_raid([], true, "factory")
-	check(quests.progress(survey, 1) == 0, "extracting from Factory isn't Customs Yard")
-	quests.record_raid([], true, "customs_yard")
-	check(quests.state(survey) == "ready" and quests.complete(survey) == "" and gs.stash.count_of("armor_6b23") == 1, "from Customs Yard it is: the reward, 6B23-1 armor")
+	quests.record_raid([], true, "foundry", 3)
+	check(quests.progress(survey, 1) == 0, "extracting from the Foundry isn't the Customs Yard")
+	quests.record_raid([], true, "customs", 2)
+	check(quests.state(survey) == "ready" and quests.complete(survey) == "" and gs.stash.count_of("armor_6b23") == 1, "from the Customs Yard it is: the reward, 6B23-1 armor")
 	gs.level = 15
 	var radio: Dictionary = quests.find("bear_radio_silence")
 	quests.accept(radio)
 	quests.record_raid([{"side": "pmc", "faction": "usec"}, {"side": "pmc", "faction": "usec"}, {"side": "pmc", "faction": "usec"}, {"side": "pmc", "faction": "usec"},
-		{"side": "pmc", "faction": "usec"}], false, "shoreline")
+		{"side": "pmc", "faction": "usec"}], false, "bayside", 7)
 	var radio_item: RefCounted = item("vhf_radio")
 	gs.stash.add(radio_item)
 	check(quests.hand_in(radio, 1) == 0, "a VHF radio not found in raid isn't taken")
@@ -274,12 +274,12 @@ func _chain_bear() -> void:
 		"Bulat's BEAR barter shows, waiting for Last Word")
 	gs.level = 20
 	quests.accept(last)
-	check(quests.objective_text(last, 0) == "Kill USEC operators on Factory" and quests.closed_maps(last).is_empty(), "Last Word, on a map open today: %s" % quests.objective_text(last, 0))
-	quests.record_raid([{"side": "pmc", "faction": "usec"}], true, "test_yard")
-	check(quests.progress(last, 0) == 0 and quests.progress(last, 1) == 0, "a kill and an extract on the Test Yard count for neither")
-	quests.record_raid([{"side": "pmc", "faction": "usec"}, {"side": "pmc", "faction": "usec"}, {"side": "pmc", "faction": "usec"}], true, "factory")
-	quests.record_raid([{"side": "pmc", "faction": "usec"}, {"side": "pmc", "faction": "usec"}, {"side": "pmc", "faction": "usec"}], true, "factory")
-	check(quests.state(last) == "ready" and quests.complete(last) == "", "six on Factory and two extracts there: done")
+	check(quests.objective_text(last, 0) == "Kill USEC operators on Foundry" and quests.where(last) == "Floors 3–4 · Foundry", "Last Word, on the Foundry: %s" % quests.objective_text(last, 0))
+	quests.record_raid([{"side": "pmc", "faction": "usec"}], true, "customs", 2)
+	check(quests.progress(last, 0) == 0 and quests.progress(last, 1) == 0, "a kill and an extract on the Customs Yard count for neither")
+	quests.record_raid([{"side": "pmc", "faction": "usec"}, {"side": "pmc", "faction": "usec"}, {"side": "pmc", "faction": "usec"}], true, "foundry", 3)
+	quests.record_raid([{"side": "pmc", "faction": "usec"}, {"side": "pmc", "faction": "usec"}, {"side": "pmc", "faction": "usec"}], true, "foundry", 4)
+	check(quests.state(last) == "ready" and quests.complete(last) == "", "six on the Foundry and two extracts there: done")
 	check(barters.quest_block_reason(kit) == "" and trading.barter_block_reason(kit, "bulat") == "Needs loyalty level 3", "the barter is open, at LL3")
 	gs.trader_loyalty.bulat.level = 3
 	_give_fir("military_medal", 1)
@@ -297,8 +297,8 @@ func _chain_usec() -> void:
 		_complete(id)
 	var last: Dictionary = quests.find("usec_clean_exfil")
 	check(quests.state(last) == "available" and quests.accept(last), "with the first four done, Clean Exfil is accepted")
-	quests.record_raid([{"side": "pmc", "faction": "usec"}, {"side": "pmc", "faction": "bear"}], true, "factory")
-	check(quests.progress(last, 0) == 1 and quests.progress(last, 1) == 1 and quests.objective_text(last, 0) == "Kill BEAR operators on Factory",
+	quests.record_raid([{"side": "pmc", "faction": "usec"}, {"side": "pmc", "faction": "bear"}], true, "foundry", 4)
+	check(quests.progress(last, 0) == 1 and quests.progress(last, 1) == 1 and quests.objective_text(last, 0) == "Kill BEAR operators on Foundry",
 		"only the BEAR kill counts for USEC (%s)" % quests.objective_text(last, 0))
 	var sentinel: Dictionary = barters.find("tinker_barter_usec_sentinel_ar")
 	check(barters.for_trader("tinker").has(sentinel) and not barters.for_trader("bulat").has(barters.find("bulat_barter_bear_tundra_kit")),
@@ -355,8 +355,8 @@ func _validator() -> void:
 		["the other faction's quest", func() -> void: contractors.requires = ["usec_contract_renewal"], "requires usec_contract_renewal, which isn't"],
 		["an unknown objective", func() -> void: contractors.objectives = [{"type": "dance", "count": 1}], "isn't one of"],
 		["a kill faction that isn't one", func() -> void: contractors.objectives = [{"type": "kill", "target": "pmc", "faction": "scav", "count": 1}], "kill faction scav"],
-		["a map that doesn't exist", func() -> void: contractors.objectives = [{"type": "extract", "map": "moon", "count": 1}], "map moon doesn't exist"],
-		["more points than the map has", func() -> void: contractors.objectives = [{"type": "explore", "map": "factory", "count": 13}], "13 points to explore on factory, which has 12"],
+		["a theme that doesn't exist", func() -> void: contractors.objectives = [{"type": "extract", "theme": "moon", "count": 1}], "theme moon isn't a floor theme"],
+		["more landmarks than the theme has", func() -> void: contractors.objectives = [{"type": "explore", "theme": "foundry", "count": 14}], "14 landmarks to explore on foundry, which has 13"],
 		["a reward that isn't an item", func() -> void: contractors.rewards = {"items": [{"item": "no_such_item"}]}, "isn't an item"],
 	]
 	for entry: Array in broken:

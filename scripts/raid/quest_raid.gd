@@ -6,27 +6,33 @@ extends RefCounted
 ## SURVIVED raid (not a Run Through, not killed or missing) adds it. Extract and extract_with objectives
 ## count when you extract. Only PMC raids that go to the profile count (`counts`): Scav runs and Shooting
 ## Range practice count nothing. `progressed` is the HUD's toast. The open daily and weekly tasks
-## (Operations) count the same way as the active quests (QuestLog.tracking()).
+## (Operations) count the same way as the active quests (QuestLog.tracking()). The raid is on floor
+## `floor_number` of `theme` (a fixed map: its theme, floor 0); an objective counts where
+## QuestLog.place_fits() says, a landmark's place is its room's PointOfInterest (or on a fixed map the
+## point of interest with that id), a room type's the floor's FloorRoom of that type.
 
 ## An objective moved: `text` the toast ("Kill Scavs: 3 / 5", "Objective complete: ..."), `done` once
 ## it's complete.
 signal progressed(text: String, done: bool)
 
-## The map the raid is on (objectives for another map don't count), and whether anything counts.
-var map_id := ""
+## The floor theme the raid is on and its floor (0 on a fixed map): objectives for elsewhere don't
+## count. Whether anything counts.
+var theme := ""
+var floor_number := 0
 var counts := true
-## True for a count with no map (QuestLog.record_trick_kills()): every map's objectives count.
-var any_map := false
+## True for a count with no place (QuestLog.record_trick_kills()): every objective counts wherever it is.
+var anywhere := false
 ## Survive-only progress waiting for the extract: {quest id: {objective index: amount}}.
 var pending := {}
 ## Everything that moved this raid, pending or not: {quest id: {objective index: amount}} (the summary).
 var made := {}
-## Locations reached this raid ("map/poi" or "map/spot" keys).
+## Locations reached this raid ("theme/landmark" keys).
 var reached := {}
 
 
-func _init(raid_map: String, counting: bool) -> void:
-	map_id = raid_map
+func _init(raid_theme: String, raid_floor: int, counting: bool) -> void:
+	theme = raid_theme
+	floor_number = raid_floor
 	counts = counting
 
 
@@ -66,8 +72,9 @@ func pending_of(quest: Dictionary, index: int) -> int:
 	return int(pending.get(quest.id, {}).get(index, 0))
 
 
-func _map_for(entry: Dictionary) -> String:
-	return str(entry.get("map", map_id)) if any_map else map_id
+## True if objective `entry` counts on this raid's floor (anywhere: always).
+func fits(entry: Dictionary) -> bool:
+	return anywhere or QuestLog.place_fits(entry, theme, floor_number)
 
 
 ## A kill by the player: {"side", "faction", "role", "boss", "weapon", "weapon_class", "part",
@@ -77,7 +84,8 @@ func on_kill(kill: Dictionary) -> void:
 		return
 	for quest in QuestLog.tracking():
 		for i in quest.objectives.size():
-			if QuestLog.kill_fits(quest.objectives[i], kill, _map_for(quest.objectives[i])):
+			var entry: Dictionary = quest.objectives[i]
+			if QuestLog.kill_fits(entry, kill, str(entry.get("theme", theme)) if anywhere else theme, floor_number if not anywhere else _any_floor(entry)):
 				count(quest, i, 1)
 
 
@@ -114,32 +122,50 @@ func toast_text(quest: Dictionary, index: int) -> String:
 	return line
 
 
-## The player searched a container to its last item (InventoryScreen): one toward every open search
-## objective for this map or any.
-func on_search() -> void:
+## A floor an objective with a floor range fits, for a count with no place.
+static func _any_floor(entry: Dictionary) -> int:
+	return int(entry.get("floor_min", entry.get("floor_max", 0)))
+
+
+## The player searched a container to its last item (InventoryScreen) in a room of `room_type` (""
+## off a floor): one toward every open search objective that fits.
+func on_search(room_type := "") -> void:
 	if not counts:
 		return
 	for quest in QuestLog.tracking():
 		for i in quest.objectives.size():
-			if QuestLog.objective_type(quest, i) == "search" and str(quest.objectives[i].get("map", map_id)) == _map_for(quest.objectives[i]):
+			var entry: Dictionary = quest.objectives[i]
+			if QuestLog.objective_type(quest, i) == "search" and fits(entry) and (not entry.has("room_type") or str(entry.room_type) == room_type):
 				count(quest, i, 1)
 
 
-## The world position and radius of a location objective's place on this map: {"position": Vector3,
-## "radius"} ({} if it isn't on this map or can't be found in `tree`).
+## The world position and radius of a location objective's place on this floor: {"position": Vector3,
+## "radius", "poi"} for a landmark (its room's PointOfInterest; on a fixed map the point of interest with
+## that id), {"position", "radius", "room"} for a visit to a room type (the nearest room of that type
+## you've seen, else the first); {} if it isn't here or can't be found in `tree`.
 func place_of(quest: Dictionary, index: int, tree: SceneTree) -> Dictionary:
 	var where := QuestLog.location(quest, index)
-	if where.is_empty() or str(where.map) != map_id:
+	if where.is_empty() or not fits(quest.objectives[index]) or tree == null:
 		return {}
-	if where.has("spot"):
-		var entry := QuestLog.spot(map_id, str(where.spot))
-		var at: Array = entry.get("position", [0, 0, 0])
-		return {"position": Vector3(float(at[0]), float(at[1]), float(at[2])), "radius": float(entry.get("radius", 2.0))}
-	if tree:
-		for node in tree.get_nodes_in_group("pois"):
-			if node is PointOfInterest and node.poi_id == str(where.poi) and node.map_id == map_id:
-				return {"position": node.global_position, "radius": maxf(node.size.x, node.size.z) * 0.5, "poi": node}
+	if where.has("room_type"):
+		var level := tree.current_scene as FloorLevel
+		if level == null:
+			return {}
+		for room in level.rooms:
+			if room.type() == str(where.room_type):
+				var centre := level.plan.room_centre(room.id())
+				return {"position": centre, "radius": room.half_inside, "room": room}
+		return {}
+	for node in tree.get_nodes_in_group("pois"):
+		var poi := node as PointOfInterest
+		if poi and poi.poi_id == str(where.landmark) and (poi.map_id == theme or _map_theme(poi.map_id) == theme):
+			return {"position": poi.global_position, "radius": maxf(poi.size.x, poi.size.z) * 0.5, "poi": poi}
 	return {}
+
+
+static func _map_theme(map_id: String) -> String:
+	var map := MapInfo.find(map_id)
+	return map.theme if map else ""
 
 
 ## True when `point` is inside objective `index`'s location.
@@ -149,6 +175,10 @@ func is_at(quest: Dictionary, index: int, point: Vector3, tree: SceneTree) -> bo
 		return false
 	if place.has("poi"):
 		return (place.poi as PointOfInterest).contains(point)
+	if place.has("room"):  # Any room of the type: the one you're in.
+		var level := tree.current_scene as FloorLevel
+		var room := level.room_at(point) if level else null
+		return room != null and room.type() == str(QuestLog.location(quest, index).room_type)
 	var offset: Vector3 = point - place.position
 	return Vector2(offset.x, offset.z).length() <= float(place.radius)
 
@@ -165,18 +195,18 @@ func on_position(point: Vector3, tree: SceneTree) -> void:
 				count(quest, i, 1)
 
 
-## The active place and mark objectives on this map still to do: [[quest, index], ...].
+## The active place and mark objectives on this floor still to do: [[quest, index], ...].
 func placements() -> Array:
 	var result := []
 	for quest in QuestLog.tracking():
 		for i in quest.objectives.size():
-			if QuestLog.objective_type(quest, i) in ["place", "mark"] and str(quest.objectives[i].get("map", "")) == map_id \
+			if QuestLog.objective_type(quest, i) in ["place", "mark"] and fits(quest.objectives[i]) \
 					and progress(quest, i) < QuestLog.objective_count(quest, i):
 				result.append([quest, i])
 	return result
 
 
-## Every active location objective on this map (the map overlay and the HUD tracker): [{"quest",
+## Every active location objective on this floor (the map overlay and the HUD tracker): [{"quest",
 ## "index", "type", "name", "position", "radius", "done"}].
 func locations(tree: SceneTree) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -205,9 +235,10 @@ func place(quest: Dictionary, index: int, inventory: Inventory) -> String:
 
 
 ## The raid is over: when `survived` (SURVIVED, not a Run Through), the pending survive-only progress is
-## added, and extract objectives (on this map, through `extract_id` if they name one) and extract_with
-## objectives (the matching items in `inventory`) count. Otherwise the pending progress is lost.
-func settle(survived: bool, extract_id: String, inventory: Inventory) -> void:
+## added, and extract objectives (here, through an extract of `extract_kind` if they name one:
+## ExtractZone.quest_kind()) and extract_with objectives (the matching items in `inventory`) count.
+## Otherwise the pending progress is lost.
+func settle(survived: bool, extract_kind: String, inventory: Inventory) -> void:
 	if not counts:
 		return
 	var waiting := pending
@@ -226,10 +257,10 @@ func settle(survived: bool, extract_id: String, inventory: Inventory) -> void:
 	for quest in QuestLog.tracking():
 		for i in quest.objectives.size():
 			var entry: Dictionary = quest.objectives[i]
-			if str(entry.get("map", map_id)) != map_id and not any_map:
+			if not fits(entry):
 				continue
 			var type := QuestLog.objective_type(quest, i)
-			if type == "extract" and str(entry.get("extract", extract_id)) == extract_id:
+			if type == "extract" and str(entry.get("extract", extract_kind)) == extract_kind:
 				count(quest, i, 1)
 			elif type == "extract_with" and inventory:
 				var carried := 0

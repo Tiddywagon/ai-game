@@ -19,12 +19,12 @@
     "trader": "zoya",
     "chain": "intro",
     "requires": ["zoya_market_day"],
-    "description": "My cousin kept the corner shop on the Test Yard, and his brother-in-law squatted in the west house. Go and look at both for me, and come back out. Family is family, even the useless ones.",
+    "description": "My cousin kept the corner shop on the Customs Yard, and his brother-in-law squatted in the west house. Go and look at both for me, and come back out. Family is family, even the useless ones.",
     "success": "The shop's still standing? Don't tell him, he'll want it back.",
     "objectives": [
-      {"type": "visit", "map": "test_yard", "poi": "corner_shop"},
-      {"type": "visit", "map": "test_yard", "poi": "west_squat"},
-      {"type": "extract", "count": 1, "map": "test_yard"}
+      {"type": "visit", "theme": "customs", "landmark": "corner_shop"},
+      {"type": "visit", "theme": "customs", "landmark": "west_squat"},
+      {"type": "extract", "theme": "customs", "count": 1}
     ],
     "rewards": {"roubles": 19000, "xp": 500, "reputation": 0.02, "items": [{"item": "lighter", "count": 2}, {"item": "duct_tape", "count": 1}]}
   },
@@ -34,7 +34,7 @@
     "trader": "zoya",
     "chain": "intro",
     "requires": ["zoya_shopkeeping"],
-    "description": "The pier boat on the Shoreline runs for people I trust. Two gold chains and a lighter, found out there, and you're on the list.",
+    "description": "My boatman on the Bayside pier only takes people I trust. Two gold chains and a lighter, found down there, and you're on his list.",
     "success": "Gold, and a lighter that still works. The boatman knows your name now, dear.",
     "objectives": [
       {"type": "hand_in", "item": "gold_chain", "count": 2, "fir": true},
@@ -48,10 +48,10 @@
     "trader": "zoya",
     "chain": "intro",
     "requires": ["safe_harbour"],
-    "description": "A friend at the factory smokes my brand. Leave a pack of cigarettes at the west yard gate, and don't let anyone see you do it.",
+    "description": "A friend in the Foundry smokes my brand. Leave a pack of cigarettes at the west yard gate, and don't let anyone see you do it.",
     "success": "He says thank you. He also says you walk loud.",
     "objectives": [
-      {"type": "place", "item": "cigarettes", "map": "factory", "spot": "west_yard_gate", "seconds": 5}
+      {"type": "place", "theme": "foundry", "landmark": "west_yard_gate", "item": "cigarettes", "seconds": 5}
     ],
     "rewards": {"roubles": 40000, "xp": 500, "reputation": 0.03}
   },
@@ -77,11 +77,11 @@
     "chain": "mid",
     "requires": ["dead_drop"],
     "level": 12,
-    "description": "The overseer at the factory still keeps office hours, if you can believe it. He likes vodka with his paperwork. Leave a bottle on his desk and look in on the locker rooms on your way.",
+    "description": "The overseer in the Foundry still keeps office hours, if you can believe it. He likes vodka with his paperwork. Leave a bottle on his desk and look in on the locker rooms on your way.",
     "success": "He sends his regards and a list. Always a list with that man.",
     "objectives": [
-      {"type": "visit", "map": "factory", "poi": "locker_rooms"},
-      {"type": "place", "item": "vodka", "count": 1, "map": "factory", "poi": "overseers_office", "seconds": 5}
+      {"type": "visit", "theme": "foundry", "landmark": "locker_rooms"},
+      {"type": "place", "theme": "foundry", "landmark": "overseers_office", "item": "vodka", "count": 1, "seconds": 5}
     ],
     "rewards": {"roubles": 63000, "xp": 1100, "reputation": 0.02, "items": [{"item": "silver_coin", "count": 1}]}
   },
@@ -93,10 +93,10 @@
     "requires": ["dead_drop"],
     "level": 15,
     "loyalty": {"zoya": 2},
-    "description": "Three PMCs at the factory, taken from thirty metres or more, and you get out with the story intact. I sell the tapes, you see.",
+    "description": "Three PMCs in the Foundry, taken from thirty metres or more, and you get out with the story intact. I sell the tapes, you see.",
     "success": "The tape is beautiful. Grainy, but beautiful.",
     "objectives": [
-      {"type": "kill", "target": "pmc", "map": "factory", "min_distance": 30, "count": 3, "survive": true}
+      {"type": "kill", "target": "pmc", "theme": "foundry", "min_distance": 30, "count": 3, "survive": true}
     ],
     "rewards": {"roubles": 110000, "xp": 1300, "reputation": 0.05, "drip": 30, "items": [{"item": "scope_2_4", "count": 1}]}
   },
@@ -120,11 +120,11 @@
     "chain": "mid",
     "requires": ["zoya_paper_route"],
     "level": 15,
-    "description": "The trailer park by customs is where the real market is now. Leave two packs of cigarettes there for my contact, so they know Auntie's still in business, and come home.",
+    "description": "The trailer park on the Customs Yard is where the real market is now. Leave two packs of cigarettes there for my contact, so they know Auntie's still in business, and come home.",
     "success": "They took the cigarettes and asked after my health. Business is good.",
     "objectives": [
-      {"type": "place", "item": "cigarettes", "count": 2, "map": "customs_yard", "poi": "trailer_park", "seconds": 5},
-      {"type": "extract", "count": 1, "map": "customs_yard"}
+      {"type": "place", "theme": "customs", "landmark": "trailer_park", "item": "cigarettes", "count": 2, "seconds": 5},
+      {"type": "extract", "theme": "customs", "count": 1}
     ],
     "rewards": {"roubles": 75000, "xp": 1300, "reputation": 0.01, "items": [{"item": "kettle", "count": 1}]}
   },
@@ -138,8 +138,8 @@
     "description": "The old village in the woods still keeps bees. Can you imagine? Walk through, find two jars of honey and carry them out yourself. I want to know what they're charging.",
     "success": "Real honey. I'm charging double and they'll still thank me.",
     "objectives": [
-      {"type": "visit", "map": "woodland", "poi": "old_village"},
-      {"type": "extract_with", "item": "honey", "count": 2, "fir": true, "map": "woodland"}
+      {"type": "visit", "theme": "pinewood", "landmark": "old_village"},
+      {"type": "extract_with", "theme": "pinewood", "item": "honey", "count": 2, "fir": true}
     ],
     "rewards": {"roubles": 87000, "xp": 1500, "reputation": 0.01, "items": [{"item": "honey", "count": 1}, {"item": "vodka", "count": 1}]}
   },
@@ -150,11 +150,11 @@
     "chain": "mid",
     "requires": ["zoya_village_prices"],
     "level": 22,
-    "description": "A yacht is beached on the resort shore, and its owner owes me. Go aboard, see what's left, and leave on the pier boat like a gentleman.",
+    "description": "A yacht is beached on the Bayside rocks, and its owner owes me. Go aboard, see what's left, and leave by an exit you pay for, like a gentleman.",
     "success": "The owner is very sorry, he says. Sorry is not a currency, but it's a start.",
     "objectives": [
-      {"type": "visit", "map": "shoreline", "poi": "beached_yacht"},
-      {"type": "extract", "count": 1, "map": "shoreline", "extract": "pier_boat"}
+      {"type": "visit", "theme": "bayside", "landmark": "beached_yacht"},
+      {"type": "extract", "theme": "bayside", "extract": "pay", "count": 1}
     ],
     "rewards": {"roubles": 103000, "xp": 1700, "reputation": 0.01, "items": [{"item": "gold_chain", "count": 1}]}
   },
@@ -168,8 +168,8 @@
     "description": "The managers in Lab Zero kept gold coins in their desks like other people keep biscuits. Look in on the manager's office and bring out a gold coin. I'll find it a nice home.",
     "success": "Such a pretty coin. Such a horrible place to keep it.",
     "objectives": [
-      {"type": "visit", "map": "labs", "poi": "managers_office"},
-      {"type": "extract_with", "item": "gold_coin", "count": 1, "fir": true, "map": "labs"}
+      {"type": "visit", "theme": "lab_zero", "landmark": "managers_office"},
+      {"type": "extract_with", "theme": "lab_zero", "item": "gold_coin", "count": 1, "fir": true}
     ],
     "rewards": {"roubles": 127000, "xp": 2100, "reputation": 0.01, "items": [{"item": "silver_ring", "count": 2}]}
   },

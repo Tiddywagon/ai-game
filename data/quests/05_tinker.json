@@ -33,11 +33,11 @@
     "chain": "intro",
     "requires": ["bench_time"],
     "gives": [{"item": "quest_marker", "count": 1}],
-    "description": "Take this beacon and set it in the signal hut on the yard. Hold it in place till it locks on. Then walk the crossroads so I can calibrate.",
+    "description": "Take this beacon and set it in the signal hut on the Customs Yard. Hold it in place till it locks on. Then walk the yard crossroads so I can calibrate.",
     "success": "Clean signal. Your beacon's still pinging, good work.",
     "objectives": [
-      {"type": "mark", "map": "test_yard", "poi": "signal_hut", "seconds": 4},
-      {"type": "visit", "map": "test_yard", "spot": "yard_crossroads"}
+      {"type": "mark", "theme": "customs", "landmark": "signal_hut", "seconds": 4},
+      {"type": "visit", "theme": "customs", "landmark": "yard_crossroads"}
     ],
     "rewards": {"roubles": 35000, "xp": 500, "reputation": 0.03, "items": [{"item": "wires", "count": 2}]}
   },
@@ -79,11 +79,11 @@
     "requires": ["signal_check"],
     "level": 10,
     "gives": [{"item": "quest_marker", "count": 1}],
-    "description": "The factory's generator bunker is humming at night and nobody's paying the bill. Take this beacon, set it on the generator, hold it till it pairs, and get out before the Stokers notice.",
+    "description": "The Foundry's generator bunker is humming behind a cracked wall and nobody's paying the bill. Take this beacon, set it on the generator, hold it till it pairs, and get out before the Stokers notice.",
     "success": "Paired. I can hear the generator from here. It's out of tune.",
     "objectives": [
-      {"type": "mark", "map": "factory", "poi": "generator_bunker", "seconds": 5},
-      {"type": "extract", "count": 1, "map": "factory"}
+      {"type": "mark", "theme": "foundry", "landmark": "generator_bunker", "seconds": 5},
+      {"type": "extract", "theme": "foundry", "count": 1}
     ],
     "rewards": {"roubles": 55000, "xp": 1000, "reputation": 0.02, "items": [{"item": "capacitors", "count": 2}]}
   },
@@ -108,11 +108,11 @@
     "chain": "mid",
     "requires": ["tinker_generator"],
     "level": 16,
-    "description": "The customs office scanned every crate that came through. The scanners are scrap, but the boards in them aren't. Go through the office and carry two circuit boards out yourself.",
+    "description": "The customs office on the Customs Yard scanned every crate that came through. The scanners are scrap, but the boards in them aren't. Go through the office and carry two circuit boards out yourself.",
     "success": "Two boards. One of them still remembers its last crate. Fascinating.",
     "objectives": [
-      {"type": "visit", "map": "customs_yard", "poi": "customs_office"},
-      {"type": "extract_with", "item": "circuit_board", "count": 2, "fir": true, "map": "customs_yard"}
+      {"type": "visit", "theme": "customs", "landmark": "customs_office"},
+      {"type": "extract_with", "theme": "customs", "item": "circuit_board", "count": 2, "fir": true}
     ],
     "rewards": {"roubles": 79000, "xp": 1400, "reputation": 0.01, "items": [{"item": "multitool", "count": 1}]}
   },
@@ -127,8 +127,8 @@
     "description": "The radio tower in the woods could carry my signal over the ridge. Climb up, set this beacon at its base, hold it till it locks, and get back down in one piece.",
     "success": "Locked on. I can hear a weather report from somewhere that still has weather reports.",
     "objectives": [
-      {"type": "mark", "map": "woodland", "poi": "radio_tower", "seconds": 6},
-      {"type": "extract", "count": 1, "map": "woodland"}
+      {"type": "mark", "theme": "pinewood", "landmark": "radio_tower", "seconds": 6},
+      {"type": "extract", "theme": "pinewood", "count": 1}
     ],
     "rewards": {"roubles": 91000, "xp": 1500, "reputation": 0.01, "items": [{"item": "circuit_board", "count": 2}]}
   },
@@ -142,9 +142,9 @@
     "description": "The weather station on the coast runs off the power station below it. I want to know both still work. Walk them, and walk out. Don't touch the dials, they're calibrated.",
     "success": "Both running. Someone's been oiling the turbines. I'd like to meet them.",
     "objectives": [
-      {"type": "visit", "map": "shoreline", "poi": "weather_station"},
-      {"type": "visit", "map": "shoreline", "poi": "power_station"},
-      {"type": "extract", "count": 1, "map": "shoreline"}
+      {"type": "visit", "theme": "bayside", "landmark": "weather_station"},
+      {"type": "visit", "theme": "bayside", "landmark": "power_station"},
+      {"type": "extract", "theme": "bayside", "count": 1}
     ],
     "rewards": {"roubles": 103000, "xp": 1700, "reputation": 0.01, "items": [{"item": "electric_motor", "count": 1}]}
   },
@@ -158,8 +158,8 @@
     "description": "Lab Zero's server hall still has blades in its racks. Get in, carry one blade out found there, and don't let the custodians near it. They don't know what it is. I do.",
     "success": "Look at her. Not a scratch. She'll run my rig for years.",
     "objectives": [
-      {"type": "visit", "map": "labs", "poi": "server_hall"},
-      {"type": "extract_with", "item": "server_blade", "count": 1, "fir": true, "map": "labs"}
+      {"type": "visit", "theme": "lab_zero", "landmark": "server_hall"},
+      {"type": "extract_with", "theme": "lab_zero", "item": "server_blade", "count": 1, "fir": true}
     ],
     "rewards": {"roubles": 127000, "xp": 2100, "reputation": 0.01, "items": [{"item": "ar_barrel_18", "count": 1}]}
   },

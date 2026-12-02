@@ -18,13 +18,13 @@
     "trader": "mole",
     "chain": "intro",
     "requires": ["mole_no_questions"],
-    "description": "There's a stash under the floorboards on the Test Yard. Somebody's, once. Find it, take a look and walk back out. Then you'll know where people hide things. Useful.",
+    "description": "There's a stash under the floorboards on the Customs Yard, behind a wall somebody bricked up. Somebody's, once. Find it, take a look and walk back out. Then you'll know where people hide things. Useful. Here, a key for a door further down. You'll find it one day.",
     "success": "Empty or full, doesn't matter. Now you know where to look.",
     "objectives": [
-      {"type": "visit", "map": "test_yard", "poi": "floor_stash"},
-      {"type": "extract", "count": 1, "map": "test_yard"}
+      {"type": "visit", "theme": "customs", "landmark": "floor_stash"},
+      {"type": "extract", "theme": "customs", "count": 1}
     ],
-    "rewards": {"roubles": 19000, "xp": 500, "reputation": 0.02, "items": [{"item": "cellar_key", "count": 1}]}
+    "rewards": {"roubles": 19000, "xp": 500, "reputation": 0.02, "items": [{"item": "foundry_office_key", "count": 1}]}
   },
   {
     "id": "mole_pest_control",
@@ -32,10 +32,10 @@
     "trader": "mole",
     "chain": "intro",
     "requires": ["mole_under_the_floor"],
-    "description": "PMCs on the yard have been shooting my Scavs for sport. My Scavs. Two of those PMCs, and you walk out after, or it doesn't count.",
+    "description": "PMCs on the Customs Yard have been shooting my Scavs for sport. My Scavs. Two of those PMCs, and you walk out after, or it doesn't count.",
     "success": "The Scavs say thank you. They won't say it to your face. Don't take it personally.",
     "objectives": [
-      {"type": "kill", "target": "pmc", "map": "test_yard", "survive": true, "count": 2}
+      {"type": "kill", "target": "pmc", "theme": "customs", "count": 2, "survive": true}
     ],
     "rewards": {"roubles": 19000, "xp": 500, "reputation": 0.02, "items": [{"item": "ai2_medkit", "count": 2}, {"item": "water_bottle", "count": 1}]}
   },
@@ -46,13 +46,13 @@
     "chain": "mid",
     "requires": ["mole_pest_control"],
     "level": 10,
-    "description": "The factory foreman stuffed banknotes under the floor of his hut for years. Find his stash and carry three bundles out. I'll take my cut. You'll take yours. Nobody tells the foreman.",
+    "description": "The Foundry foreman stuffed banknotes under a floor panel for years, behind a wall he bricked up himself. Find his stash and carry three bundles out. I'll take my cut. You'll take yours. Nobody tells the foreman.",
     "success": "Three bundles. Smells like machine oil. Money always does, round here.",
     "objectives": [
-      {"type": "visit", "map": "factory", "poi": "foremans_stash"},
-      {"type": "extract_with", "item": "banknotes", "count": 3, "fir": true, "map": "factory"}
+      {"type": "visit", "theme": "foundry", "landmark": "foremans_stash"},
+      {"type": "extract_with", "theme": "foundry", "item": "banknotes", "count": 3, "fir": true}
     ],
-    "rewards": {"roubles": 55000, "xp": 1000, "reputation": 0.02, "items": [{"item": "factory_exit_key", "count": 1}]}
+    "rewards": {"roubles": 55000, "xp": 1000, "reputation": 0.02, "items": [{"item": "pinewood_cabin_key", "count": 1}]}
   },
   {
     "id": "mole_neighbours",
@@ -64,8 +64,8 @@
     "description": "The Scav camp in the woods are cousins of mine, more or less. Take them a bottle of vodka, leave it by the fire, and leave. Don't shoot anyone on the way out who doesn't shoot first.",
     "success": "They drank it already. They'll remember you. That's good, mostly.",
     "objectives": [
-      {"type": "place", "item": "vodka", "count": 1, "map": "woodland", "poi": "scav_camp", "seconds": 5},
-      {"type": "extract", "count": 1, "map": "woodland"}
+      {"type": "place", "theme": "pinewood", "landmark": "scav_camp", "item": "vodka", "count": 1, "seconds": 5},
+      {"type": "extract", "theme": "pinewood", "count": 1}
     ],
     "rewards": {"roubles": 75000, "xp": 1300, "reputation": 0.01, "items": [{"item": "canned_beef", "count": 2}]}
   },
@@ -76,13 +76,13 @@
     "chain": "mid",
     "requires": ["mole_neighbours"],
     "level": 18,
-    "description": "Smugglers on the customs yard used a crawlspace under the old office. They left in a hurry. Get under there and bring out a band of dollars, found there. The Broker pays me in those.",
+    "description": "Smugglers on the Customs Yard used a crawlspace behind a cracked wall. They left in a hurry. Get under there and bring out a band of dollars, found there. The Broker pays me in those.",
     "success": "Real dollars. Not the printed ones. I'm almost impressed.",
     "objectives": [
-      {"type": "visit", "map": "customs_yard", "poi": "smugglers_crawlspace"},
-      {"type": "extract_with", "item": "dollar_bundle", "count": 1, "fir": true, "map": "customs_yard"}
+      {"type": "visit", "theme": "customs", "landmark": "smugglers_crawlspace"},
+      {"type": "extract_with", "theme": "customs", "item": "dollar_bundle", "count": 1, "fir": true}
     ],
-    "rewards": {"roubles": 87000, "xp": 1500, "reputation": 0.01, "items": [{"item": "dorm_key", "count": 1}]}
+    "rewards": {"roubles": 87000, "xp": 1500, "reputation": 0.01, "items": [{"item": "bayside_villa_key", "count": 1}]}
   },
   {
     "id": "mole_small_change",

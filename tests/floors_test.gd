@@ -429,7 +429,8 @@ func _built() -> void:
 	var walls := level.find_children("SecretWall*", "StaticBody3D", true, false)
 	var plain: int = plan.doors.filter(func(door: Dictionary) -> bool: return door.kind != "secret").size()
 	check(doors.size() == plain and walls.size() == plan.doors.size() - plain, "a door for each connection (%d) and a cracked wall for each Secret room (%d)" % [doors.size(), walls.size()])
-	check(level.get_node("Raid").map_id == str(plan.tier.map) and gs.raid.map == str(plan.tier.map), "the raid runs as the tier's map (%s)" % plan.tier.map)
+	check(level.get_node("Raid").map == null and gs.raid.map == "" and gs.raid.theme == plan.theme and level.get_node("Raid").place() == plan.theme,
+		"the raid runs on the tier's theme, no map (%s)" % plan.theme)
 	var arrival: Node3D = level.find_child("Arrival", true, false)
 	var player: Node3D = level.get_node("Player")
 	check(arrival != null and level.rooms[plan.start].contains(arrival.global_position), "the arrival point is in the Start room")

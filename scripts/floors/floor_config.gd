@@ -1,7 +1,7 @@
 class_name FloorConfig
 extends RefCounted
 ## The numbers of a descent (DESIGN.md §5.3): data/config/floors.json, read once. The tiers (floors, theme,
-## the map a floor runs as, its boss, stairs or elevator, its key), how many rooms a floor has, the room
+## its name, stairs or elevator, its key), how many rooms a floor has, the room
 ## grid, the room mix by floor, extraction, the soft pressure (for the run flow), the depth scaling table
 ## (one row per floor) and each theme's look. problems() checks it when the items load.
 
@@ -171,8 +171,6 @@ static func problems_of(table: Dictionary) -> Array[String]:
 			found.append("floors.json: tier %s's theme has no look in themes" % name)
 		if not str(entry.get("exit", "")) in EXITS:
 			found.append("floors.json: tier %s's exit must be stairs or elevator" % name)
-		if MapInfo.find(str(entry.get("map", ""))) == null:
-			found.append("floors.json: tier %s's map is not a map in data/maps" % name)
 		if BossTable.themes().get(str(entry.get("theme", "")), {}).is_empty():
 			found.append("floors.json: tier %s's theme has no boss in bosses.json" % name)
 		for field in ["key", "entry_item"]:

@@ -181,7 +181,9 @@ func insurance_value() -> int:
 ## `to_profile` false (the test level run on its own) only the found-in-raid marks change.
 ## `tricks`: {"hits", "kills": [{"side", "weapon_class"}], "drip"} from the RaidController.
 ## `details`: {"xp_parts", "kill_list", "extract", "looters" (hostile AI alive near the body), "faction"
-## (the player's), "karma" (a Scav run's karma changes), "map" (its id), "skills" (the skill gains)} from
+## (the player's), "karma" (a Scav run's karma changes), "map" (the place: RaidController.place()),
+## "theme" and "floor" (where it was, for the quests), "quest_raid" (the live quest count), "extract_kind"
+## (the kind of extract you left by: ExtractZone.quest_kind()), "skills" (the skill gains)} from
 ## the RaidController, for
 ## the summary, insurance, karma and the quests' kill and extract objectives (a PMC raid's:
 ## QuestLog.record_raid()).
@@ -255,11 +257,11 @@ static func settle(end: Status, raid_side: String, inventory: Inventory, raid_se
 	GameState.trick_shots.kills += outcome.trick_kills
 	var quest_raid: QuestRaid = details.get("quest_raid")
 	if quest_raid:
-		quest_raid.settle(end == Status.SURVIVED, str(details.get("extract_id", "")), inventory)
+		quest_raid.settle(end == Status.SURVIVED, str(details.get("extract_kind", "")), inventory)
 		outcome.quest_lines = quest_raid.summary_lines()
 	elif raid_side == "pmc":  # Settled without a raid's live count: the kill list all at once.
 		QuestLog.record_trick_kills(trick_kill_list)
-		QuestLog.record_raid(outcome.kill_list, end == Status.SURVIVED, str(details.get("map", "")))
+		QuestLog.record_raid(outcome.kill_list, end == Status.SURVIVED, str(details.get("theme", "")), int(details.get("floor", 0)))
 	SaveManager.save_game()
 	return outcome
 

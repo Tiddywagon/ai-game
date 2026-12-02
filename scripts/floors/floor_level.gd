@@ -3,8 +3,8 @@ extends RaidLevel
 ## A generated floor (DESIGN.md §5.3): maps/floor.tscn, the raid map script (RaidLevel) round a floor laid
 ## out by FloorGenerator from GameState.raid "seed", "floor" and "side" (or "floor_side" on a debug floor,
 ## which doesn't touch your profile) and built by FloorBuilder as it enters the tree, before anything in
-## it is ready, so the RaidController runs it like any map: the raid's map is the tier's (floors.json
-## "map"), you arrive at the Start room's SpawnPoint "Arrival", the AI PMC count is the floor's
+## it is ready, so the RaidController runs it like any map: the raid's theme is the tier's (no map), you
+## arrive at the Start room's SpawnPoint "Arrival", the AI PMC count is the floor's
 ## (scaling ai_pmcs) unless the raid sets "pmcs", and their gear rolls by the floor's pmc_difficulty. Then the navigation mesh is baked (RaidLevel), the
 ## flippable cover placed at the templates' spots, the minimap put in the HUD's top left corner, and the
 ## Map button opens the full-floor map (FloorMapOverlay; no map item needed). Rooms are seen when you
@@ -56,7 +56,7 @@ func _enter_tree() -> void:
 	plan = FloorGenerator.plan(int(raid.get("seed", 1)), maxi(int(raid.get("floor", 1)), 1), side, wanted)
 	builder = FloorBuilder.new(plan).build(self)
 	rooms = builder.rooms
-	raid["map"] = str(plan.tier.get("map", "test_yard"))
+	raid["map"] = ""  # A floor is no map: its theme is where it is (RaidController.place()).
 	raid["theme"] = plan.theme
 	raid["spawn"] = "Arrival"
 	if not raid.has("pmcs"):
@@ -98,6 +98,14 @@ func _ready() -> void:
 		print(plan.to_text())
 		print("Floor built in %.0f ms (layout %.0f ms), set up with the navigation bake in %.0f ms" % [generate_usec / 1000.0,
 			plan.plan_usec / 1000.0, setup_usec / 1000.0])
+
+
+## The room `point` is in (null if none: a corridor, outside).
+func room_at(point: Vector3) -> FloorRoom:
+	for room in rooms:
+		if room.contains(point):
+			return room
+	return null
 
 
 func player_node() -> Player:

@@ -282,18 +282,21 @@ static func problems() -> Array[String]:
 	if data().has("quest_targets") and not data().quest_targets is Dictionary:
 		found.append("quest_targets must be an object")
 	var targets := dict(data().get("quest_targets"))
+	var places: Array[String] = FloorConfig.theme_ids()
 	for map in MapInfo.load_all():
-		var ids: Variant = targets.get(map.id, [])
-		if not ids is Array:
-			found.append("quest_targets: %s must be a list of POI ids" % map.id)
-			ids = []
-		if ids.size() < 1 or ids.size() > 2:
-			found.append("quest_targets: %s needs 1-2 POIs" % map.id)
-		for poi_id: Variant in ids:
-			if not poi_id is String or PoiTable.find(map.id, poi_id).is_empty():
-				found.append("quest_targets: %s has no POI %s" % [map.id, poi_id])
+		places.append(map.id)
 		if budget(map.id) < 2:
 			found.append("schedule: %s needs a budget of at least 2 AI PMCs" % map.id)
+	for place in places:
+		var ids: Variant = targets.get(place, [])
+		if not ids is Array:
+			found.append("quest_targets: %s must be a list of POI ids" % place)
+			ids = []
+		if ids.size() < 1 or ids.size() > 2:
+			found.append("quest_targets: %s needs 1-2 POIs" % place)
+		for poi_id: Variant in ids:
+			if not poi_id is String or PoiTable.find(place, poi_id).is_empty():
+				found.append("quest_targets: %s has no POI %s" % [place, poi_id])
 	if data().has("gear_tiers") and not data().gear_tiers is Dictionary:
 		found.append("gear_tiers must be an object")
 	var tier_list := dict(data().get("gear_tiers"))

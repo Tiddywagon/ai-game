@@ -180,8 +180,9 @@ func shown_pois() -> Array:
 	return layout.pois.filter(func(entry: Dictionary) -> bool: return not entry.hidden or is_explored(entry.id))
 
 
-## The active quests' locations on this map: [{"at": Vector2 (x, z), "name", "text" (the objective),
-## "done"}]: a point of interest's centre or a quest spot's place (QuestLog.spot()), live progress in a raid.
+## The active quests' locations on this fixed map: [{"at": Vector2 (x, z), "name", "text" (the objective),
+## "done"}]: a landmark of the map's theme that the map has a point of interest of (MapInfo.theme), live
+## progress in a raid.
 func quest_locations() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for quest in QuestLog.shown() + Operations.all_tasks():
@@ -189,20 +190,15 @@ func quest_locations() -> Array[Dictionary]:
 			continue
 		for i in quest.objectives.size():
 			var where := QuestLog.location(quest, i)
-			if where.is_empty() or str(where.map) != map_id():
+			if where.is_empty() or not where.has("landmark") or map == null or str(where.theme) != map.theme:
 				continue
 			var at := Vector2.INF
-			if where.has("spot"):
-				var position: Array = QuestLog.spot(map_id(), str(where.spot)).get("position", [])
-				if position.size() == 3:
-					at = Vector2(float(position[0]), float(position[2]))
-			else:
-				for entry: Dictionary in layout.pois:
-					if entry.id == where.poi:
-						var sum := Vector2.ZERO
-						for point: Vector2 in entry.points:
-							sum += point
-						at = sum / maxf(entry.points.size(), 1.0)
+			for entry: Dictionary in layout.pois:
+				if entry.id == where.landmark:
+					var sum := Vector2.ZERO
+					for point: Vector2 in entry.points:
+						sum += point
+					at = sum / maxf(entry.points.size(), 1.0)
 			if at == Vector2.INF:
 				continue
 			var done := (raid.quest_raid.progress(quest, i) if raid and raid.quest_raid else QuestLog.progress(quest, i)) >= QuestLog.objective_count(quest, i)

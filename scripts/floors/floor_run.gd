@@ -27,6 +27,15 @@ static func is_active() -> bool:
 	return not GameState.run.is_empty()
 
 
+## The deepest floor you've reached as a PMC: the lifetime stat, or the PMC run under way's if deeper
+## (a quest's depth objective, the operations' reach).
+static func deepest_pmc() -> int:
+	var deepest := int(Stats.get_value("deepest_pmc"))
+	if str(GameState.run.get("side", "")) == "pmc":
+		deepest = maxi(deepest, int(GameState.run.get("deepest", 0)))
+	return deepest
+
+
 ## The floor a run of `side` with `run_seed` starts on: a PMC's pmc_floor (1); a Scav's seeded in
 ## scav_floors (1-4), so the same seed always starts the same floor.
 static func start_floor(side: String, run_seed: int) -> int:
@@ -98,7 +107,7 @@ static func abandon() -> RaidOutcome:
 	var inventory: Inventory = Inventory.from_dict(run.gear) if run.get("gear") is Dictionary else Inventory.new()
 	var kill_list: Array = carry.get("kill_list", [])
 	var karma: Array = carry.get("karma", [])
-	var quest := QuestRaid.new(str(FloorConfig.tier_of(int(run.get("floor", 1))).get("map", "")), str(run.get("side", "pmc")) == "pmc")
+	var quest := QuestRaid.new(FloorConfig.theme_of(int(run.get("floor", 1))), int(run.get("floor", 1)), str(run.get("side", "pmc")) == "pmc")
 	quest.load_save(carry.get("quest"))
 	var floor_number := int(run.get("floor", 1))
 	if str(run.get("side", "pmc")) == "pmc":  # Energy and hydration as you entered the floor, at least the after-death minimum.
@@ -111,7 +120,7 @@ static func abandon() -> RaidOutcome:
 		int(carry.get("xp", 0)), kill_list.size(), true, {"hits": int(carry.get("trick_hits", 0)), "kills": carry.get("trick_kills", []),
 			"drip": int(carry.get("drip", 0))},
 		{"xp_parts": PmcAi.dict(carry.get("xp_parts")).duplicate(), "kill_list": kill_list, "looters": 0, "karma": karma,
-			"faction": str(carry.get("faction", "")), "map": quest.map_id, "quest_raid": quest, "skills": PmcAi.dict(carry.get("skills")),
+			"faction": str(carry.get("faction", "")), "map": quest.theme, "theme": quest.theme, "floor": quest.floor_number, "quest_raid": quest, "skills": PmcAi.dict(carry.get("skills")),
 			"stats": PmcAi.dict(carry.get("stats")),
 			"floors": {"floor": floor_number, "start": int(run.get("start", floor_number)), "deepest": int(run.get("deepest", floor_number)),
 				"cleared": int(run.get("cleared", 0)), "bosses": boss_kills(kill_list), "abandoned": true}})

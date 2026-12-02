@@ -22,26 +22,35 @@ extends RefCounted
 ## - {"type": "hand_in", "item", "count", "fir"}; {"type": "figures", "count", "figures": {"rarity",
 ##   "set"}, "fir"} (spare figures, Figures.spares()); {"type": "roubles", "count"}: HAND OVER at the
 ##   trader, part now and the rest later.
+## Where a raid objective counts (DESIGN.md §11, on the floors): "theme" (a floor theme, floors.json
+## tiers: only on its floors), "floor_min" / "floor_max" (only on floors in that range), "room_type" (a
+## kill, a search or a visit in a room of that type, FloorConfig.ROOM_TYPES), "landmark" (a theme's
+## landmark, pois.json themes: the place of a visit, place or mark). A fixed map (the practice yard, test
+## fixtures) counts as its theme (MapInfo.theme) and as no floor.
 ## - {"type": "kill", "count", "target": any / scav / pmc / boss / guard (leave out for any), "faction",
-##   "boss" (a boss id: that boss), "map", "weapon" (an item id), "weapon_class", "body_part" (where the
-##   killing hit landed: head, thorax, stomach, arms, legs, left_arm, ...), "min_distance" (metres),
-##   "survive"}; {"type": "trick_kill", "count", "target": scav / pmc, "weapon_class", "map", "survive"}:
-##   a 360 trick-shot kill (DESIGN.md §13.4). A kill counts for every active objective it fits.
-## - {"type": "visit", "map", "poi" or "spot", "survive"}: reach a location (a point of interest,
-##   PoiTable, or a named quest spot, data/config/quest_spots.json).
-## - {"type": "place", "item", "count", "map", "poi" or "spot", "seconds", "survive"}: hold the interact
-##   key at the location (QuestSite) and the item leaves your inventory; {"type": "mark", ...}: the same
-##   with the quest's marker (its first "gives" item unless "item" says otherwise).
-## - {"type": "extract", "count", "map", "extract" (an extract id)}: survive and extract (a Run Through
-##   doesn't count); {"type": "extract_with", "item", "count", "fir", "map"}: extract carrying the item
-##   (each extract adds what you carry out, up to the count; you keep it).
-## - {"type": "explore", "count", "map"}: points of interest explored on the map, ever.
+##   "boss" (a boss id: that boss, on its theme), "theme", "floor_min", "floor_max", "room_type" (where
+##   the kill fell), "weapon" (an item id), "weapon_class", "body_part" (where the killing hit landed:
+##   head, thorax, stomach, arms, legs, left_arm, ...), "min_distance" (metres), "survive"};
+##   {"type": "trick_kill", "count", "target": scav / pmc, "weapon_class", "theme", "floor_min",
+##   "floor_max", "survive"}: a 360 trick-shot kill (DESIGN.md §13.4). A kill counts for every active
+##   objective it fits.
+## - {"type": "visit", "theme", "landmark" or "room_type", "floor_min", "floor_max", "survive"}: reach a
+##   landmark room of the theme (its PointOfInterest), or any room of that type.
+## - {"type": "place", "item", "count", "theme", "landmark", "seconds", "survive"}: hold the interact key
+##   at the landmark (QuestSite) and the item leaves your inventory; {"type": "mark", ...}: the same with
+##   the quest's marker (its first "gives" item unless "item" says otherwise).
+## - {"type": "extract", "count", "theme", "floor_min", "floor_max", "extract" (a kind: always, pay, item,
+##   power, hidden or boss: the boss room's way out)}: survive and extract (a Run Through doesn't count);
+##   {"type": "extract_with", "item", "count", "fir", "theme", "floor_min", "floor_max"}: extract
+##   carrying the item (each extract adds what you carry out, up to the count; you keep it).
+## - {"type": "explore", "count", "theme"}: the theme's landmarks explored, ever.
+## - {"type": "depth", "floor"}: reach that floor on a PMC run (the deepest floor ever, Stats).
 ## - {"type": "craft", "count", "recipe" / "item" / "station"}: crafts collected at the hideout (a craft
 ##   id, a craft's output item, or any craft at a station).
 ## - {"type": "upgrade", "station", "level"}; {"type": "level", "level"}; {"type": "loyalty", "trader",
 ##   "level"}: state checks, already true means already done (progress shows the level so far).
-## - {"type": "search", "count", "map", "survive"}: containers searched to the last item in a raid (a
-##   body doesn't count); {"type": "sell", "count"}: roubles from selling found-in-raid loot to traders
+## - {"type": "search", "count", "theme", "floor_min", "floor_max", "room_type", "survive"}: containers
+##   searched to the last item in a raid (a body doesn't count); {"type": "sell", "count"}: roubles from selling found-in-raid loot to traders
 ##   (Operations.counts_as_loot(): nothing bought or made in the hideout). Used by the daily and weekly
 ##   tasks (Operations), whose ids and tasks find(), state(), progress() and add_progress() hand on.
 ## Raid objectives count in PMC raids only (not Scav runs, not Shooting Range practice): QuestRaid counts
@@ -61,30 +70,40 @@ const OBJECTIVE_KEYS := {
 	"hand_in": ["item", "count", "fir"],
 	"figures": ["figures", "count", "fir"],
 	"roubles": ["count"],
-	"kill": ["count", "target", "faction", "boss", "map", "weapon", "weapon_class", "body_part", "min_distance", "survive"],
-	"trick_kill": ["count", "target", "weapon_class", "map", "survive"],
-	"visit": ["map", "poi", "spot", "survive"],
-	"place": ["item", "count", "map", "poi", "spot", "seconds", "survive"],
-	"mark": ["item", "count", "map", "poi", "spot", "seconds", "survive"],
-	"extract": ["count", "map", "extract"],
-	"extract_with": ["item", "count", "fir", "map"],
-	"explore": ["count", "map"],
+	"kill": ["count", "target", "faction", "boss", "theme", "floor_min", "floor_max", "room_type", "weapon", "weapon_class", "body_part",
+		"min_distance", "survive"],
+	"trick_kill": ["count", "target", "weapon_class", "theme", "floor_min", "floor_max", "survive"],
+	"visit": ["theme", "landmark", "room_type", "floor_min", "floor_max", "survive"],
+	"place": ["item", "count", "theme", "landmark", "seconds", "survive"],
+	"mark": ["item", "count", "theme", "landmark", "seconds", "survive"],
+	"extract": ["count", "theme", "floor_min", "floor_max", "extract"],
+	"extract_with": ["item", "count", "fir", "theme", "floor_min", "floor_max"],
+	"explore": ["count", "theme"],
+	"depth": ["floor"],
 	"craft": ["count", "recipe", "item", "station"],
 	"upgrade": ["station", "level"],
 	"level": ["level"],
 	"loyalty": ["trader", "level"],
-	"search": ["count", "map", "survive"],
+	"search": ["count", "theme", "floor_min", "floor_max", "room_type", "survive"],
 	"sell": ["count"],
 }
 ## The objective types (objective_type()), in the order the docs list them.
 const OBJECTIVE_TYPES: Array[String] = ["hand_in", "figures", "roubles", "kill", "trick_kill", "visit", "place", "mark",
-	"extract", "extract_with", "explore", "craft", "upgrade", "level", "loyalty", "search", "sell"]
+	"extract", "extract_with", "explore", "depth", "craft", "upgrade", "level", "loyalty", "search", "sell"]
+## The kinds of extract an extract objective can ask for (a floor's, FloorBuilder; "boss" is the boss
+## room's way out once the boss and its guards are dead) and what the log calls them.
+const EXTRACT_KINDS := {"always": "the always-open extract", "pay": "a paid extract", "item": "a supplies extract",
+	"power": "a power extract", "hidden": "a hidden extract", "boss": "the boss room's way out"}
+## What the log calls the room types a kill, search or visit can ask for.
+const ROOM_NAMES := {"start": "the Start room", "combat": "a Combat room", "loot": "a Loot room", "treasure": "a Treasure room",
+	"locked": "a Locked room", "supply": "a Supply room", "trader": "the Wandering Trader's room", "secret": "a Secret room",
+	"challenge": "a Challenge room", "extraction": "an Extraction room", "boss": "the Boss room"}
 ## Counted in raids (no HAND OVER button): QuestRaid.
 const RAID_TYPES: Array[String] = ["kill", "trick_kill", "visit", "place", "mark", "extract", "extract_with", "explore", "search"]
 ## Handed over at the trader (HAND OVER).
 const HAND_TYPES: Array[String] = ["hand_in", "figures", "roubles"]
 ## Worked out from the profile each time (progress() reads the state, nothing is saved).
-const STATE_TYPES: Array[String] = ["explore", "upgrade", "level", "loyalty"]
+const STATE_TYPES: Array[String] = ["explore", "depth", "upgrade", "level", "loyalty"]
 ## Raid objectives at a location (a point of interest or a quest spot), and those that may be "survive".
 const LOCATION_TYPES: Array[String] = ["visit", "place", "mark"]
 const SURVIVE_TYPES: Array[String] = ["kill", "trick_kill", "visit", "place", "mark", "search"]
@@ -101,12 +120,10 @@ const REWARD_KEYS := ["roubles", "dollars", "xp", "reputation", "reputation_with
 const MAX_TRACKED := 3
 
 const QUESTS_DIR := "res://data/quests"
-const SPOTS_PATH := "res://data/config/quest_spots.json"
 ## Seconds a placement takes when the objective doesn't say.
 const PLACE_SECONDS := 4.0
 
 static var _quests: Array[Dictionary] = []
-static var _spots: Dictionary = {}
 
 
 static func all() -> Array[Dictionary]:
@@ -126,7 +143,6 @@ static func all() -> Array[Dictionary]:
 ## Reads the quest files again (tests that edit a copy).
 static func reload() -> void:
 	_quests.clear()
-	_spots.clear()
 
 
 static func find(id: String) -> Dictionary:
@@ -136,19 +152,6 @@ static func find(id: String) -> Dictionary:
 		if quest.id == id:
 			return quest
 	return {}
-
-
-## Named quest spots by map: {map id: {spot id: {"name", "position": [x, y, z], "radius"}}}
-## (data/config/quest_spots.json): places in a map that aren't points of interest.
-static func spots() -> Dictionary:
-	if _spots.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SPOTS_PATH))
-		_spots = parsed.get("maps", {}) if parsed is Dictionary else {}
-	return _spots
-
-
-static func spot(map_id: String, spot_id: String) -> Dictionary:
-	return spots().get(map_id, {}).get(spot_id, {})
 
 
 ## `trader_id`'s quests you can see (visible()), in file order.
@@ -174,42 +177,75 @@ static func shown(faction: StringName = &"none") -> Array[Dictionary]:
 	return all().filter(func(quest: Dictionary) -> bool: return visible(quest, faction))
 
 
-## The maps `quest`'s objectives are on, each once in objective order: an objective's "map", a boss
-## kill's map, and the map of the boss whose unique item a hand-in or extract_with asks for.
-static func maps_of(quest: Dictionary) -> Array[String]:
+## The floor themes `quest`'s objectives are on, each once in objective order: an objective's "theme", a
+## boss kill's theme, and the theme of the boss whose unique item a hand-in or extract_with asks for.
+static func themes_of(quest: Dictionary) -> Array[String]:
 	var found: Array[String] = []
 	for entry: Variant in quest.get("objectives", []):
 		if not entry is Dictionary:
 			continue
-		var map_id := str(entry.get("map", ""))
-		if map_id == "" and entry.has("boss"):
-			map_id = str(_boss_entry(str(entry.boss)).get("map", ""))
-		if map_id == "" and str(entry.get("type", "hand_in")) in ["hand_in", "extract_with"]:
-			for theme: String in BossTable.themes():
-				if str(BossTable.themes()[theme].get("unique", "")) == str(entry.get("item", "")):
-					map_id = _theme_map(theme)
-		if map_id != "" and not map_id in found:
-			found.append(map_id)
+		var theme := str(entry.get("theme", ""))
+		if theme == "" and entry.has("boss"):
+			theme = BossTable.theme_of(str(entry.boss))
+		if theme == "" and str(entry.get("type", "hand_in")) in ["hand_in", "extract_with"]:
+			for boss_theme: String in BossTable.themes():
+				if str(BossTable.themes()[boss_theme].get("unique", "")) == str(entry.get("item", "")):
+					theme = boss_theme
+		if theme != "" and not theme in found:
+			found.append(theme)
 	return found
 
 
-## The maps `quest` needs that have no playable scene yet (MapInfo.is_playable()).
-static func closed_maps(quest: Dictionary) -> Array[String]:
-	var found: Array[String] = []
-	for map_id in maps_of(quest):
-		var map := MapInfo.find(map_id)
-		if map != null and not map.is_playable():
-			found.append(map_id)
-	return found
+## Where `quest` is played, for the quest log and the TASKS tab: "Floors 3–4 · Foundry" for each theme
+## its objectives are on (themes_of()), "Floor 7 and below" for a floor range on no theme, "Reach floor
+## 9" for a depth objective; "" for a quest with no place (hand-ins, the hideout, anywhere).
+static func where(quest: Dictionary) -> String:
+	var parts: Array[String] = []
+	for theme in FloorConfig.theme_ids():  # In floor order.
+		if theme in themes_of(quest):
+			parts.append("%s · %s" % [floors_text(FloorConfig.theme_floors(theme)), FloorConfig.theme_name(theme)])
+	for entry: Variant in quest.get("objectives", []):
+		if not entry is Dictionary or entry.has("theme") or entry.has("boss"):
+			continue
+		var text := ""
+		if str(entry.get("type", "")) == "depth":
+			text = "Reach floor %d" % int(entry.get("floor", 1))
+		elif entry.has("floor_min") or entry.has("floor_max"):
+			text = range_text(entry)
+		if text != "" and not text in parts:
+			parts.append(text)
+	for part in parts.duplicate():  # "Floor 7 and below" says "Reach floor 7" too.
+		if part.begins_with("Reach floor ") and ("Floor %s and below" % part.trim_prefix("Reach floor ")) in parts:
+			parts.erase(part)
+	return ", ".join(parts)
 
 
-## "Map not open yet: Customs Yard" for a quest on a map that can't be played yet (the quest log and
-## the TASKS tab show it), else "".
-static func map_note(quest: Dictionary) -> String:
-	var names: Array[String] = []
-	for map_id in closed_maps(quest):
-		names.append(MapInfo.find(map_id).display_name)
-	return "Map not open yet: %s" % ", ".join(names) if not names.is_empty() else ""
+## "Floors 3–4", "Floor 12".
+static func floors_text(floors: Array) -> String:
+	if floors.size() < 2 or int(floors[0]) == int(floors[1]):
+		return "Floor %d" % int(floors[0]) if not floors.is_empty() else ""
+	return "Floors %d–%d" % [int(floors[0]), int(floors[1])]
+
+
+## An objective's floor range in words: "Floor 7 and below", "Floors 1–4", "Floor 5" ("" for none).
+static func range_text(entry: Dictionary) -> String:
+	var low := int(entry.get("floor_min", 1))
+	var high := int(entry.get("floor_max", FloorConfig.bottom()))
+	if not entry.has("floor_min") and not entry.has("floor_max"):
+		return ""
+	if high >= FloorConfig.bottom() and low > 1:
+		return "Floor %d and below" % low
+	return floors_text([low, high])
+
+
+## True if objective `entry` counts on floor `floor_number` of `theme` (0: a fixed map, which counts as
+## its theme and as no floor): its theme matches, and the floor is in its floor range if it has one.
+static func place_fits(entry: Dictionary, theme: String, floor_number: int) -> bool:
+	if entry.has("theme") and str(entry.theme) != theme:
+		return false
+	if entry.has("floor_min") or entry.has("floor_max"):
+		return floor_number > 0 and floor_number >= int(entry.get("floor_min", 1)) and floor_number <= int(entry.get("floor_max", 1 << 20))
+	return true
 
 
 # --- States ----------------------------------------------------------------------------------------
@@ -290,6 +326,8 @@ static func objective_count(quest: Dictionary, index: int) -> int:
 	var entry: Dictionary = quest.objectives[index]
 	if str(entry.get("type", "")) in ["upgrade", "level", "loyalty"]:
 		return maxi(int(entry.get("level", 1)), 1)
+	if str(entry.get("type", "")) == "depth":
+		return maxi(int(entry.get("floor", 1)), 1)
 	if str(entry.get("type", "")) == "visit":
 		return 1
 	return maxi(int(entry.get("count", 1)), 1)
@@ -305,54 +343,64 @@ static func place_item(quest: Dictionary, index: int) -> String:
 	return str(gives[0].get("item", "")) if not gives.is_empty() else ""
 
 
-## The location of a visit, place or mark objective: {"map", "poi" or "spot", "name"}, {} for others.
+## The location of a visit, place or mark objective: {"theme", "landmark", "name"} (a landmark room), or a
+## visit's {"theme", "room_type", "name"} (any room of that type); {} for others.
 static func location(quest: Dictionary, index: int) -> Dictionary:
 	var entry: Dictionary = quest.objectives[index]
 	if not str(entry.get("type", "")) in LOCATION_TYPES:
 		return {}
-	var map_id := str(entry.get("map", ""))
-	if entry.has("spot"):
-		return {"map": map_id, "spot": str(entry.spot), "name": str(spot(map_id, str(entry.spot)).get("name", entry.spot))}
-	return {"map": map_id, "poi": str(entry.get("poi", "")), "name": str(PoiTable.find(map_id, str(entry.get("poi", ""))).get("name", entry.get("poi", "")))}
+	var theme := str(entry.get("theme", ""))
+	if entry.has("room_type"):
+		return {"theme": theme, "room_type": str(entry.room_type), "name": str(ROOM_NAMES.get(str(entry.room_type), entry.room_type))}
+	var id := str(entry.get("landmark", ""))
+	return {"theme": theme, "landmark": id, "name": str(PoiTable.find(theme, id).get("name", id))}
 
 
-## What an objective asks for, as the log and the TASKS tab show it: "Kill Scavs on Test Yard with a
-## headshot", "Place a quest marker at Signal hut", "Survive and extract from Factory through Gate 3".
+## What an objective asks for, as the log and the TASKS tab show it: "Kill Scavs on Customs Yard with a
+## headshot", "Place a quest marker at Signal hut on Customs Yard", "Survive and extract from Foundry
+## through the always-open extract", "Kill PMCs on floor 7 and below", "Reach floor 9".
 static func objective_text(quest: Dictionary, index: int) -> String:
 	var entry: Dictionary = quest.objectives[index]
 	if entry.has("text"):
 		return str(entry.text)
-	var map := MapInfo.find(str(entry.get("map", ""))) if str(entry.get("map", "")) != "" else null
-	var on := " on %s" % map.display_name if map else ""
+	var theme_name := FloorConfig.theme_name(str(entry.theme)) if entry.has("theme") else ""
+	var on := " on %s" % theme_name if theme_name != "" else ""
+	var span := range_text(entry)
+	if span != "":
+		on += " on %s" % span.to_lower() if theme_name == "" else " (%s)" % span.to_lower()
+	var room := " in %s" % str(ROOM_NAMES.get(str(entry.room_type), entry.room_type)) if entry.has("room_type") else ""
+	var from := " from" + on.substr(3) if on != "" else ""
 	var type := str(entry.get("type", "hand_in"))
 	match type:
 		"hand_in", "extract_with":
 			var item_name := ExtractTable.item_name(str(entry.get("item", "")))
 			if type == "hand_in":
 				return "Hand over %s%s" % [item_name, " (found in raid)" if entry.get("fir", false) else ""]
-			return "Extract%s carrying %s%s" % [" from %s" % map.display_name if map else "", item_name, " (found in raid)" if entry.get("fir", false) else ""]
+			return "Extract%s carrying %s%s" % [from, item_name, " (found in raid)" if entry.get("fir", false) else ""]
 		"figures":
 			return "Hand over %s (spare)" % Requirement.from_dict(entry).title()
 		"roubles":
 			return "Hand over roubles"
 		"search":
-			return "Search containers%s" % on
+			return "Search containers%s%s" % [room, on]
 		"sell":
 			return "Sell found-in-raid loot to traders"
 		"kill":
-			return "Kill %s%s%s" % [_kill_who(entry), on, _kill_conditions(entry)]
+			return "Kill %s%s%s%s" % [_kill_who(entry), room, on, _kill_conditions(entry)]
 		"extract":
-			var text := "Survive and extract%s" % (" from %s" % map.display_name if map else "")
-			if str(entry.get("extract", "")) != "" and map:
-				text += " through %s" % str(ExtractTable.find(map.id, str(entry.extract)).get("name", entry.extract))
+			var text := "Survive and extract%s" % from
+			if str(entry.get("extract", "")) != "":
+				text += " through %s" % str(EXTRACT_KINDS.get(str(entry.extract), entry.extract))
 			return text
 		"explore":
-			return "Explore points of interest%s" % on
+			return "Explore landmarks%s" % on
+		"depth":
+			return "Reach floor %d" % int(entry.get("floor", 1))
 		"visit", "place", "mark":
 			var where := location(quest, index)
 			var at := "%s%s" % [where.name, on]
 			if type == "visit":
-				return "Reach %s" % at
+				return ("Find %s" if where.has("room_type") else "Reach %s") % at
 			return "Place %s at %s" % [ExtractTable.item_name(place_item(quest, index)), at]
 		"craft":
 			if entry.has("recipe"):
@@ -396,23 +444,15 @@ static func _kill_conditions(entry: Dictionary) -> String:
 	return (" " + " ".join(parts)) if not parts.is_empty() else ""
 
 
-## The boss entry (data/config/bosses.json) with id `boss_id`, and the map of its theme as "map".
+## The boss entry (data/config/bosses.json) with id `boss_id`, and its theme as "theme".
 static func _boss_entry(boss_id: String) -> Dictionary:
 	for theme: String in BossTable.themes():
 		var entry: Dictionary = BossTable.themes()[theme]
 		if str(entry.get("id", "")) == boss_id:
 			var result := entry.duplicate()
-			result.map = _theme_map(theme)
+			result.theme = theme
 			return result
 	return {}
-
-
-## The map whose theme is `theme` ("" if none).
-static func _theme_map(theme: String) -> String:
-	for map in MapInfo.load_all():
-		if map.theme == theme:
-			return map.id
-	return ""
 
 
 static func _recipe_name(recipe_id: String) -> String:
@@ -430,13 +470,16 @@ static func find_recipe(recipe_id: String) -> Dictionary:
 
 
 ## How much of objective `index` is done: handed over or counted in raids (saved), or for the state
-## types worked out now: points explored, the station's level, your level or loyalty (up to the count).
+## types worked out now: landmarks explored, the deepest floor reached, the station's level, your level
+## or loyalty (up to the count).
 static func progress(quest: Dictionary, index: int) -> int:
 	var entry: Dictionary = quest.objectives[index]
 	var count := objective_count(quest, index)
 	match str(entry.get("type", "hand_in")):
 		"explore":
-			return mini(GameState.explored_count(str(entry.get("map", ""))), count)
+			return mini(GameState.explored_count(str(entry.get("theme", ""))), count)
+		"depth":
+			return mini(FloorRun.deepest_pmc(), count)
 		"upgrade":
 			var station := Hideout.find(str(entry.get("station", "")))
 			return mini(Hideout.level(station), count) if not station.is_empty() else 0
@@ -510,9 +553,12 @@ static func record_sale(roubles: int) -> int:
 
 ## True when objective `entry` fits `kill`: {"side": "pmc" / "scav", "faction", "role": "boss" /
 ## "guard", "boss" (the boss's id), "weapon" (item id), "weapon_class", "part" (BodyHealth.Part, -1
-## unknown), "distance" (metres), "trick" (a 360 trick shot)} on `map_id`.
-static func kill_fits(entry: Dictionary, kill: Dictionary, map_id: String) -> bool:
-	if str(entry.get("map", map_id)) != map_id:
+## unknown), "distance" (metres), "trick" (a 360 trick shot), "room_type" (the floor room it fell in)} on
+## floor `floor_number` of `theme` (place_fits()).
+static func kill_fits(entry: Dictionary, kill: Dictionary, theme: String, floor_number: int) -> bool:
+	if not place_fits(entry, theme, floor_number):
+		return false
+	if entry.has("room_type") and str(kill.get("room_type", "")) != str(entry.room_type):
 		return false
 	var type := str(entry.get("type", ""))
 	if type == "trick_kill" and not bool(kill.get("trick", false)):
@@ -542,10 +588,10 @@ static func kill_fits(entry: Dictionary, kill: Dictionary, map_id: String) -> bo
 
 
 ## Counts `kills` (trick-shot kills: [{"side", "weapon_class"}]) toward active trick-kill objectives,
-## as one PMC raid on any map (QuestRaid does this live; kept for callers with a list).
+## as one PMC raid anywhere (QuestRaid does this live; kept for callers with a list).
 static func record_trick_kills(kills: Array) -> void:
-	var raid := QuestRaid.new("", true)
-	raid.any_map = true
+	var raid := QuestRaid.new("", 0, true)
+	raid.anywhere = true
 	for kill: Dictionary in kills:
 		var entry := kill.duplicate()
 		entry.trick = true
@@ -553,11 +599,11 @@ static func record_trick_kills(kills: Array) -> void:
 	raid.settle(false, "", null)
 
 
-## Counts a PMC raid on `map_id` all at once: `kills` (the kill list: [{"side", "faction", "role"}])
-## toward the kill objectives they fit and, when you `extracted` (SURVIVED), one toward each extract
-## objective for that map or any (QuestRaid does it live in a raid).
-static func record_raid(kills: Array, extracted: bool, map_id: String) -> void:
-	var raid := QuestRaid.new(map_id, true)
+## Counts a PMC raid on floor `floor_number` of `theme` all at once: `kills` (the kill list: [{"side",
+## "faction", "role"}]) toward the kill objectives they fit and, when you `extracted` (SURVIVED), one
+## toward each extract objective there or anywhere (QuestRaid does it live in a raid).
+static func record_raid(kills: Array, extracted: bool, theme: String, floor_number := 0) -> void:
+	var raid := QuestRaid.new(theme, floor_number, true)
 	for kill: Dictionary in kills:
 		raid.on_kill(kill)
 	raid.settle(extracted, "", null)
@@ -830,13 +876,11 @@ static func set_tracked(quest: Dictionary, on: bool) -> String:
 # --- Checking the files --------------------------------------------------------------------------
 
 ## What's wrong with the quest files (empty if nothing): missing or unknown fields, ids used twice, a
-## trader, item, map, boss, location, station, craft, extract or faction that doesn't exist, objectives
-## of an unknown type or without what they need, rewards and quest items that aren't items, and the
-## chain: a required quest must exist, come earlier in the files (so the chain has no loops) and be for
-## the same faction or everyone (a quest for everyone never waits for a faction's), and nothing on open
-## maps waits for a quest on a map that can't be played yet (_closed_map_problems()); a chain kind is
-## one of CHAINS. Then the quest spots and every unlock that names a quest (barters, buy offers,
-## crafts, extracts, cards, traders).
+## trader, item, theme, landmark, floor, room type, boss, station, craft, extract kind or faction that
+## doesn't exist, objectives of an unknown type or without what they need, rewards and quest items that
+## aren't items, and the chain: a required quest must exist, come earlier in the files (so the chain has
+## no loops) and be for the same faction or everyone (a quest for everyone never waits for a faction's);
+## a chain kind is one of CHAINS. Then every quest a craft or a buy offer names.
 static func problems() -> Array[String]:
 	var found: Array[String] = []
 	var seen := {}
@@ -882,25 +926,7 @@ static func problems() -> Array[String]:
 				found.append_array(_objective_problems(where, quest, i))
 		found.append_array(_reward_problems(where, quest.get("rewards", {})))
 		seen[id] = quest
-	found.append_array(_closed_map_problems())
-	found.append_array(_spot_problems())
-	return found
-
-
-## Nothing that can be done today waits for a map that can't be played yet: a quest on open maps (or on
-## none) never requires, however far back its chain goes, a quest on a map without a scene.
-static func _closed_map_problems() -> Array[String]:
-	var found: Array[String] = []
-	var waits := {}  # Quest id -> true when it or a quest before it needs a closed map.
-	for quest in all():
-		var closed := not closed_maps(quest).is_empty()
-		var before := ""
-		for each: Variant in quest.get("requires", []):
-			if waits.get(str(each), false) and before == "":
-				before = str(each)
-		if before != "" and not closed:
-			found.append("quest %s: requires %s, which waits for a map that isn't open yet" % [quest.get("id", ""), before])
-		waits[str(quest.get("id", ""))] = closed or before != ""
+	found.append_array(_unlock_problems())
 	return found
 
 
@@ -940,18 +966,31 @@ static func _objective_problems(where: String, quest: Dictionary, index: int) ->
 		found.append("%s: a mark objective needs the quest to give a marker (gives) or an item" % where)
 	if type == "figures" and Figures.filter_problem(entry.get("figures")) != "":
 		found.append("%s: %s" % [where, Figures.filter_problem(entry.get("figures"))])
-	var map_id := str(entry.get("map", ""))
-	if (map_id != "" or type in ["explore", "visit", "place", "mark"]) and MapInfo.find(map_id) == null:
-		found.append("%s: map %s doesn't exist" % [where, map_id])
-	if type == "explore" and MapInfo.find(map_id) != null and int(entry.get("count", 1)) > PoiTable.for_place(map_id).size():
-		found.append("%s: %d points to explore on %s, which has %d" % [where, int(entry.get("count", 1)), map_id, PoiTable.for_place(map_id).size()])
-	if type in LOCATION_TYPES and MapInfo.find(map_id) != null:
-		if entry.has("poi") == entry.has("spot"):
-			found.append("%s: a %s objective needs a poi or a spot (one of them)" % [where, type])
-		elif entry.has("poi") and PoiTable.find(map_id, str(entry.poi)).is_empty():
-			found.append("%s: point of interest %s isn't on %s" % [where, entry.poi, map_id])
-		elif entry.has("spot") and spot(map_id, str(entry.spot)).is_empty():
-			found.append("%s: quest spot %s isn't on %s (%s)" % [where, entry.spot, map_id, SPOTS_PATH.get_file()])
+	var theme := str(entry.get("theme", ""))
+	var themes := FloorConfig.theme_ids()
+	if (theme != "" or type in ["explore", "place", "mark"] or entry.has("landmark")) and not theme in themes:
+		found.append("%s: theme %s isn't a floor theme" % [where, theme])
+	if type == "explore" and theme in themes and int(entry.get("count", 1)) > PoiTable.for_place(theme).size():
+		found.append("%s: %d landmarks to explore on %s, which has %d" % [where, int(entry.get("count", 1)), theme, PoiTable.for_place(theme).size()])
+	if type in LOCATION_TYPES:
+		if type == "visit" and entry.has("landmark") == entry.has("room_type"):
+			found.append("%s: a visit objective needs a landmark or a room_type (one of them)" % where)
+		elif type != "visit" and not entry.has("landmark"):
+			found.append("%s: a %s objective needs a landmark" % [where, type])
+		elif entry.has("landmark") and PoiTable.find(theme, str(entry.landmark)).is_empty():
+			found.append("%s: landmark %s isn't one of %s's" % [where, entry.landmark, theme])
+	if entry.has("room_type") and not str(entry.room_type) in FloorConfig.ROOM_TYPES:
+		found.append("%s: room type %s isn't one of %s" % [where, entry.room_type, ", ".join(FloorConfig.ROOM_TYPES)])
+	var low := int(entry.get("floor_min", 1))
+	var high := int(entry.get("floor_max", FloorConfig.bottom()))
+	if (entry.has("floor_min") or entry.has("floor_max")) and (low < 1 or high > FloorConfig.bottom() or low > high):
+		found.append("%s: floors %d-%d aren't a range of floors 1 to %d" % [where, low, high, FloorConfig.bottom()])
+	elif theme in themes and (entry.has("floor_min") or entry.has("floor_max")):
+		var floors := FloorConfig.theme_floors(theme)
+		if high < int(floors[0]) or low > int(floors[1]):
+			found.append("%s: floors %d-%d aren't %s's" % [where, low, high, theme])
+	if type == "depth" and (int(entry.get("floor", 0)) < 2 or int(entry.get("floor", 0)) > FloorConfig.bottom()):
+		found.append("%s: a depth objective needs a floor of 2 to %d" % [where, FloorConfig.bottom()])
 	if entry.has("seconds") and float(entry.seconds) <= 0.0:
 		found.append("%s: seconds must be above 0" % where)
 	if entry.has("survive") and not entry.survive is bool:
@@ -967,8 +1006,8 @@ static func _objective_problems(where: String, quest: Dictionary, index: int) ->
 			var boss := _boss_entry(str(entry.boss))
 			if boss.is_empty():
 				found.append("%s: boss %s doesn't exist" % [where, entry.boss])
-			elif map_id != "" and str(boss.map) != map_id:
-				found.append("%s: boss %s isn't on %s" % [where, entry.boss, map_id])
+			elif theme != "" and str(boss.theme) != theme:
+				found.append("%s: boss %s isn't %s's" % [where, entry.boss, theme])
 			if str(entry.get("target", "boss")) != "boss":
 				found.append("%s: a boss kill's target is boss" % where)
 		if entry.has("weapon") and not (ItemDB.has_item(str(entry.weapon)) and ItemDB.get_item(str(entry.weapon)).weapon != null):
@@ -979,8 +1018,8 @@ static func _objective_problems(where: String, quest: Dictionary, index: int) ->
 			found.append("%s: body part %s isn't one of %s" % [where, entry.body_part, ", ".join(BODY_PARTS.keys())])
 		if entry.has("min_distance") and float(entry.min_distance) <= 0.0:
 			found.append("%s: min_distance must be above 0" % where)
-	if type == "extract" and entry.has("extract") and (map_id == "" or ExtractTable.find(map_id, str(entry.extract)).is_empty()):
-		found.append("%s: extract %s isn't on map %s" % [where, entry.extract, map_id])
+	if type == "extract" and entry.has("extract") and not EXTRACT_KINDS.has(str(entry.extract)):
+		found.append("%s: extract %s isn't one of %s" % [where, entry.extract, ", ".join(EXTRACT_KINDS.keys())])
 	if type == "craft":
 		var kinds := ["recipe", "item", "station"].filter(func(key: String) -> bool: return entry.has(key))
 		if kinds.size() != 1:
@@ -1000,7 +1039,7 @@ static func _objective_problems(where: String, quest: Dictionary, index: int) ->
 	if type == "loyalty" and (not TraderTable.has(str(entry.get("trader", ""))) or int(entry.get("level", 0)) < 2
 			or int(entry.get("level", 0)) > TraderTable.max_loyalty(str(entry.get("trader", "")))):
 		found.append("%s: loyalty %s LL%s isn't a level to reach" % [where, entry.get("trader", ""), entry.get("level", "")])
-	if type in ["upgrade", "level", "loyalty", "visit"] and entry.has("count"):
+	if type in ["upgrade", "level", "loyalty", "visit", "depth"] and entry.has("count"):
 		found.append("%s: a %s objective has no count" % [where, type])
 	return found
 
@@ -1013,18 +1052,9 @@ static func _crafted(item_id: String) -> bool:
 	return false
 
 
-## The quest spots file: every spot on a map that exists, with a name, a position [x, y, z] and a radius
-## above 0; and every quest named by a craft or a buy offer exists.
-static func _spot_problems() -> Array[String]:
+## Every quest named by a craft or a buy offer exists.
+static func _unlock_problems() -> Array[String]:
 	var found: Array[String] = []
-	for map_id: String in spots():
-		if MapInfo.find(map_id) == null:
-			found.append("%s: map %s doesn't exist" % [SPOTS_PATH.get_file(), map_id])
-		for spot_id: String in spots()[map_id]:
-			var entry: Variant = spots()[map_id][spot_id]
-			if not (entry is Dictionary and entry.get("name") is String and entry.get("position") is Array and (entry.position as Array).size() == 3
-					and float(entry.get("radius", 0.0)) > 0.0):
-				found.append("%s: spot %s on %s needs a name, a position [x, y, z] and a radius" % [SPOTS_PATH.get_file(), spot_id, map_id])
 	for station in Hideout.stations():
 		for pair: Array in Hideout.all_crafts(station):
 			if pair[1].has("quest") and find(str(pair[1].quest)).is_empty():
