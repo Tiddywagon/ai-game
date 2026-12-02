@@ -1,11 +1,12 @@
 class_name BossTable
 extends RefCounted
-## The maps' bosses (DESIGN.md §4.3), from data/config/bosses.json (checked when it loads: problems()):
-## one per map, each with an original name, title and theme, a chance to be in a raid (35%), 2-4 guards
-## and their gear (class 5-6 armor for a boss, 4-5 for guards). A boss's body always holds its unique (a
+## The floor themes' bosses (DESIGN.md §4.3), from data/config/bosses.json (checked when it loads:
+## problems()): one per theme (floors.json tiers), each with an original name, title and theme, a chance
+## to be in a raid on a fixed map (35%; a floor's boss room always holds its theme's boss), 2-4 guards and
+## their gear (class 5-6 armor for a boss, 4-5 for guards). A boss's body always holds its unique (a
 ## Legendary item only it carries, never found anywhere else) and Epic or Legendary loot (boss_loot.tres,
 ## themed by the boss's loot_focus tags) on top of its valuables and stims (boss_body.tres). BossSpawn
-## puts them in a map.
+## puts them in a floor's boss room (or on a fixed map: its theme's boss, MapInfo.theme).
 
 const PATH := "res://data/config/bosses.json"
 const LOOT := preload("res://data/loot_tables/boss_loot.tres")
@@ -19,30 +20,42 @@ const MAGAZINES := 4
 ## Tries at a guaranteed item that fits before giving up.
 const LOOT_TRIES := 12
 
-## The file maps() loads (tests point it at a broken copy), and what was wrong with it when it last
+## The file themes() loads (tests point it at a broken copy), and what was wrong with it when it last
 ## loaded (problems(); each one also an error).
 static var path := PATH
 static var load_problems: Array[String] = []
-static var _maps := {}
+static var _themes := {}
 
 
-## Every map's boss entry, by map id. Checked the first time it loads (each problem is an error).
-static func maps() -> Dictionary:
-	if _maps.is_empty():
+## Every theme's boss entry, by theme id. Checked the first time it loads (each problem is an error).
+static func themes() -> Dictionary:
+	if _themes.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-		if parsed is Dictionary and parsed.get("maps") is Dictionary:
-			_maps = parsed.maps
+		if parsed is Dictionary and parsed.get("themes") is Dictionary:
+			_themes = parsed.themes
 			load_problems = problems()
 		else:
-			load_problems = ["%s isn't valid JSON with a \"maps\" object" % path]
+			load_problems = ["%s isn't valid JSON with a \"themes\" object" % path]
 		for problem in load_problems:
 			push_error("BossTable: %s" % problem)
-	return _maps
+	return _themes
 
 
-## The boss of `map_id` ({} if the map has none).
-static func for_map(map_id: String) -> Dictionary:
-	return maps().get(map_id, {})
+## The boss of a place ({} if it has none): a floor theme's, or a fixed map's theme's (MapInfo.theme: the
+## practice yard has the Customs Yard's boss, the Factory fixture the Foundry's).
+static func for_place(place: String) -> Dictionary:
+	if themes().has(place):
+		return themes()[place]
+	var map := MapInfo.find(place) if place != "" else null
+	return themes().get(map.theme, {}) if map else {}
+
+
+## The theme whose boss has id `boss_id` ("" if none).
+static func theme_of(boss_id: String) -> String:
+	for theme: String in themes():
+		if str(themes()[theme].get("id", "")) == boss_id:
+			return theme
+	return ""
 
 
 ## "Iron Matvei, the Furnace King"; just the name when it already carries the title as a nickname
@@ -67,9 +80,9 @@ static func chance(entry: Dictionary) -> float:
 	return Figures.boss_chance(float(entry.get("chance", 0.0)))
 
 
-## For the raid setup's map stats: "Iron Matvei, the Furnace King · 35% · 2-4 Stokers" ("None").
-static func summary(map_id: String) -> String:
-	var entry := for_map(map_id)
+## A place's boss for a fixed map's stats: "Iron Matvei, the Furnace King · 35% · 2-4 Stokers" ("None").
+static func summary(place: String) -> String:
+	var entry := for_place(place)
 	if entry.is_empty():
 		return "None"
 	var guards: Array = entry.guards
@@ -156,27 +169,28 @@ static func add_boss_loot(inventory: Inventory, entry: Dictionary, rng: RandomNu
 	return placed
 
 
-## What's wrong with bosses.json: missing fields, maps that don't exist, chances out of range, guard
+## What's wrong with bosses.json: missing fields, themes that aren't a floor tier's (and a tier's theme
+## with no boss), chances out of range, guard
 ## counts outside 2-4, unknown items, focus tags or slots, armor below its class (MIN_ARMOR_CLASS), a
 ## unique that isn't a Legendary kept out of loot (loot_weight 0) or is shared, a loot focus tag with
 ## nothing Epic or Legendary to theme (in boss_loot.tres, or the boss's unique). Empty if it's fine.
 static func problems() -> Array[String]:
 	var found: Array[String] = []
-	var table := maps()
+	var table := themes()
 	if table.is_empty():
 		return ["%s: no bosses" % PATH]
-	var map_ids := MapInfo.load_all().map(func(map: MapInfo) -> String: return map.id)
-	for map_id: String in map_ids:
-		if not table.has(map_id):
-			found.append("%s has no boss" % map_id)
+	var theme_ids: Array = FloorConfig.data().get("tiers", []).map(func(tier: Variant) -> String: return str(PmcAi.dict(tier).get("theme", "")))
+	for theme: String in theme_ids:
+		if not table.has(theme):
+			found.append("theme %s has no boss" % theme)
 	var pool := loot_pool()
 	var uniques := []
 	var names := []
-	for map_id: String in table:
-		var entry: Dictionary = table[map_id]
-		var where := "%s boss" % map_id
-		if not map_id in map_ids:
-			found.append("%s: no such map" % where)
+	for theme: String in table:
+		var entry: Dictionary = table[theme]
+		var where := "%s boss" % theme
+		if not theme in theme_ids:
+			found.append("%s: no floor tier has that theme" % where)
 		for field in FIELDS:
 			if not entry.has(field):
 				found.append("%s: no %s" % [where, field])
@@ -207,7 +221,7 @@ static func problems() -> Array[String]:
 					and not (unique and PoiTable.matches_focus(unique, [tag])):
 				found.append("%s: loot focus %s has nothing Epic or Legendary to theme (boss_loot.tres or its unique)" % [where, tag])
 		for role in ["boss", "guard"]:
-			found.append_array(_spec_problems("%s %s" % [map_id, role], entry[role], int(MIN_ARMOR_CLASS[role])))
+			found.append_array(_spec_problems("%s %s" % [theme, role], entry[role], int(MIN_ARMOR_CLASS[role])))
 	return found
 
 

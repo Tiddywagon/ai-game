@@ -69,7 +69,7 @@ func _place_flip_cover() -> void:
 ## with its found-in-raid marks and your health from the floor above: GameState.raid "carry"). Run on its own, the
 ## player gets the starter kit. A PMC is of the profile's faction (its look and voice, DESIGN.md §3); a
 ## Scav has none and looks like a Scav. A PMC brings the profile's energy and hydration (DESIGN.md
-## §13.7); a Scav starts full. The map's climate sets how fast they drain.
+## §13.7); a Scav starts full. The floor theme's (or fixed map's) climate sets how fast they drain.
 func _apply_raid() -> void:
 	var raid := GameState.raid
 	var tuning := Consumables.CONFIG
@@ -82,10 +82,9 @@ func _apply_raid() -> void:
 		Consumables.recover_profile()
 		_player.health.start_metabolism(tuning, GameState.energy, GameState.hydration)
 	_player.health.metabolism_skill = Consumables.drain_multiplier()
-	var map := _raid.map
-	if map:
-		_player.health.energy_climate = map.energy_drain_multiplier
-		_player.health.hydration_climate = map.hydration_drain_multiplier
+	var climate := _raid.climate()
+	_player.health.energy_climate = float(climate.energy)
+	_player.health.hydration_climate = float(climate.hydration)
 	var loadout: Variant = raid.get("loadout")
 	var carry: Dictionary = raid.get("carry", {}) if raid.get("carry") is Dictionary else {}
 	_player.set_inventory(loadout if loadout is Inventory else Inventory.starter(_player.faction), not carry.is_empty())

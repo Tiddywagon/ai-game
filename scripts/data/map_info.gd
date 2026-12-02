@@ -13,8 +13,10 @@ extends Resource
 ## How hard the map is, 1 (easy) to 5 (hardest): weights the gear tier AI PMC squads roll (PmcAi
 ## tier_weights, DESIGN.md §4.4).
 @export_range(1, 5) var difficulty := 1
-## (The extracts are in data/config/extracts.json: ExtractTable; the boss in
-## data/config/bosses.json: BossTable; the points of interest in data/config/pois.json: PoiTable.)
+## (The extracts are in data/config/extracts.json: ExtractTable; the points of interest in
+## data/config/pois.json: PoiTable.)
+## The floor theme (floors.json tiers) the map belongs to: its boss is that theme's (BossTable.for_place()).
+@export var theme := "customs"
 ## An item a PMC must carry to enter, used up on entry (Lab Zero's access keycard). Empty: none.
 @export var entry_item := ""
 ## The map's scene. Empty until the map is built; it then shows as "In development".

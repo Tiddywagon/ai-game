@@ -243,9 +243,8 @@ static func doable(template: Dictionary) -> bool:
 	var objective: Dictionary = template.get("objective", {})
 	if str(objective.get("faction", "")) == "rival" and rival() == &"":
 		return false
-	if str(objective.get("target", "")) == "boss" and not BossTable.maps().keys().any(func(map_id: Variant) -> bool:
-			var map := MapInfo.find(str(map_id))
-			return map != null and map.is_playable()):
+	if str(objective.get("target", "")) == "boss" and not MapInfo.load_all().any(func(map: MapInfo) -> bool:
+			return map.is_playable() and not BossTable.for_place(map.id).is_empty()):
 		return false
 	var options := pick_options(template)
 	for key: String in options:

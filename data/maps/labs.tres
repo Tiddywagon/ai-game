@@ -11,6 +11,7 @@ order = 5
 size = "Medium"
 raid_minutes = 35
 players = "6 PMCs · 12 Cleaners"
+theme = "lab_zero"
 difficulty = 5
 scene_path = ""
 entry_item = "lab_keycard"

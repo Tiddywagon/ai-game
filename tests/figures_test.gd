@@ -154,8 +154,8 @@ func _owners() -> void:
 	var bosses: GDScript = load("res://scripts/data/boss_table.gd")
 	var pois: GDScript = load("res://scripts/data/poi_table.gd")
 	var boss_figures := []
-	for map_id: String in bosses.maps():
-		boss_figures.append(str(bosses.maps()[map_id].get("figure", "")))
+	for map_id: String in bosses.themes():
+		boss_figures.append(str(bosses.themes()[map_id].get("figure", "")))
 	check(boss_figures.size() == 6 and boss_figures.all(func(id: String) -> bool: return ft.set_of(db.get_item(id)) == "bosses" if db.has_item(id) else false)
 		and _as_set(boss_figures).size() == 6, "all %d bosses have a Bosses figure of their own (%s)" % [boss_figures.size(), str(boss_figures)])
 	var poi_figures := []
@@ -170,12 +170,12 @@ func _owners() -> void:
 			if db.has_item(str(reward.item)) and ft.set_of(db.get_item(str(reward.item))) == "traders":
 				traded[str(barter.trader)] = str(reward.item)
 	check(traded.size() == 7 and traded.bulat == "figure_bulat" and traded.broker == "figure_broker", "each of the 7 traders barters their own figure (%s)" % str(traded))
-	var map_id: String = bosses.maps().keys()[0]
-	var figure: String = bosses.maps()[map_id].figure
-	bosses.maps()[map_id].erase("figure")
+	var map_id: String = bosses.themes().keys()[0]
+	var figure: String = bosses.themes()[map_id].figure
+	bosses.themes()[map_id].erase("figure")
 	check(ft.problems().any(func(problem: String) -> bool: return "boss of %s" % map_id in problem), "a boss without a figure is caught")
 	check(ft.problems().any(func(problem: String) -> bool: return figure in problem and "no boss it belongs to" in problem), "and its figure, now nobody's")
-	bosses.maps()[map_id].figure = figure
+	bosses.themes()[map_id].figure = figure
 	var poi: Dictionary = pois.originals()[0][1]
 	var landmark: String = poi.figure
 	poi.figure = "figure_fox"
@@ -195,7 +195,7 @@ func _as_set(list: Array) -> Dictionary:
 func _sources() -> void:
 	section("Where figures come from (seeded)")
 	var bosses: GDScript = load("res://scripts/data/boss_table.gd")
-	var boss: Dictionary = bosses.maps().values()[0]
+	var boss: Dictionary = bosses.themes().values()[0]
 	var hits := 0
 	var right := true
 	for seed_value in 2000:
@@ -415,7 +415,7 @@ func _bonuses() -> void:
 	check(trading.price("bulat", offer) == buy_before and selling.price("broker", gpu) == sell_before, "off again: the old prices")
 
 	var bosses: GDScript = load("res://scripts/data/boss_table.gd")
-	var boss: Dictionary = bosses.maps().values()[0]
+	var boss: Dictionary = bosses.themes().values()[0]
 	var chance := float(boss.chance)
 	check(is_equal_approx(bosses.chance(boss), chance), "a boss's chance is its own without the Bosses set (%.2f)" % chance)
 	_display_set("bosses")

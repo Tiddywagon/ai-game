@@ -323,10 +323,10 @@ static func _figure_problems(data: ItemData, set_ids_known: Dictionary) -> Array
 static func _owner_problems() -> Array[String]:
 	var found: Array[String] = []
 	var used := {}
-	for map_id: String in BossTable.maps():
-		var id := str(BossTable.maps()[map_id].get("figure", ""))
+	for theme: String in BossTable.themes():
+		var id := str(BossTable.themes()[theme].get("figure", ""))
 		if not ItemDB.has_item(id) or set_of(ItemDB.get_item(id)) != "bosses" or used.has(id):
-			found.append("boss of %s: its figure \"%s\" isn't a Bosses figure of its own" % [map_id, id])
+			found.append("boss of %s: its figure \"%s\" isn't a Bosses figure of its own" % [theme, id])
 		used[id] = true
 	for pair: Array in PoiTable.originals():
 		var id := str(pair[1].get("figure", ""))

@@ -241,7 +241,7 @@ static func scout(map_id: String, rng: RandomNumberGenerator) -> Dictionary:
 	if tier == 0:
 		return {}
 	var result := {"map": map_id, "tier": tier}
-	var boss := BossTable.for_map(map_id)
+	var boss := BossTable.for_place(map_id)
 	if not boss.is_empty():
 		result.boss = rng.randf() < BossTable.chance(boss)
 		if tier >= 3 and result.boss:
@@ -256,7 +256,7 @@ static func scouting_lines(scouting_result: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
 	if scouting_result.is_empty():
 		return lines
-	var boss := BossTable.for_map(str(scouting_result.map))
+	var boss := BossTable.for_place(str(scouting_result.map))
 	if not scouting_result.has("boss"):
 		lines.append("Security: no boss on this map.")
 	elif scouting_result.boss:

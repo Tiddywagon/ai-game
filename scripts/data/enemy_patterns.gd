@@ -237,7 +237,7 @@ static func lead_point(from: Vector3, at: Vector3, velocity: Vector3, speed: flo
 ## What's wrong with enemy_patterns.json, pmc_ai.json "shooting" and bosses.json "combat" (empty when
 ## it's all fine).
 static func problems() -> Array[String]:
-	return problems_of(data(), PmcAi.dict(PmcAi.data().get("shooting")), BossTable.maps())
+	return problems_of(data(), PmcAi.dict(PmcAi.data().get("shooting")), BossTable.themes())
 
 
 static func problems_of(table: Dictionary, pmc: Dictionary, bosses: Dictionary) -> Array[String]:
@@ -266,9 +266,9 @@ static func problems_of(table: Dictionary, pmc: Dictionary, bosses: Dictionary) 
 	var flip := PmcAi.dict(pmc.get("flip_cover"))
 	if not (float(flip.get("chance", -1.0)) >= 0.0 and float(flip.get("chance", 2.0)) <= 1.0 and float(flip.get("radius", 0.0)) > 0.0):
 		found.append("pmc_ai.json shooting: flip_cover needs a chance 0-1 and a radius above 0")
-	for map_id: String in bosses:
-		var entry := PmcAi.dict(bosses[map_id])
-		var where := "bosses.json %s combat" % map_id
+	for theme: String in bosses:
+		var entry := PmcAi.dict(bosses[theme])
+		var where := "bosses.json %s combat" % theme
 		var options: Variant = PmcAi.dict(entry.get("combat")).get("patterns")
 		if not options is Array or (options as Array).size() < 2 or (options as Array).size() > 4:
 			found.append("%s: needs two to four signature patterns" % where)

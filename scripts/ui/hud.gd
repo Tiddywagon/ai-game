@@ -410,8 +410,9 @@ func _update_raid_info() -> void:
 	_raid_line = "%s  ·  %s  ·  %s  ·  %s" % [place,
 		Factions.side_name(str(raid.get("side", raid.get("floor_side", "pmc")))).to_upper(), VisionSystem.time_name(VisionSystem.time_of_day).to_upper(),
 		VisionSystem.weather_name(VisionSystem.weather).to_upper()]
-	if map and map.climate != "Temperate":
-		_raid_line += "  ·  %s" % map.climate.to_upper()
+	var climate := str(_raid.climate().name) if _raid else (map.climate if map else "Temperate")
+	if climate != "Temperate":
+		_raid_line += "  ·  %s" % climate.to_upper()
 	_update_raid_clock()
 
 

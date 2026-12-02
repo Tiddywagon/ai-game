@@ -140,6 +140,8 @@ var _confirm_timer := 0.0
 ## room is cleared (its boss and guards dead: the way down opened, FloorLevel), and leaving for the next
 ## floor (the scene goes without an ending).
 var floor_number := 0
+## The floor's theme (floors.json tiers; GameState.raid "theme"), or on a fixed map the map's (MapInfo.theme).
+var theme := ""
 var carried_seconds := 0.0
 var floor_cleared := false
 var descending := false
@@ -150,6 +152,7 @@ func _ready() -> void:
 	Skills.begin_raid(counts_for_profile())  # Skills train in a raid that goes to the profile, with fatigue.
 	map = MapInfo.find(GameState.raid.get("map", map_id))
 	floor_number = int(GameState.raid.get("floor", 0))
+	theme = str(GameState.raid.get("theme", map.theme if map else ""))
 	start_offset = clampf(float(GameState.raid.get("offset", 0.0)), 0.0, maxf(raid_seconds() - 1.0, 0.0))
 	elapsed = start_offset
 	time_left = raid_seconds() - start_offset
@@ -230,6 +233,14 @@ func _physics_process(delta: float) -> void:
 
 func is_over() -> bool:
 	return outcome != null
+
+
+## The climate you drain energy and hydration by (DESIGN.md §13.7): {"name", "energy", "hydration"}, the
+## floor theme's (FloorConfig.climate()) or the fixed map's.
+func climate() -> Dictionary:
+	if floor_number > 0 or map == null:
+		return FloorConfig.climate(theme)
+	return {"name": map.climate, "energy": map.energy_drain_multiplier, "hydration": map.hydration_drain_multiplier}
 
 
 ## The raid's full length in seconds (the map's raid time).

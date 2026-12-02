@@ -56,6 +56,7 @@ func _enter_tree() -> void:
 	builder = FloorBuilder.new(plan).build(self)
 	rooms = builder.rooms
 	raid["map"] = str(plan.tier.get("map", "test_yard"))
+	raid["theme"] = plan.theme
 	raid["spawn"] = "Arrival"
 	if not raid.has("pmcs"):
 		raid["pmcs"] = int(plan.scaling.get("ai_pmcs", 0))

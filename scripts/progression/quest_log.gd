@@ -185,9 +185,9 @@ static func maps_of(quest: Dictionary) -> Array[String]:
 		if map_id == "" and entry.has("boss"):
 			map_id = str(_boss_entry(str(entry.boss)).get("map", ""))
 		if map_id == "" and str(entry.get("type", "hand_in")) in ["hand_in", "extract_with"]:
-			for boss_map: String in BossTable.maps():
-				if str(BossTable.maps()[boss_map].get("unique", "")) == str(entry.get("item", "")):
-					map_id = boss_map
+			for theme: String in BossTable.themes():
+				if str(BossTable.themes()[theme].get("unique", "")) == str(entry.get("item", "")):
+					map_id = _theme_map(theme)
 		if map_id != "" and not map_id in found:
 			found.append(map_id)
 	return found
@@ -396,15 +396,23 @@ static func _kill_conditions(entry: Dictionary) -> String:
 	return (" " + " ".join(parts)) if not parts.is_empty() else ""
 
 
-## The boss entry (data/config/bosses.json) with id `boss_id`, and its map as "map".
+## The boss entry (data/config/bosses.json) with id `boss_id`, and the map of its theme as "map".
 static func _boss_entry(boss_id: String) -> Dictionary:
-	for map_id: String in BossTable.maps():
-		var entry: Dictionary = BossTable.maps()[map_id]
+	for theme: String in BossTable.themes():
+		var entry: Dictionary = BossTable.themes()[theme]
 		if str(entry.get("id", "")) == boss_id:
 			var result := entry.duplicate()
-			result.map = map_id
+			result.map = _theme_map(theme)
 			return result
 	return {}
+
+
+## The map whose theme is `theme` ("" if none).
+static func _theme_map(theme: String) -> String:
+	for map in MapInfo.load_all():
+		if map.theme == theme:
+			return map.id
+	return ""
 
 
 static func _recipe_name(recipe_id: String) -> String:

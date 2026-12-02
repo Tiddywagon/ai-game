@@ -151,10 +151,11 @@ func _maps_and_bosses() -> void:
 			for map_id: String in quests.maps_of(quest):
 				maps[map_id] = true
 		check(MAPS.all(func(map_id: String) -> bool: return maps.has(map_id)), "%s's chain goes through every map (%s)" % [trader, str(maps.keys())])
-	var bosses: Dictionary = load("res://scripts/data/boss_table.gd").maps()
+	var bosses: Dictionary = load("res://scripts/data/boss_table.gd").themes()
 	var hunts: Array = quests.all().filter(func(quest: Dictionary) -> bool: return quest.get("chain", "") == "boss")
-	for map_id: String in bosses:
-		var boss_id := str(bosses[map_id].id)
+	for theme: String in bosses:
+		var map_id: String = quests._theme_map(theme)
+		var boss_id := str(bosses[theme].id)
 		var for_boss: Array = hunts.filter(func(quest: Dictionary) -> bool:
 			return map_id in quests.maps_of(quest) and quest.id != "boss_the_six")
 		var kills_boss: bool = for_boss.any(func(quest: Dictionary) -> bool:

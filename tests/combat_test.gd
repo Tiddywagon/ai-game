@@ -872,16 +872,16 @@ func _pattern_shapes() -> void:
 	# Broken copies.
 	var base: Dictionary = patterns.data().duplicate(true)
 	var pmc: Dictionary = (load("res://scripts/data/pmc_ai.gd") as GDScript).data().get("shooting").duplicate(true)
-	var bosses: Dictionary = (load("res://scripts/data/boss_table.gd") as GDScript).maps().duplicate(true)
+	var bosses: Dictionary = (load("res://scripts/data/boss_table.gd") as GDScript).themes().duplicate(true)
 	var cases := {
 		"type must be": func(t: Dictionary, _p: Dictionary, _b: Dictionary) -> void: t.patterns.parade_ring.type = "zigzag",
 		"count must be a number": func(t: Dictionary, _p: Dictionary, _b: Dictionary) -> void: t.patterns.cadence_fans.erase("count"),
 		"tell glow": func(t: Dictionary, _p: Dictionary, _b: Dictionary) -> void: t.patterns.scav_single.tell.glow = 0.0,
 		"turn_rate must be": func(t: Dictionary, _p: Dictionary, _b: Dictionary) -> void: t.patterns.purge_spiral.turn_rate = 0.0,
 		"damage_scale": func(t: Dictionary, _p: Dictionary, _b: Dictionary) -> void: t.patterns.toll_gate.erase("damage_scale"),
-		"two to four": func(_t: Dictionary, _p: Dictionary, b: Dictionary) -> void: b.factory.combat.patterns.resize(1),
+		"two to four": func(_t: Dictionary, _p: Dictionary, b: Dictionary) -> void: b.foundry.combat.patterns.resize(1),
 		"needs 20 rounds": func(t: Dictionary, _p: Dictionary, _b: Dictionary) -> void: t.patterns.spark_spiral.duration = 5.0,
-		"not a signature": func(_t: Dictionary, _p: Dictionary, b: Dictionary) -> void: b.labs.combat.patterns[0].pattern = "pmc_burst",
+		"not a signature": func(_t: Dictionary, _p: Dictionary, b: Dictionary) -> void: b.lab_zero.combat.patterns[0].pattern = "pmc_burst",
 		"wind-up tell": func(t: Dictionary, _p: Dictionary, _b: Dictionary) -> void: t.patterns.snare_ring.tell.erase("sound"),
 		"no pattern": func(_t: Dictionary, p: Dictionary, _b: Dictionary) -> void: p.patterns[0].pattern = "nope",
 		"lead must be": func(_t: Dictionary, p: Dictionary, _b: Dictionary) -> void: p.lead = 1.5,
@@ -1041,8 +1041,8 @@ func _bosses() -> void:
 	var boss_table: GDScript = load("res://scripts/data/boss_table.gd")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	for map_id: String in boss_table.maps():
-		var entry: Dictionary = boss_table.maps()[map_id]
+	for map_id: String in boss_table.themes():
+		var entry: Dictionary = boss_table.themes()[map_id]
 		var options: Array = entry.combat.patterns
 		var reached := []
 		var gated_ok := true
@@ -1067,7 +1067,7 @@ func _bosses() -> void:
 	await physics_frame
 	boss.target = target
 	var gunner: RefCounted = boss.gunner()
-	gunner.signatures = boss_table.for_map("test_yard").combat.patterns
+	gunner.signatures = boss_table.for_place("customs").combat.patterns
 	gunner._signature_wait = 0.0
 	var fx: Node = root.get_node("CombatFx")
 	var windups: int = fx.windups

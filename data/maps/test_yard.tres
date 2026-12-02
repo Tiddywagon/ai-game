@@ -11,5 +11,6 @@ order = 0
 size = "Small"
 raid_minutes = 15
 players = "4 PMCs (you and 3 AI in squads, one arriving late) · 2 Scavs"
+theme = "customs"
 difficulty = 1
 scene_path = "res://maps/test_level.tscn"

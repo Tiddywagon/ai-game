@@ -386,7 +386,7 @@ func _plate(at: Vector3) -> void:
 func _boss(room: Dictionary, node: FloorRoom, scene: RoomTemplate, xform: Transform3D) -> void:
 	boss_spawn = BossSpawn.new()
 	boss_spawn.name = "BossSpawn"
-	boss_spawn.map_id = str(plan.tier.get("boss_map", ""))
+	boss_spawn.map_id = plan.theme
 	boss_spawn.always = true
 	boss_spawn.guard_count = int(room.guards)
 	boss_spawn.health_scale = PmcAi.number(plan.scaling, "boss_health", 1.0)

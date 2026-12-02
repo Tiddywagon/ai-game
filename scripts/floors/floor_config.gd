@@ -19,6 +19,7 @@ const ROOM_TYPES: Array[String] = ["start", "combat", "loot", "treasure", "locke
 const EXITS: Array[String] = ["stairs", "elevator"]
 const CONDITIONS: Array[String] = ["pay", "item", "power"]
 const COLORS: Array[String] = ["floor", "corridor", "wall", "accent", "light", "ambient", "background"]
+const CLIMATES: Array[String] = ["Temperate", "Hot", "Cold"]
 const SCALING_RANGES: Array[String] = ["enemies", "loot_enemies", "boss_guards"]
 
 static var _data := {}
@@ -58,6 +59,38 @@ static func theme_of(floor_number: int) -> String:
 ## The theme's look and props (floors.json themes).
 static func look(theme: String) -> Dictionary:
 	return PmcAi.dict(PmcAi.dict(data().get("themes")).get(theme))
+
+
+## A theme's climate (DESIGN.md §13.7): {"name": Temperate / Hot / Cold, "energy", "hydration"} (how much
+## faster than normal energy and hydration drain on its floors).
+static func climate(theme: String) -> Dictionary:
+	var entry := look(theme)
+	return {"name": str(entry.get("climate", "Temperate")), "energy": PmcAi.number(entry, "energy_drain", 1.0),
+		"hydration": PmcAi.number(entry, "hydration_drain", 1.0)}
+
+
+## The display name of `theme` ("Foundry"; the id if no tier has it).
+static func theme_name(theme: String) -> String:
+	for tier: Variant in data().get("tiers", []):
+		if str(PmcAi.dict(tier).get("theme", "")) == theme:
+			return str(PmcAi.dict(tier).get("name", theme))
+	return theme
+
+
+## The floors of `theme`'s tier, [first, last] ([0, -1] if no tier has it).
+static func theme_floors(theme: String) -> Array:
+	for tier: Variant in data().get("tiers", []):
+		if str(PmcAi.dict(tier).get("theme", "")) == theme:
+			return PmcAi.pair(PmcAi.dict(tier).get("floors"), [0, -1])
+	return [0, -1]
+
+
+## Every theme id, in floor order.
+static func theme_ids() -> Array[String]:
+	var result: Array[String] = []
+	for tier: Variant in data().get("tiers", []):
+		result.append(str(PmcAi.dict(tier).get("theme", "")))
+	return result
 
 
 ## A colour of a theme's look ([r, g, b]).
@@ -132,8 +165,8 @@ static func problems_of(table: Dictionary) -> Array[String]:
 			found.append("floors.json: tier %s's exit must be stairs or elevator" % name)
 		if MapInfo.find(str(entry.get("map", ""))) == null:
 			found.append("floors.json: tier %s's map is not a map in data/maps" % name)
-		if BossTable.for_map(str(entry.get("boss_map", ""))).is_empty():
-			found.append("floors.json: tier %s's boss_map has no boss in bosses.json" % name)
+		if BossTable.themes().get(str(entry.get("theme", "")), {}).is_empty():
+			found.append("floors.json: tier %s's theme has no boss in bosses.json" % name)
 		for field in ["key", "entry_item"]:
 			var item := str(entry.get(field, ""))
 			if item != "" and not ItemDB.has_item(item):
@@ -194,6 +227,11 @@ static func problems_of(table: Dictionary) -> Array[String]:
 			var value: Variant = entry.get(key)
 			if not value is Array or value.size() != 3:
 				found.append("floors.json: theme %s needs a colour %s [r, g, b]" % [theme, key])
+		if not str(entry.get("climate", "")) in CLIMATES:
+			found.append("floors.json: theme %s's climate must be Temperate, Hot or Cold" % theme)
+		for drain in ["energy_drain", "hydration_drain"]:
+			if PmcAi.number(entry, drain, 0.0) < 0.5 or PmcAi.number(entry, drain, 0.0) > 3.0:
+				found.append("floors.json: theme %s's %s must be 0.5 to 3" % [theme, drain])
 		if PmcAi.number(entry, "wall_height", 0.0) < 2.4:
 			found.append("floors.json: theme %s's wall_height must be at least 2.4 metres" % theme)
 		var props: Variant = entry.get("props")

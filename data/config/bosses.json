@@ -1,7 +1,7 @@
 {
-  "_comment": "One boss per map (DESIGN.md §4.3), loaded by BossTable (checked on load: BossTable.problems()). chance: odds the boss is in a raid; guards: how many guards (x to y); guard_name and guard_plural (optional, else guard_name + s). boss/guard: weapons (gun id -> its round), armor/helmet (ids, one picked; class 5+ for a boss, 4+ for guards), rig, backpack, sidearm (gun id -> round), melee, meds. loot_focus: POI focus tags (PoiTable.FOCUS) that theme the boss's guaranteed Epic/Legendary loot (data/loot_tables/boss_loot.tres); each needs an Epic/Legendary item there or the unique to match it. unique: the Legendary item (loot_weight 0) only this boss carries, always. combat: the boss's two to four signature bullet patterns (DESIGN.md §4.5; pattern: a name in enemy_patterns.json, weight, range [min, max] metres to its target and health [min, max] share of its HP it picks it at; it needs no more rounds than its gun's magazine holds), with the boss profile's signature_cooldown between them and the boss profile's bursts in between. figure: the boss's collectible figure (a figure of the Bosses set, DESIGN.md §6.6), on its body in some raids (the \"boss\" source in data/config/figures.json).",
-  "maps": {
-    "test_yard": {
+  "_comment": "One boss per floor theme (DESIGN.md §4.3), by theme id (floors.json tiers), loaded by BossTable (checked on load: BossTable.problems()): every floor's boss room holds its theme's boss, with the floor's guard count and health (floors.json scaling); a fixed map (the practice yard, test fixtures) has its theme's boss (MapInfo.theme). chance: odds the boss is in a raid on a fixed map (a floor's boss is always there); guards: how many guards (x to y); guard_name and guard_plural (optional, else guard_name + s). boss/guard: weapons (gun id -> its round), armor/helmet (ids, one picked; class 5+ for a boss, 4+ for guards), rig, backpack, sidearm (gun id -> round), melee, meds. loot_focus: POI focus tags (PoiTable.FOCUS) that theme the boss's guaranteed Epic/Legendary loot (data/loot_tables/boss_loot.tres); each needs an Epic/Legendary item there or the unique to match it. unique: the Legendary item (loot_weight 0) only this boss carries, always. combat: the boss's two to four signature bullet patterns (DESIGN.md §4.5; pattern: a name in enemy_patterns.json, weight, range [min, max] metres to its target and health [min, max] share of its HP it picks it at; it needs no more rounds than its gun's magazine holds), with the boss profile's signature_cooldown between them and the boss profile's bursts in between. figure: the boss's collectible figure (a figure of the Bosses set, DESIGN.md §6.6), on its body in some raids (the \"boss\" source in data/config/figures.json).",
+  "themes": {
+    "customs": {
       "id": "krane",
       "name": "Sergeant Major Hollis Krane",
       "title": "the Drillmaster",
@@ -36,7 +36,7 @@
         "meds": ["car_medkit", "army_bandage"]
       }
     },
-    "factory": {
+    "foundry": {
       "id": "matvei",
       "name": "Iron Matvei",
       "title": "the Furnace King",
@@ -71,7 +71,75 @@
         "meds": ["car_medkit", "army_bandage"]
       }
     },
-    "customs_yard": {
+    "pinewood": {
+      "id": "leshy",
+      "name": "Old Leshy",
+      "title": "the Poacher of the Pines",
+      "theme": "A hermit hunter who knows every trail and snare in the Pinewood. Picks raiders off from the treeline while his Trappers close the net.",
+      "chance": 0.35,
+      "guards": [2, 3],
+      "guard_name": "Trapper",
+      "loot_focus": ["weapons", "gear"],
+      "unique": "snow_leopard_pelt",
+      "figure": "figure_leshy",
+      "combat": {"patterns": [
+        {"pattern": "treeline_fan", "weight": 3, "range": [10.0, 60.0], "health": [0.0, 1.0]},
+        {"pattern": "snare_ring", "weight": 3, "range": [0.0, 10.0], "health": [0.0, 1.0]},
+        {"pattern": "deadfall_rings", "weight": 3, "range": [0.0, 14.0], "health": [0.0, 0.4]}
+      ]},
+      "boss": {
+        "weapons": {"huntsman_700": "ammo_762x51_m62"},
+        "sidearm": {"bastion_45": "ammo_45_match"},
+        "armor": ["armor_korund"],
+        "helmet": ["lynx_helmet"],
+        "rig": "rig_bear",
+        "backpack": "pack_pilgrim",
+        "meds": ["afak", "salewa", "alu_splint"]
+      },
+      "guard": {
+        "weapons": {"partisan_sks": "ammo_762x39_us", "mosin_rifle": "ammo_762x54r_t46", "warden_870": "ammo_12ga_magnum"},
+        "armor": ["armor_6b23", "gzhel_armor"],
+        "helmet": ["zsh_helmet", "fast_helmet"],
+        "rig": "rig_triton",
+        "backpack": "pack_trizip",
+        "meds": ["car_medkit", "army_bandage"]
+      }
+    },
+    "bayside": {
+      "id": "reyes",
+      "name": "Captain Marisol \"Undertow\" Reyes",
+      "title": "the Undertow",
+      "theme": "A smuggler captain who took the Bayside resort for her headquarters. Her Deckhands move contraband off the pier at night, and nobody who sees the cargo leaves the shore.",
+      "chance": 0.35,
+      "guards": [3, 4],
+      "guard_name": "Deckhand",
+      "loot_focus": ["valuables", "currency"],
+      "unique": "undertow_pearl",
+      "figure": "figure_reyes",
+      "combat": {"patterns": [
+        {"pattern": "undertow_spiral", "weight": 3, "range": [0.0, 14.0], "health": [0.0, 1.0]},
+        {"pattern": "riptide_sweep", "weight": 3, "range": [5.0, 26.0], "health": [0.0, 1.0]},
+        {"pattern": "tide_rings", "weight": 3, "range": [0.0, 12.0], "health": [0.0, 0.5]}
+      ]},
+      "boss": {
+        "weapons": {"halcyon_b5": "ammo_556_epr"},
+        "sidearm": {"vektor_p9": "ammo_9x19_ap"},
+        "armor": ["armor_hexgrid"],
+        "helmet": ["lynx_helmet"],
+        "rig": "rig_blackrock",
+        "backpack": "pack_attack2",
+        "meds": ["afak", "salewa", "cat_tourniquet"]
+      },
+      "guard": {
+        "weapons": {"sentinel_ar": "ammo_556_m856", "brigand_45": "ammo_45_fmj", "tempest_s12": "ammo_12ga_flechette"},
+        "armor": ["armor_6b23", "gzhel_armor", "armor_korund"],
+        "helmet": ["fast_helmet", "zsh_helmet"],
+        "rig": "rig_triton",
+        "backpack": "pack_mbss",
+        "meds": ["car_medkit", "army_bandage"]
+      }
+    },
+    "megamall": {
       "id": "varga",
       "name": "Bogdan \"Tollkeeper\" Varga",
       "title": "the Tollkeeper",
@@ -106,75 +174,7 @@
         "meds": ["car_medkit", "army_bandage"]
       }
     },
-    "woodland": {
-      "id": "leshy",
-      "name": "Old Leshy",
-      "title": "the Poacher of the Pines",
-      "theme": "A hermit hunter who knows every trail and snare in the Pinewood. Picks raiders off from the treeline while his Trappers close the net.",
-      "chance": 0.35,
-      "guards": [2, 3],
-      "guard_name": "Trapper",
-      "loot_focus": ["weapons", "gear"],
-      "unique": "snow_leopard_pelt",
-      "figure": "figure_leshy",
-      "combat": {"patterns": [
-        {"pattern": "treeline_fan", "weight": 3, "range": [10.0, 60.0], "health": [0.0, 1.0]},
-        {"pattern": "snare_ring", "weight": 3, "range": [0.0, 10.0], "health": [0.0, 1.0]},
-        {"pattern": "deadfall_rings", "weight": 3, "range": [0.0, 14.0], "health": [0.0, 0.4]}
-      ]},
-      "boss": {
-        "weapons": {"huntsman_700": "ammo_762x51_m62"},
-        "sidearm": {"bastion_45": "ammo_45_match"},
-        "armor": ["armor_korund"],
-        "helmet": ["lynx_helmet"],
-        "rig": "rig_bear",
-        "backpack": "pack_pilgrim",
-        "meds": ["afak", "salewa", "alu_splint"]
-      },
-      "guard": {
-        "weapons": {"partisan_sks": "ammo_762x39_us", "mosin_rifle": "ammo_762x54r_t46", "warden_870": "ammo_12ga_magnum"},
-        "armor": ["armor_6b23", "gzhel_armor"],
-        "helmet": ["zsh_helmet", "fast_helmet"],
-        "rig": "rig_triton",
-        "backpack": "pack_trizip",
-        "meds": ["car_medkit", "army_bandage"]
-      }
-    },
-    "shoreline": {
-      "id": "reyes",
-      "name": "Captain Marisol \"Undertow\" Reyes",
-      "title": "the Undertow",
-      "theme": "A smuggler captain who took the Bayside resort for her headquarters. Her Deckhands move contraband off the pier at night, and nobody who sees the cargo leaves the shore.",
-      "chance": 0.35,
-      "guards": [3, 4],
-      "guard_name": "Deckhand",
-      "loot_focus": ["valuables", "currency"],
-      "unique": "undertow_pearl",
-      "figure": "figure_reyes",
-      "combat": {"patterns": [
-        {"pattern": "undertow_spiral", "weight": 3, "range": [0.0, 14.0], "health": [0.0, 1.0]},
-        {"pattern": "riptide_sweep", "weight": 3, "range": [5.0, 26.0], "health": [0.0, 1.0]},
-        {"pattern": "tide_rings", "weight": 3, "range": [0.0, 12.0], "health": [0.0, 0.5]}
-      ]},
-      "boss": {
-        "weapons": {"halcyon_b5": "ammo_556_epr"},
-        "sidearm": {"vektor_p9": "ammo_9x19_ap"},
-        "armor": ["armor_hexgrid"],
-        "helmet": ["lynx_helmet"],
-        "rig": "rig_blackrock",
-        "backpack": "pack_attack2",
-        "meds": ["afak", "salewa", "cat_tourniquet"]
-      },
-      "guard": {
-        "weapons": {"sentinel_ar": "ammo_556_m856", "brigand_45": "ammo_45_fmj", "tempest_s12": "ammo_12ga_flechette"},
-        "armor": ["armor_6b23", "gzhel_armor", "armor_korund"],
-        "helmet": ["fast_helmet", "zsh_helmet"],
-        "rig": "rig_triton",
-        "backpack": "pack_mbss",
-        "meds": ["car_medkit", "army_bandage"]
-      }
-    },
-    "labs": {
+    "lab_zero": {
       "id": "varn",
       "name": "Director Ilse Varn",
       "title": "the Last Director",

@@ -11,6 +11,7 @@ order = 2
 size = "Large"
 raid_minutes = 45
 players = "8 PMCs · 18 Scavs"
+theme = "pinewood"
 difficulty = 3
 scene_path = ""
 climate = "Cold"

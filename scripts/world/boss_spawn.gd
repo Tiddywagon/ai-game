@@ -19,7 +19,7 @@ const BOT_SCENE := preload("res://scenes/actors/bot.tscn")
 const BOSS_PROFILE := preload("res://data/bots/boss.tres")
 const GUARD_PROFILE := preload("res://data/bots/guard.tres")
 
-## The map whose boss this is ("": the raid's map).
+## The theme (or a fixed map, for its theme) whose boss this is ("": the raid's theme, else its map).
 @export var map_id := ""
 ## Always there (a floor's boss), whatever the chance.
 @export var always := false
@@ -46,7 +46,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
-	entry = BossTable.for_map(boss_map())
+	entry = BossTable.for_place(boss_map())
 	if entry.is_empty():
 		return
 	var rng := RandomNumberGenerator.new()
@@ -65,7 +65,7 @@ func _ready() -> void:
 func boss_map() -> String:
 	if map_id != "":
 		return map_id
-	return str(GameState.raid.get("map", "test_yard"))
+	return str(GameState.raid.get("theme", GameState.raid.get("map", "test_yard")))
 
 
 ## Puts the boss here and its guards at the haunt points (in turn). Returns the squad, boss first.

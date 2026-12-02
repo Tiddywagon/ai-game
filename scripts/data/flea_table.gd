@@ -96,7 +96,7 @@ static func ban_reason(data: ItemData) -> String:
 		var rules: Dictionary = config().get("banned", {})
 		for id: Variant in rules.get("ids", []):
 			_banned[str(id)] = "Banned from the flea market"
-		for entry: Dictionary in BossTable.maps().values():
+		for entry: Dictionary in BossTable.themes().values():
 			_banned[str(entry.get("unique", ""))] = "Boss uniques can't go on the flea market"
 		for item in ItemDB.all_items():
 			if _banned.has(item.id):
