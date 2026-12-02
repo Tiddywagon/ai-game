@@ -14,7 +14,7 @@
   },
   {
     "id": "factory_walk",
-    "name": "Factory Walk",
+    "name": "Foundry Walk",
     "trader": "vera",
     "chain": "intro",
     "requires": ["shortage"],

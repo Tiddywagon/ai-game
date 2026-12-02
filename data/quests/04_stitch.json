@@ -133,7 +133,7 @@
   },
   {
     "id": "stitch_linen",
-    "name": "Resort Linen",
+    "name": "Bayside Linen",
     "trader": "stitch",
     "chain": "mid",
     "requires": ["stitch_surplus"],
