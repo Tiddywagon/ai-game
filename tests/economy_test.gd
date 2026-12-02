@@ -335,7 +335,7 @@ func _no_resale_for(faction: int, figures_on := false) -> void:
 				tightest = result[0]
 				tightest_name = "%s (%d bought, %d sold to %s)" % [offer.id, result[1], result[2], result[3]]
 	print("    tightest price / best resale: %.4f for %s" % [tightest, tightest_name])
-	check(offers == 266 + trading.buy_list("mole").size(), "266 offers for money (E11: one quest-gated; E19c: Zoya's five tier keys; E19d: Bulat's Factory map and exit key retired) plus Mole's shelf are checked (%d)" % offers)
+	check(offers == 264 + trading.buy_list("mole").size(), "264 offers for money (E11: one quest-gated; E19c: Zoya's five tier keys; E19d: Bulat's two maps and exit key and Zoya's dorm key retired) plus Mole's shelf are checked (%d)" % offers)
 	check(losing == 0, "no offer, at its least (top loyalty, the faction discount and the quick-buy bundle price), sells on to any trader at top loyalty, whole or in parts, for its price or more")
 	var shelf_losing := 0
 	var shelf := 0
@@ -450,7 +450,7 @@ func _barters() -> void:
 	section("Barters")
 	_profile()
 	check(barters.problems().is_empty(), "BarterTable.problems() is empty")
-	check(barters.all().size() == 170, "there are 170 barters (155, a figure from each of the 7 traders, 4 for any spare figures and 4 for lottery tickets; E19d: the old map keys' three went, Zoya's pearl barter gives tier keys), two of them faction-only (%d)" % barters.all().size())
+	check(barters.all().size() == 168, "there are 168 barters (153, a figure from each of the 7 traders, 4 for any spare figures and 4 for lottery tickets; E19d: five for old map keys went, Zoya's office, lodge, marked-room and pearl barters give tier keys now), two of them faction-only (%d)" % barters.all().size())
 	var asked := {}
 	for barter: Dictionary in barters.all():
 		for requirement in barters.requirements(barter):

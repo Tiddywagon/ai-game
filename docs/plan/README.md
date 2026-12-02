@@ -27,7 +27,8 @@ behaves; these files say what is left to build and how the work is done, so the 
 | E19a | Floor generator: room templates as scenes, room types and rules, minimap and floor map, debug regenerate: [E19_floor_descent.md](E19_floor_descent.md) (suite `tests/floors_test.gd`) | done |
 | E19b | Run flow and extraction (7 s ring, conditional and hidden extracts, descend prompt, pressure, Scav floors 1-4, summary, stats, crash resume): [E19_floor_descent.md](E19_floor_descent.md) (suite `tests/floors_test.gd`, and `tests/menu_test.gd`) | done |
 | E19c | Loot by depth, keys per tier, Supply / Treasure / Challenge / Wandering Trader content: [E19_floor_descent.md](E19_floor_descent.md) (suite `tests/floor_loot_test.gd`) | done |
-| E19d | Quests, operations, POIs, bosses and the rest of the content on floors and themes; DESIGN §5 rewritten: [E19_floor_descent.md](E19_floor_descent.md) | next |
+| E19d | Quests, operations, POIs, bosses and the rest of the content on floors and themes; DESIGN §5 rewritten: [E19_floor_descent.md](E19_floor_descent.md) (suites `tests/floors_test.gd`, `tests/quests_test.gd`, `tests/quest_content_test.gd`, `tests/operations_test.gd`, and every suite the themes touched) | done |
+| E19 | The floor descent (E19a-E19d): ENTER RAID always generates floors; the fixed maps are the Shooting Range's practice yard and test fixtures | done |
 | | **The first batch (through E9) is complete**: every step is done and no known bug is open | |
 
 The tables the original requests referred to ("the 6 loadouts from the table", the barter table) never came
@@ -41,7 +42,10 @@ market and hideout requests is no longer available either: E7 and E8 are written
 map with no scene, DESIGN §10's money model citing a suite that no longer existed.)
 (Fixed with E14: the Raiders figure set's search speed also speeding up AI bots' searches; `figures_test` checks it.)
 (Fixed with E15: money showing with two signs, "20,000 ₽" in reward lines and "RUB 165,000" elsewhere: one sign, "RUB",
-through `UiFormat.money()` everywhere; `cosmetics_test` checks it. No known bug is open.)
+through `UiFormat.money()` everywhere; `cosmetics_test` checks it.)
+(Fixed with E19d: a Secret room's hidden extract showed its ring and label through the fog before the room was found;
+it now shows only once the room is found, and the stairs' and trader stands' signs likewise; `floors_test` checks it.
+No known bug is open.)
 
 
 ## Ground rules for every step
@@ -52,7 +56,7 @@ through `UiFormat.money()` everywhere; `cosmetics_test` checks it. No known bug 
 - Match the surrounding code: `##` doc comments, tabs, typed GDScript, static helper classes extending
   RefCounted, data in `data/` (JSON or .tres) read by a loader with a `problems()` check that runs when the items
   load. Tunable numbers go in data/config files, not literals.
-- Saves: `scripts/autoload/save_manager.gd` `SAVE_VERSION` (24 now) and its comment block list every version.
+- Saves: `scripts/autoload/save_manager.gd` `SAVE_VERSION` (25 now) and its comment block list every version.
   New saved state bumps it once per step, with `GameState.from_dict()` / `SaveManager.upgrade()` loading every
   older save without losing progress.
 - Invariants that have bitten before: never lose or create items or rounds; a stack never exceeds its max stack
