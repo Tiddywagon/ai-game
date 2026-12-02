@@ -69,6 +69,11 @@ func _enter_tree() -> void:
 		arrival_player.transform = Transform3D(Basis(Vector3.UP, builder.arrival.rotation.y), builder.arrival.position)
 	if builder.floor_exit:
 		builder.floor_exit.descend_requested.connect(_on_descend_requested)
+	var environment := get_node_or_null("RaidEnvironment") as RaidEnvironment
+	if environment:  # The run's time of day and weather, the same on every floor of it (FloorConfig.conditions()).
+		var conditions := FloorConfig.conditions(plan.run_seed)
+		environment.time_of_day = conditions.time
+		environment.weather = conditions.weather
 	generate_usec = Time.get_ticks_usec() - started
 
 
@@ -94,6 +99,7 @@ func _ready() -> void:
 		pressure.level = self
 		add_child(pressure)
 		pressure.warned.connect(_on_pressure_warned)
+		_report.call_deferred()
 	if bool(GameState.raid.get("debug_floor", false)):
 		print(plan.to_text())
 		print("Floor built in %.0f ms (layout %.0f ms), set up with the navigation bake in %.0f ms" % [generate_usec / 1000.0,
@@ -176,6 +182,15 @@ func is_run() -> bool:
 	return GameState.raid.has("side") and not bool(GameState.raid.get("debug_floor", false))
 
 
+## Security's report on the floor you've reached (Hideout.scout_plan(): its boss, how far in, its guards
+## and AI PMCs by the station's level), in the HUD's announcement row; nothing without Security.
+func _report() -> void:
+	var line := Hideout.scouting_line(Hideout.scout_plan(plan))
+	var hud := get_node_or_null("HUD")
+	if line != "" and hud and hud.has_method("announce"):
+		hud.announce("SECURITY REPORT", line, UiTheme.INFO)
+
+
 ## The pressure's warning: on the HUD, in the announcement row.
 func _on_pressure_warned() -> void:
 	var hud := get_node_or_null("HUD")
@@ -220,6 +235,9 @@ func open_descend_prompt() -> ConfirmationDialog:
 		lines.append("Below: %s." % str(FloorConfig.tier_of(next).get("name", "")))
 	if builder.floor_exit.required_item != "":
 		lines.append("Your %s is taken at the reader." % ExtractTable.item_name(builder.floor_exit.required_item))
+	var report := Hideout.scouting_line(Hideout.scout_floor(plan.run_seed, next, plan.side, GameState.run.get("landmarks", []) if GameState.run.get("landmarks") is Array else []))
+	if report != "":
+		lines.append("Security: %s." % report)
 	dialog.dialog_text = "\n".join(lines)
 	dialog.ok_button_text = "DESCEND"
 	dialog.cancel_button_text = "STAY"

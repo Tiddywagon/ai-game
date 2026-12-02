@@ -50,8 +50,10 @@ var enemy_points: Array[Vector3] = []
 var trader_stand: WanderingTraderStand
 ## A Challenge room's fight (FloorChallenge).
 var challenge: FloorChallenge
-## The landmark it's named after (DESIGN.md §5.3), its PointOfInterest; null for none.
+## The landmark it's named after (DESIGN.md §5.3), its PointOfInterest, and its name painted on the
+## floor (shown once the room is seen); null for none.
 var poi: PointOfInterest
+var poi_label: Node3D
 var seen := false
 var visited := false
 var cleared := false
@@ -123,6 +125,10 @@ func reveal() -> void:
 		zone.found = true
 	if floor_exit:
 		floor_exit.found = true
+	if poi_label:
+		poi_label.visible = true
+	if trader_stand and trader_stand.has_node("Sign"):
+		(trader_stand.get_node("Sign") as Node3D).visible = true
 
 
 func _physics_process(delta: float) -> void:

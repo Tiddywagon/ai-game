@@ -85,11 +85,12 @@ static func theme_bias(theme: String) -> Array:
 
 
 ## The rules a roll in a `type` room on `floor_number` (of `theme`) takes (LootTable "rules"): "boost"
-## (the depth's and the room's multipliers), "min", "legendary", "bias", "fallback".
+## (the depth's and the room's multipliers), "min", "legendary", "bias", "fallback" and "room" (its type, for the
+## figure chance: FigureTable.container_chance()).
 static func rules(floor_number: int, theme: String, type: String) -> Dictionary:
 	var entry := room(type)
 	var result := {"boost": LootTable.combine_boosts(depth_multipliers(floor_number), _floats(entry.get("multipliers", []))),
-		"bias": theme_bias(theme)}
+		"bias": theme_bias(theme), "room": type}
 	if entry.has("min"):
 		result["min"] = rarity_index(entry.get("min"))
 	if PmcAi.number(entry, "legendary", 0.0) > 0.0:

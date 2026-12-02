@@ -84,7 +84,7 @@ func roll() -> void:
 
 ## Now and then a collectible figure too (DESIGN.md §6.6), rolled on a stream of its own.
 func _roll_figure(rng: RandomNumberGenerator, rolled: Array[ItemInstance]) -> void:
-	var figure := FigureTable.roll_container(container.id, FigureTable.stream(rng, "container")) if FigureTable.drops_in_raid() else null
+	var figure := FigureTable.roll_container(container.id, FigureTable.stream(rng, "container"), str(loot_rules.get("room", ""))) if FigureTable.drops_in_raid() else null
 	if figure and grid.add(figure):
 		rolled.append(figure)
 

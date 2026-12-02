@@ -290,6 +290,29 @@ func _part(parent: Node3D, at: Vector3, size: Vector3, shade := 1.0) -> MeshInst
 # --- Checks ----------------------------------------------------------------------------------------
 
 ## What's wrong with flip_cover.json (empty when it's fine).
+## The kind of flippable cover a generated floor's FlipTable / FlipCrate spot of `theme` gets
+## (flip_cover.json themes: its chance, then a kind by weight; the marker's own `marker_kind` with no
+## theme entry), "" for none, rolled from `spot_seed`.
+static func floor_kind(theme: String, marker_kind: String, spot_seed: int) -> String:
+	var entry := PmcAi.dict(PmcAi.dict(data().get("themes")).get(theme))
+	if entry.is_empty():
+		return marker_kind
+	var rng := RandomNumberGenerator.new()
+	rng.seed = spot_seed
+	if rng.randf() >= PmcAi.number(entry, "chance", 1.0):
+		return ""
+	var kinds := PmcAi.dict(entry.get("kinds"))
+	var total := 0.0
+	for id: String in kinds:
+		total += maxf(float(kinds[id]), 0.0)
+	var roll := rng.randf() * total
+	for id: String in kinds:
+		roll -= maxf(float(kinds[id]), 0.0)
+		if roll < 0.0:
+			return id
+	return marker_kind
+
+
 static func problems() -> Array[String]:
 	return problems_of(data())
 
@@ -324,4 +347,11 @@ static func problems_of(table: Dictionary) -> Array[String]:
 	for info: MapInfo in MapInfo.load_all():
 		if info.scene_path != "" and (not maps.get(info.id) is Array or (maps[info.id] as Array).is_empty()):
 			found.append("flip_cover.json: %s (a playable map) has no flippable cover" % info.id)
+	var themes := PmcAi.dict(table.get("themes"))
+	for theme in FloorConfig.theme_ids():
+		var entry := PmcAi.dict(themes.get(theme))
+		var weights := PmcAi.dict(entry.get("kinds"))
+		var chance := PmcAi.number(entry, "chance", -1.0)
+		if chance <= 0.0 or chance > 1.0 or weights.is_empty() or weights.keys().any(func(id: Variant) -> bool: return not str(id) in KINDS or float(weights[id]) < 0.0):
+			found.append("flip_cover.json: theme %s needs a chance (above 0, at most 1) and kinds weighing table and crate" % theme)
 	return found

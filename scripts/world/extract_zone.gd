@@ -56,8 +56,13 @@ var sides := "Both"
 var quest := ""
 ## Not there until wake() (a floor's post-boss extract).
 @export var dormant := false
-## You know where it is: always on a fixed map; on a generated floor once you've seen its room.
-var found := true
+## You know where it is: always on a fixed map; on a generated floor once you've seen its room. Until
+## then its ring and sign aren't drawn at all (a hidden exit in a Secret room can't show through the fog
+## of war before the room is found).
+var found := true:
+	set(value):
+		found = value
+		_show_found()
 ## A floor extract's kind (FloorBuilder): always, pay, item, power, hidden or boss (the boss room's way
 ## out); "" on a fixed map.
 var floor_kind := ""
@@ -446,6 +451,19 @@ func _build() -> void:
 	_shown_color = Color.TRANSPARENT
 	_shown_text = ""
 	_set_look(OPEN_COLOR, extract_name.to_upper())
+	_show_found()
+
+
+## The ring, the fill and the sign show only once the extract is found (`found`).
+func _show_found() -> void:
+	for child in get_children():
+		if child.has_meta("generated") and child is VisualInstance3D:
+			(child as VisualInstance3D).visible = found
+
+
+## True when its ring and sign are drawn (found, and there for you).
+func is_marked() -> bool:
+	return found and visible and _sign != null and _sign.visible
 
 
 func _set_look(color: Color, text: String) -> void:

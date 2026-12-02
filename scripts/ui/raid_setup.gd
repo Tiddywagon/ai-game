@@ -194,6 +194,9 @@ func _show_loadout() -> void:
 					roundi(gun.durability), roundi(gun.max_durability)])
 		checks.append("If you die, everything you bring is lost, except your secure container and insured gear.")
 	checks.append("No raid clock: extract from any extract you've found, or kill the floor's boss to go deeper. Linger and the floor sends stronger waves.")
+	if Hideout.scouting() > 0:
+		checks.append("Security reports each floor as you reach it, and the next one at the stairs: its boss and how far in%s." % [
+			{1: "", 2: ", and its AI PMCs", 3: ", its guards and its AI PMCs"}.get(Hideout.scouting(), "")])
 	%Checks.text = "\n".join(checks.map(func(line: String) -> String: return "•  " + line))
 	%Checks.add_theme_color_override("font_color", WARNING_COLOR if _side == "pmc" else MenuEntryButton.TEXT)
 	%RaidSummary.text = "%s  ·  %s" % [FloorRun.floor_text(FloorRun.start_floor("pmc", 0)) if _side == "pmc" else "Floor %d-%d (rolled as you deploy)" % PmcAi.pair(

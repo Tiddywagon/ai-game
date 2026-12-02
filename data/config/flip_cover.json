@@ -1,5 +1,5 @@
 {
-  "_comment": "Flippable cover (DESIGN.md §13.3.1; read by FlipCover, checked when the items load: FlipCover.problems()). kinds: per kind its name, its upright size [width x, height y, depth z] in metres (a table on its legs, a tall crate on end), the cover it becomes when flipped ([length, height, thickness]; length -1: the length of the side it falls to; a table's top stands up along its far edge, a crate topples onto its side across the far edge: low wood cover facing away from whoever flipped it, a CoverBox registered with CoverSystem), hits (rounds that strike it, upright or flipped, before it breaks: each counts one, wood penetration rules unchanged) and its colour. reach: metres from it you can flip it (Interact). noise: how far the flip and the break are heard. debris: pieces of broken wood left on the floor. maps: per map scene the placements: kind, at [x, z] on the floor, yaw in degrees (turns the upright prop; the board falls to the side facing away from the flipper). A placement that overlaps a wall is skipped with a warning.",
+  "_comment": "Flippable cover (DESIGN.md §13.3.1; read by FlipCover, checked when the items load: FlipCover.problems()). kinds: per kind its name, its upright size [width x, height y, depth z] in metres (a table on its legs, a tall crate on end), the cover it becomes when flipped ([length, height, thickness]; length -1: the length of the side it falls to; a table's top stands up along its far edge, a crate topples onto its side across the far edge: low wood cover facing away from whoever flipped it, a CoverBox registered with CoverSystem), hits (rounds that strike it, upright or flipped, before it breaks: each counts one, wood penetration rules unchanged) and its colour. reach: metres from it you can flip it (Interact). noise: how far the flip and the break are heard. debris: pieces of broken wood left on the floor. maps: per map scene the placements: kind, at [x, z] on the floor, yaw in degrees (turns the upright prop; the board falls to the side facing away from the flipper). A placement that overlaps a wall is skipped with a warning. themes: on generated floors (DESIGN.md §5.3) each template's FlipTable / FlipCrate spot gets its cover with the theme's chance, the kind rolled by its weights (seeded by the floor and the spot): table and crate.",
   "kinds": {
     "table": {"name": "table", "upright": [1.6, 0.78, 0.9], "flipped": [-1, 0.95, 0.12], "hits": 14, "color": [0.55, 0.38, 0.22]},
     "crate": {"name": "crate", "upright": [0.75, 1.45, 0.75], "flipped": [1.45, 0.75, 0.75], "hits": 22, "color": [0.62, 0.5, 0.3]}
@@ -7,6 +7,14 @@
   "reach": 1.8,
   "noise": 14.0,
   "debris": 5,
+  "themes": {
+    "customs": {"chance": 0.8, "kinds": {"table": 1, "crate": 3}},
+    "foundry": {"chance": 0.85, "kinds": {"table": 1, "crate": 3}},
+    "pinewood": {"chance": 0.6, "kinds": {"crate": 1}},
+    "bayside": {"chance": 0.9, "kinds": {"table": 3, "crate": 1}},
+    "megamall": {"chance": 1.0, "kinds": {"table": 3, "crate": 1}},
+    "lab_zero": {"chance": 0.7, "kinds": {"table": 2, "crate": 1}}
+  },
   "maps": {
     "test_yard": [
       {"kind": "table", "at": [-6.3, 5.3], "yaw": 0},

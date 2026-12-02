@@ -24,7 +24,7 @@
   "banned": {
     "ids": [],
     "categories": ["key", "container", "ticket"],
-    "tags": ["quest", "keycard"],
+    "tags": ["quest", "keycard", "retired"],
     "min_penetration": 55
   }
 }

@@ -221,8 +221,8 @@ static func _intel_multiplier(key: String) -> float:
 	return clampf(float(built_value(INTELLIGENCE_CENTER, key, 1.0)), 0.01, 1.0)
 
 
-## Security's scouting tier (0: not built; 1: whether the map's boss is in, 2: and how many AI PMCs,
-## 3: and how many guards the boss has).
+## Security's scouting tier (0: not built; 1: each floor's boss and how far in its room is, 2: and how
+## many AI PMCs, 3: and how many guards the boss has): scout_floor().
 static func scouting() -> int:
 	return int(built_value(SECURITY, "scouting", 0))
 
@@ -232,48 +232,45 @@ static func practice() -> int:
 	return int(built_value(SHOOTING_RANGE, "practice", 0))
 
 
-## Security's scouting for a raid on `map_id` about to start (DESIGN.md §16.3): {} without Security, else
-## {"map", "tier", "boss" (true if the map's boss is in: rolled now with the boss's chance, and the
-## raid is then held to it: apply_scouting()), "guards" (tier 3, with the boss in: how many), "pmcs"
-## (tier 2+: AI PMCs on the map)}. A map without a boss has no "boss".
-static func scout(map_id: String, rng: RandomNumberGenerator) -> Dictionary:
+## Security's scouting of floor `floor_number` of the run seeded `run_seed` (DESIGN.md §5.3, §9): {} without
+## Security, else {"tier", "floor", "theme", "boss" (its full name), "doors" (how many doors from Start its
+## room is), and from tier 2 "pmcs" (AI PMCs on the floor), from tier 3 "guards" (the boss's guards) and
+## "guard_name"}. A floor is laid out from its seed, so the report is exact: the same plan the floor is
+## built from (`wanted`: the run's landmarks, which change nothing scouted).
+static func scout_floor(run_seed: int, floor_number: int, side := "pmc", wanted: Array = []) -> Dictionary:
+	if scouting() == 0 or floor_number < 1 or floor_number > FloorConfig.bottom():
+		return {}
+	return scout_plan(FloorGenerator.plan(run_seed, floor_number, side, wanted))
+
+
+## scout_floor()'s report for a floor already laid out (`plan`).
+static func scout_plan(plan: FloorPlan) -> Dictionary:
 	var tier := scouting()
 	if tier == 0:
 		return {}
-	var result := {"map": map_id, "tier": tier}
-	var boss := BossTable.for_place(map_id)
-	if not boss.is_empty():
-		result.boss = rng.randf() < BossTable.chance(boss)
-		if tier >= 3 and result.boss:
-			result.guards = rng.randi_range(int(boss.guards[0]), int(boss.guards[1]))
+	var floor_number := plan.floor_number
+	var boss := BossTable.for_place(plan.theme)
+	var result := {"tier": tier, "floor": floor_number, "theme": plan.theme, "boss": BossTable.full_name(boss),
+		"doors": int(plan.boss_room().get("distance", 0))}
 	if tier >= 2:
-		result.pmcs = PmcAi.budget(map_id)
+		result.pmcs = plan.rooms.filter(func(room: Dictionary) -> bool: return room.pmc_spawn).size()
+	if tier >= 3:
+		result.guards = int(plan.boss_room().get("guards", 0))
+		result.guard_name = BossTable.guard_plural(boss) if result.guards != 1 else str(boss.get("guard_name", "guard"))
 	return result
 
 
-## What the raid setup says about `scouting` (scout()), one line each.
-static func scouting_lines(scouting_result: Dictionary) -> Array[String]:
-	var lines: Array[String] = []
-	if scouting_result.is_empty():
-		return lines
-	var boss := BossTable.for_place(str(scouting_result.map))
-	if not scouting_result.has("boss"):
-		lines.append("Security: no boss on this map.")
-	elif scouting_result.boss:
-		lines.append("Security: %s is in this raid%s." % [BossTable.full_name(boss),
-			" with %d %s" % [int(scouting_result.guards), BossTable.guard_plural(boss)] if scouting_result.has("guards") else ""])
-	else:
-		lines.append("Security: %s isn't in this raid." % BossTable.full_name(boss))
-	if scouting_result.has("pmcs"):
-		lines.append("Security: %d AI PMCs on the map." % int(scouting_result.pmcs))
-	return lines
-
-
-## Holds the raid (GameState.raid) to what Security scouted: the boss in or not, its guards, the AI PMCs.
-static func apply_scouting(raid: Dictionary, scouting_result: Dictionary) -> void:
-	for key: String in ["boss", "guards", "pmcs"]:
-		if scouting_result.has(key) and scouting_result.get("map") == raid.get("map"):
-			raid[key] = scouting_result[key]
+## Security's report as one line: "Floor 3 · Foundry: Iron Matvei, the Furnace King, 4 doors in · 2 Stokers
+## · 1 AI PMC" ("" without Security).
+static func scouting_line(report: Dictionary) -> String:
+	if report.is_empty():
+		return ""
+	var parts: Array[String] = ["%s: %s, %d doors in" % [FloorRun.floor_text(int(report.floor)), str(report.boss), int(report.doors)]]
+	if report.has("guards"):
+		parts.append("%d %s" % [int(report.guards), str(report.guard_name)])
+	if report.has("pmcs"):
+		parts.append("%d AI PMC%s" % [int(report.pmcs), "" if int(report.pmcs) == 1 else "s"])
+	return "  ·  ".join(parts)
 
 
 ## The Shooting Range's practice session (DESIGN.md §9): a PMC raid on the Test Yard with a copy of your
@@ -476,7 +473,7 @@ static func gives(station: Dictionary, entry: Dictionary) -> Array[String]:
 		lines.append("Scav cooldown −%d%%, insurance −%d%%, returns −%d%%" % [roundi((1.0 - float(entry.scav_cooldown)) * 100.0),
 			roundi((1.0 - float(entry.insurance_price)) * 100.0), roundi((1.0 - float(entry.insurance_time)) * 100.0)])
 	if entry.has("scouting"):
-		lines.append(["", "Scouting: is the boss in", "Scouting: the boss and the AI PMCs", "Scouting: the boss, its guards and the AI PMCs"][int(entry.scouting)])
+		lines.append(["", "Scouting: each floor's boss and how far in", "Scouting: each floor's boss, how far in and its AI PMCs", "Scouting: each floor's boss, how far in, its guards and AI PMCs"][int(entry.scouting)])
 	if entry.has("practice"):
 		lines.append(["", "Practice: Scavs only", "Practice: AI PMCs too", "Practice: the boss too"][int(entry.practice)])
 	if entry.has("display_slots"):

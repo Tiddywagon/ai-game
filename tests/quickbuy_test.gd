@@ -396,7 +396,7 @@ func _dollars_and_room() -> void:
 
 ## Fills every free cell of the stash with keys.
 func _fill_stash() -> void:
-	while gs.stash.add(item("dorm_key")):
+	while gs.stash.add(item("foundry_office_key")):
 		pass
 
 
@@ -548,7 +548,7 @@ func _timing() -> void:
 	gs.stash.resize(Vector2i(10, 70))
 	for y in 66:
 		for x in 10:
-			gs.stash.place(item("bolts" if (x + y) % 2 == 0 else "dorm_key"), Vector2i(x, y), false)
+			gs.stash.place(item("bolts" if (x + y) % 2 == 0 else "foundry_office_key"), Vector2i(x, y), false)
 	var started := Time.get_ticks_usec()
 	var plan: Dictionary = quick.plan(card, gs.inventory, gs.stash)
 	var planned := (Time.get_ticks_usec() - started) / 1000.0
@@ -647,7 +647,7 @@ func _screen() -> void:
 	gs.stash.resize(Vector2i(10, 70))
 	for y in range(30, 66):
 		for x in 10:
-			gs.stash.place(item("dorm_key"), Vector2i(x, y), false)
+			gs.stash.place(item("foundry_office_key"), Vector2i(x, y), false)
 	var started := Time.get_ticks_usec()
 	plan = tab.open_dialog("workhorse")
 	var opened := (Time.get_ticks_usec() - started) / 1000.0

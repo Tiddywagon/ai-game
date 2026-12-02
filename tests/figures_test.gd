@@ -110,6 +110,7 @@ func _loader() -> void:
 		["a figure's set missing", func(c: Dictionary) -> void: c.sets.remove_at(4), "its set \"wildlife\" doesn't exist"],
 		["two sets with one id", func(c: Dictionary) -> void: c.sets[1].id = "raiders", "an id and a name of its own"],
 		["an unknown set key", func(c: Dictionary) -> void: c.sets[0]["colour"] = "red", "unknown key \"colour\""],
+		["a floor room that isn't one", func(c: Dictionary) -> void: c.sources.container.rooms = {"attic": 2}, "rooms must be"],
 		["an unknown source", func(c: Dictionary) -> void: c.sources["trees"] = {"chance": 0.1}, "source trees: isn't one of"],
 		["a chance above 1", func(c: Dictionary) -> void: c.sources.boss.chance = 1.5, "a chance is a number from 0 to 1"],
 		["a missing source", func(c: Dictionary) -> void: c.sources.erase("landmark"), "source landmark: missing"],
@@ -221,6 +222,17 @@ func _sources() -> void:
 	check(crates > 2000 * 0.33 and crates < 2000 * 0.47 and drawers > 2000 * 0.01 and drawers < 2000 * 0.045,
 		"an airdrop crate holds one 40%% of the time (%d), a drawer 2.5%% (%d)" % [crates, drawers])
 	check(finds, "containers hold Wildlife and Oddities figures")
+	# On the floors (plan E19d) the room multiplies a container's chance: a Secret room's ×3, a Locked,
+	# Treasure or Challenge room's ×2, any other room's ×1.
+	check(is_equal_approx(ft.container_chance("safe", "secret"), 0.09) and is_equal_approx(ft.container_chance("safe", "locked"), 0.06)
+		and is_equal_approx(ft.container_chance("safe", "combat"), 0.03) and is_equal_approx(ft.container_chance("safe"), 0.03),
+		"a safe's 3%% is 9%% in a Secret room, 6%% in a Locked one, 3%% elsewhere")
+	var in_secret := 0
+	for seed_value in 2000:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_value
+		in_secret += 1 if ft.roll_container("drawer", ft.stream(rng, "container"), "secret") else 0
+	check(in_secret > 2000 * 0.05 and in_secret < 2000 * 0.1, "a drawer in a Secret room holds one 7.5%% of the time (%d of 2000)" % in_secret)
 	var same := true
 	for seed_value in 50:
 		var a := RandomNumberGenerator.new()

@@ -160,7 +160,9 @@ func _landmark(room: Dictionary, node: FloorRoom) -> void:
 	label.text = str(PoiTable.find(plan.theme, id).get("name", id))
 	label.paint_size = 44
 	label.position = centre + Vector3(0, 0, 1.2)
+	label.visible = node.seen  # Shown once the room is seen (FloorRoom.reveal()).
 	_content.add_child(label)
+	node.poi_label = label
 
 
 ## The outer wall of cell `at` on `side`: along the edge, its ends meeting the walls round the corner,
@@ -249,9 +251,10 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 				_light(xform.origin)
 			"Prop":
 				_prop(xform, room.id, index)
-			"FlipTable", "FlipCrate":
-				flip_spots.append({"kind": "table" if kind == "FlipTable" else "crate", "at": [xform.origin.x, xform.origin.z],
-					"yaw": rad_to_deg(xform.basis.get_euler().y)})
+			"FlipTable", "FlipCrate":  # The theme's chance and kinds (flip_cover.json themes).
+				var flip := FlipCover.floor_kind(plan.theme, "table" if kind == "FlipTable" else "crate", seed_of(["flip", room.id, str(marker.name)]))
+				if flip != "":
+					flip_spots.append({"kind": flip, "at": [xform.origin.x, xform.origin.z], "yaw": rad_to_deg(xform.basis.get_euler().y)})
 			"Supply", "Chest":
 				if _loot_spot(room, node, str(marker.name), index, xform):
 					_spot(node, kind, xform.origin)

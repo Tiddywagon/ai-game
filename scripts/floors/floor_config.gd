@@ -20,6 +20,9 @@ const EXITS: Array[String] = ["stairs", "elevator"]
 const CONDITIONS: Array[String] = ["pay", "item", "power"]
 const COLORS: Array[String] = ["floor", "corridor", "wall", "accent", "light", "ambient", "background"]
 const CLIMATES: Array[String] = ["Temperate", "Hot", "Cold"]
+## A run's times of day and weathers (floors.json "conditions"), in VisionConfig's order.
+const TIMES: Array[String] = ["day", "dusk", "night"]
+const WEATHERS: Array[String] = ["clear", "fog", "rain"]
 const SCALING_RANGES: Array[String] = ["enemies", "loot_enemies", "boss_guards"]
 
 static var _data := {}
@@ -118,6 +121,30 @@ static func landmark_count(floor_number: int) -> int:
 	return roundi(lerpf(float(count[0]), float(count[1]), share))
 
 
+## A run's time of day and weather (DESIGN.md §5.3, §13.6): {"time": VisionConfig.TimeOfDay, "weather":
+## VisionConfig.Weather}, each rolled by its weight in floors.json "conditions" from `run_seed` alone, so
+## every floor of the run (and a RESUME) has the same.
+static func conditions(run_seed: int) -> Dictionary:
+	var table := PmcAi.dict(data().get("conditions"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([run_seed, "conditions"])
+	var time := _pick(rng, PmcAi.dict(table.get("time")), TIMES)
+	var weather := _pick(rng, PmcAi.dict(table.get("weather")), WEATHERS)
+	return {"time": TIMES.find(time), "weather": WEATHERS.find(weather)}
+
+
+static func _pick(rng: RandomNumberGenerator, weights: Dictionary, names: Array[String]) -> String:
+	var total := 0.0
+	for name in names:
+		total += maxf(float(weights.get(name, 0.0)), 0.0)
+	var roll := rng.randf() * total
+	for name in names:
+		roll -= maxf(float(weights.get(name, 0.0)), 0.0)
+		if roll < 0.0:
+			return name
+	return names[0]
+
+
 ## The depth scaling row for `floor` (the bottom's past it).
 static func scaling(floor_number: int) -> Dictionary:
 	var rows: Array = data().get("scaling", [])
@@ -184,6 +211,15 @@ static func problems_of(table: Dictionary) -> Array[String]:
 		var span: Variant = rooms.get(key)
 		if not span is Array or span.size() != 2 or int(span[0]) < 4 or int(span[1]) < int(span[0]):
 			found.append("floors.json: rooms.%s must be [min, max] with at least 4 rooms" % key)
+	var conditions := PmcAi.dict(table.get("conditions"))
+	for key: String in ["time", "weather"]:
+		var weights := PmcAi.dict(conditions.get(key))
+		var names: Array[String] = TIMES if key == "time" else WEATHERS
+		var total := 0.0
+		for name: Variant in weights:
+			total += float(weights[name]) if str(name) in names and float(weights[name]) >= 0.0 else -1000.0
+		if total <= 0.0:
+			found.append("floors.json: conditions.%s must weigh %s (0 or more, some above 0)" % [key, ", ".join(names)])
 	var landmark_count: Variant = PmcAi.dict(table.get("landmarks")).get("count")
 	if not landmark_count is Array or landmark_count.size() != 2 or int(landmark_count[0]) < 0 or int(landmark_count[1]) < int(landmark_count[0]):
 		found.append("floors.json: landmarks.count must be [floor 1, bottom floor], 0 or more, not falling")

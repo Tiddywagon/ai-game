@@ -28,7 +28,12 @@ const CHECK := 0.25
 var boss_spawn: BossSpawn
 var extract: ExtractZone
 var is_open := false
-var found := false
+## Seen its room: on the compass and the floor map, and its sign drawn (not before, through the fog).
+var found := false:
+	set(value):
+		found = value
+		if _sign:
+			_sign.visible = found
 
 var _check := 0.0
 var _seal: Node3D
@@ -152,6 +157,7 @@ func _build() -> void:
 	_sign.outline_size = 10
 	_sign.modulate = SEAL_COLOR
 	_sign.position = Vector3(0, SIZE.y + 1.4, 0)
+	_sign.visible = found
 	add_child(_sign)
 
 

@@ -197,14 +197,21 @@ static func place_landmarks(tree: SceneTree) -> Array[ItemInstance]:
 
 
 ## The chance a searched container of LootContainer id `container_id` holds a figure.
-static func container_chance(container_id: String) -> float:
+## On a generated floor, in a room of type `room` ("" off a floor), times the source's "rooms" multiplier
+## (a Secret room's ×3, a Locked, Treasure or Challenge room's ×2).
+static func container_chance(container_id: String, room := "") -> float:
 	var rule := source("container")
-	return clampf(float(rule.get("chances", {}).get(container_id, rule.get("chance", 0.0))), 0.0, 1.0)
+	var chance := float(rule.get("chances", {}).get(container_id, rule.get("chance", 0.0)))
+	var rooms: Variant = rule.get("rooms", {})
+	if room != "" and rooms is Dictionary:
+		chance *= float(rooms.get(room, 1.0))
+	return clampf(chance, 0.0, 1.0)
 
 
-## The figure a container of `container_id` holds this time, rolled with `rng` (null: none, mostly).
-static func roll_container(container_id: String, rng: RandomNumberGenerator) -> ItemInstance:
-	return _roll(container_chance(container_id), table(str(source("container").get("table", ""))), rng)
+## The figure a container of `container_id` holds this time (in a floor room of type `room`), rolled with
+## `rng` (null: none, mostly).
+static func roll_container(container_id: String, rng: RandomNumberGenerator, room := "") -> ItemInstance:
+	return _roll(container_chance(container_id, room), table(str(source("container").get("table", ""))), rng)
 
 
 ## The figure an AI body carries, rolled with `rng` (null: none, mostly): a Scav's from the scav_body
@@ -404,6 +411,9 @@ static func _source_problems() -> Array[String]:
 		for container_id: String in rule.get("chances", {}) if rule.get("chances", {}) is Dictionary else {}:
 			if not ResourceLoader.exists("res://data/loot_tables/containers/%s.tres" % container_id):
 				found.append("source %s: no container type %s" % [name, container_id])
+		var rooms: Variant = rule.get("rooms", {})
+		if not rooms is Dictionary or (rooms as Dictionary).keys().any(func(type: Variant) -> bool: return not str(type) in FloorConfig.ROOM_TYPES or float(rooms[type]) < 0.0):
+			found.append("source %s: rooms must be {floor room type: multiplier 0 or more}" % name)
 	return found
 
 

@@ -230,7 +230,7 @@
   {
     "id": "security",
     "name": "Security",
-    "description": "Cameras, a radio scanner and a map board. Scouting in the raid setup tells you about the raid before you go in.",
+    "description": "Cameras, a radio scanner and a map board. Scouting reports each floor as you reach it, and the next one at the stairs: its boss and how far in, then its AI PMCs, then the boss's guards.",
     "room": [0, 15, 5, 5],
     "levels": [
       {"level": 1, "roubles": 25000, "build_minutes": 5, "requires": [{"item": "nails", "count": 3}, {"item": "wires", "count": 2}, {"item": "light_bulb", "count": 2}], "scouting": 1},

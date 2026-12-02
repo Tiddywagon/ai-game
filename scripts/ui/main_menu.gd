@@ -136,8 +136,12 @@ func _load_profile() -> void:
 	_faction_picker.visible = not has_profile
 	_menu.visible = has_profile
 	_refresh_profile()
+	var notes := GameState.upgrade_notes.duplicate()
+	GameState.upgrade_notes.clear()
 	if has_profile and FloorRun.is_active() and GameState.raid.is_empty():
-		ask_resume()
+		ask_resume(notes)
+	elif has_profile and not notes.is_empty():
+		show_upgrade_notes(notes)
 	elif has_profile and GameState.menu_return == "hideout":
 		GameState.menu_return = ""
 		_open(HIDEOUT_SCENE, %HideoutButton)
@@ -247,15 +251,34 @@ func _on_screen_closed() -> void:
 	_return_focus.grab_focus()
 
 
-## The run the game closed on: RESUME or ABANDON (modal; Esc and the close button bring it back).
-func ask_resume() -> AcceptDialog:
+## What an older save's upgrade exchanged (GameState.upgrade_notes: the old maps' keys), once, in a dialog
+## that keeps the focus (OK closes it).
+func show_upgrade_notes(notes: Array) -> AcceptDialog:
+	var dialog := AcceptDialog.new()
+	dialog.name = "UpgradeNotes"
+	dialog.title = "Your save, on the floors"
+	dialog.dialog_text = "\n\n".join(notes)
+	dialog.dialog_autowrap = true
+	dialog.exclusive = true
+	dialog.min_size = Vector2i(640, 0)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	_menu.add_sibling(dialog)
+	dialog.popup_centered()
+	dialog.get_ok_button().grab_focus.call_deferred()
+	return dialog
+
+
+## The run the game closed on: RESUME or ABANDON (modal; Esc and the close button bring it back), with
+## `notes` (what an older save's upgrade exchanged) under it.
+func ask_resume(notes: Array = []) -> AcceptDialog:
 	if _resume_dialog:
 		return _resume_dialog
 	var run := GameState.run
 	_resume_dialog = AcceptDialog.new()
 	_resume_dialog.name = "ResumeDialog"
 	_resume_dialog.title = "Run cut short"
-	_resume_dialog.dialog_text = resume_text()
+	_resume_dialog.dialog_text = resume_text() + ("\n\n" + "\n".join(notes) if not notes.is_empty() else "")
 	_resume_dialog.ok_button_text = "RESUME"
 	_resume_dialog.dialog_close_on_escape = false
 	_resume_dialog.exclusive = true

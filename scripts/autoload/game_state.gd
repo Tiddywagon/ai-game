@@ -119,6 +119,9 @@ var scav_kit: Inventory = null
 ## cleared, kills, bosses, the floor-entry gear and tallies; {} when there is none. Saved: a run the game
 ## closed on is resumed or abandoned from the main menu.
 var run: Dictionary = {}
+## What the last save upgrade exchanged, said once by the main menu (SaveManager.NOTES_KEY: the old maps'
+## keys). Not saved.
+var upgrade_notes: Array[String] = []
 ## The raid being set up or played: {"map": map id, "side": "pmc" or "scav", "loadout": Inventory,
 ## "offset": seconds into the raid a Scav run joins (RaidSetup rolls it; ScavRuns)}. Not saved.
 var raid: Dictionary = {}
@@ -316,9 +319,10 @@ static func _counts(saved: Variant) -> Dictionary:
 ## old save had somewhere that's gone (SaveManager.LOOSE_KEY: headsets off helmets) go in the stash; one
 ## with no room waits in insurance_pending (due at once, marked Insurance.FROM_SAVE, no insurer),
 ## delivered when there's room. So does a figure the Collectors Shelf can't hold any more
-## (Figures.from_save()).
+## (Figures.from_save()). What a save upgrade exchanged is kept in upgrade_notes for the main menu.
 func from_dict(data: Dictionary) -> void:
 	data = SaveManager.upgrade(data)
+	upgrade_notes.assign(data.get(SaveManager.NOTES_KEY, []).map(func(line: Variant) -> String: return str(line)))
 	var profile: Dictionary = data.get("profile", {})
 	_reset(Faction.get(profile.get("faction", "NONE"), Faction.NONE))
 	xp = int(profile.get("xp", xp))

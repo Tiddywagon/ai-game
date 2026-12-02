@@ -39,6 +39,7 @@ func run() -> void:
 	_landmarks()
 	await _built()
 	await _budget()
+	await _fog_and_conditions()
 	_run_state()
 	await _extraction()
 	await _descent()
@@ -635,6 +636,96 @@ func _budget() -> void:
 	gs.raid = {}
 
 
+## The flippable cover a floor gets (plan E19d): each FlipTable / FlipCrate spot of its rooms' templates
+## with the theme's chance and kinds (flip_cover.json themes), as FloorBuilder rolls it: {"table", "crate"}.
+func _flip_cover(plan: RefCounted) -> Dictionary:
+	var flip: GDScript = load("res://scripts/world/flip_cover.gd")
+	var result := {"table": 0, "crate": 0, "spots": 0}
+	for room: Dictionary in plan.rooms:
+		for marker_name: String in library.entry_of(str(room.template)).get("marker_names", []):
+			var kind: String = load("res://scripts/floors/room_template.gd").marker_kind(marker_name)
+			if kind != "FlipTable" and kind != "FlipCrate":
+				continue
+			result.spots += 1
+			var got: String = flip.floor_kind(plan.theme, "table" if kind == "FlipTable" else "crate", plan.seed_of(["flip", room.id, marker_name]))
+			if got != "":
+				result[got] += 1
+	return result
+
+
+## What the fog of war hides until a room is found (plan E19d: the hidden exit's sign showed through it),
+## the run's time of day and weather, and the flippable cover by theme.
+func _fog_and_conditions() -> void:
+	section("Hidden until found; the run's time and weather; flippable cover by theme")
+	var run_seed := _seed_with("hidden", 4)
+	var made := await _build_level(run_seed, 4, false)
+	var level: Node = made.level
+	var hidden: Node = _zone_of(level, "hidden")
+	var secret: Node = null
+	for room: Node in level.rooms:
+		if room.extracts.has(hidden):
+			secret = room
+	var drawn := func(zone: Node) -> bool:
+		return zone.get_children().any(func(child: Node) -> bool: return child is VisualInstance3D and child.visible)
+	check(hidden != null and not hidden.found and not hidden.is_marked() and not drawn.call(hidden),
+		"before its Secret room is found, the hidden exit draws no ring and no sign (\"HIDDEN EXIT / OPEN\" can't show through the fog)")
+	var others: Array = level.rooms.filter(func(room: Node) -> bool: return not room.seen and not room.extracts.is_empty())
+	check(others.all(func(room: Node) -> bool: return room.extracts.all(func(zone: Node) -> bool: return not drawn.call(zone)))
+		and not level.builder.floor_exit._sign.visible, "nor does any extract or the sealed stairs' sign in a room not seen yet")
+	var unseen_landmarks: Array = level.rooms.filter(func(room: Node) -> bool: return room.poi != null and not room.seen)
+	check(unseen_landmarks.all(func(room: Node) -> bool: return not room.poi_label.visible), "a landmark's painted name waits for its room to be seen")
+	secret.reveal()
+	await frames(2)
+	check(hidden.found and hidden.is_marked() and drawn.call(hidden), "once the Secret room is revealed, its exit's ring and sign show")
+	for room: Node in unseen_landmarks:
+		room.reveal()
+	check(unseen_landmarks.all(func(room: Node) -> bool: return room.poi_label.visible), "and a landmark's name once its room is")
+	var conditions: Dictionary = config.conditions(run_seed)
+	var environment: Node = level.get_node("RaidEnvironment")
+	var vision: Node = root.get_node("VisionSystem")
+	check(environment.time_of_day == conditions.time and environment.weather == conditions.weather and vision.time_of_day == conditions.time
+		and vision.weather == conditions.weather, "the floor's time of day and weather are the run's (FloorConfig.conditions(seed))")
+	var hud_line: String = level.get_node("HUD").find_child("RaidInfo", true, false).text
+	check(vision.time_name(conditions.time).to_upper() in hud_line and vision.weather_name(conditions.weather).to_upper() in hud_line, "and the HUD says so: %s" % hud_line.replace("\n", " / "))
+	await _free_level(level)
+	var seen := {}
+	var times := {}
+	for each in range(1, 61):
+		var rolled: Dictionary = config.conditions(each)
+		seen["%d/%d" % [rolled.time, rolled.weather]] = true
+		times[rolled.time] = int(times.get(rolled.time, 0)) + 1
+		if config.conditions(each) != rolled:
+			seen["unstable"] = true
+	check(seen.size() >= 6 and times.size() == 3 and not seen.has("unstable"), "time and weather vary from run to run (%d of 9 pairs over 60 seeds) and a seed always rolls the same: RESUME keeps them" % seen.size())
+	# Flippable cover by theme: a seeded simulation over each theme's floors.
+	var rows := ["| Theme | Chance a spot gets one | Kinds | Flip spots a floor | Covers a floor (tables / crates) |", "|---|---|---|---|---|"]
+	var flip_data: Dictionary = load("res://scripts/world/flip_cover.gd").data()
+	var per_floor := {}
+	for theme: String in ["customs", "foundry", "pinewood", "bayside", "megamall", "lab_zero"]:
+		var floors: Array = config.theme_floors(theme)
+		var total := {"table": 0, "crate": 0, "spots": 0}
+		var count := 0
+		for each in range(1, 31):
+			for floor_number in range(int(floors[0]), int(floors[1]) + 1):
+				var got := _flip_cover(generator.plan(each, floor_number))
+				for key: String in total:
+					total[key] += int(got[key])
+				count += 1
+		var entry: Dictionary = flip_data.themes[theme]
+		per_floor[theme] = float(total.table + total.crate) / count
+		rows.append("| %s | %d%% | %s | %.1f | %.1f (%.1f / %.1f) |" % [config.theme_name(theme), roundi(float(entry.chance) * 100.0),
+			", ".join(entry.kinds.keys().map(func(kind: String) -> String: return "%s %s" % [kind, String.num(float(entry.kinds[kind]), 0)])),
+			float(total.spots) / count, per_floor[theme], float(total.table) / count, float(total.crate) / count])
+		if theme == "pinewood":
+			check(total.table == 0 and total.crate > 0, "Pinewood's cover is crates only (log stacks and ammo crates)")
+	print("\n".join(rows))
+	check(per_floor.values().all(func(each: float) -> bool: return each >= 1.0), "every theme averages at least one flippable cover a floor: %s" % [per_floor])
+	check(per_floor.megamall > per_floor.pinewood and per_floor.bayside > per_floor.pinewood, "the Megamall's food courts and Bayside's terraces have more than the Pinewood")
+	var out := FileAccess.open("user://flip_table.md", FileAccess.WRITE)
+	out.store_string("\n".join(rows) + "\n")
+	out.close()
+
+
 ## The descent's run on the profile (FloorRun, GameState.run) and its save.
 func _run_state() -> void:
 	section("The run on the profile (seed, floors, the floor-entry gear) and its save")
@@ -656,7 +747,7 @@ func _run_state() -> void:
 	var raid: Dictionary = run_script.begin("pmc", loadout, 4242)
 	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://savegame.json"))
 	var on_disk: Dictionary = saved.profile.get("run", {})
-	check(int(saved.version) == sm.SAVE_VERSION and sm.SAVE_VERSION == 24, "the save is version 24")
+	check(int(saved.version) == sm.SAVE_VERSION and sm.SAVE_VERSION == 25, "the save is version 25")
 	check(int(on_disk.get("seed", 0)) == 4242 and int(on_disk.get("floor", 0)) == 1 and str(on_disk.get("side", "")) == "pmc"
 		and on_disk.get("gear") == JSON.parse_string(JSON.stringify(loadout.to_dict())),
 		"READY saves the run's seed, side, first floor and gear before the floor is built")
@@ -942,9 +1033,20 @@ func _descent() -> void:
 	var arm: float = player.health.hp[3]
 	var xp: int = controller.xp
 	var seconds: float = controller.own_seconds()
+	gs.hideout["security"] = 3  # Security's scouting (E19d): the next floor at the stairs, each floor on arrival.
+	var hideout: GDScript = load("res://scripts/progression/hideout.gd")
+	var next_report: Dictionary = hideout.scout_floor(77, 2, "pmc", gs.run.get("landmarks", []))
+	var next_plan: RefCounted = generator.plan(77, 2, "pmc", gs.run.get("landmarks", []))
+	check(next_report.boss == "Sergeant Major Hollis Krane, the Drillmaster" and int(next_report.doors) == int(next_plan.boss_room().distance)
+		and int(next_report.guards) == int(next_plan.boss_room().guards) and int(next_report.pmcs) == next_plan.rooms.filter(func(r: Dictionary) -> bool: return r.pmc_spawn).size(),
+		"Security scouts floor 2 exactly: its boss, how far in, its guards and AI PMCs (%s)" % hideout.scouting_line(next_report))
+	gs.hideout["security"] = 1
+	check(not hideout.scout_floor(77, 2).has("guards") and not hideout.scout_floor(77, 2).has("pmcs"), "level 1 says only the boss and how far in")
+	gs.hideout["security"] = 3
 	exit.interact(player)
 	await frames(2)
 	var prompt: ConfirmationDialog = level.get_node_or_null("DescendPrompt")
+	check(prompt != null and ("Security: %s." % hideout.scouting_line(next_report)) in prompt.dialog_text, "the descend prompt carries the report: %s" % (prompt.dialog_text.replace("\n", " / ") if prompt else ""))
 	check(prompt != null and prompt.visible and "Descend to Floor 2?\nLoot quality rises, but so does danger." in prompt.dialog_text and paused,
 		"the open stairs ask first: \"Descend to Floor 2? Loot quality rises, but so does danger.\" (the raid paused)")
 	check(prompt != null and prompt.get_ok_button().has_focus() and prompt.exclusive, "a modal prompt, the focus on DESCEND")
@@ -972,6 +1074,14 @@ func _descent() -> void:
 	check(controller.xp == xp and controller.kill_list.size() == 1 and controller.own_seconds() >= seconds and is_equal_approx(player.health.hp[3], arm),
 		"and the run's experience, kills, time and your wounds")
 	check(below.pressure != null and below.pressure.seconds < 1.0 and below.pressure.state() == "", "the pressure starts over on the new floor")
+	await frames(2)
+	var report_hud: Node = below.get_node("HUD")
+	check(str(report_hud._poi_title.text) == "SECURITY REPORT" and hideout.scouting_line(next_report) in str(report_hud._poi_detail.text),
+		"arriving, Security reports the floor on the HUD: %s" % report_hud._poi_detail.text)
+	var conditions: Dictionary = config.conditions(77)
+	var environment: Node = below.get_node("RaidEnvironment")
+	check(environment.time_of_day == conditions.time and environment.weather == conditions.weather, "the run's time of day and weather carry down: the same on floor 2")
+	gs.hideout["security"] = 0
 	controller.xp += 600
 	var always: Node3D = _zone_of(below, "always")
 	await _stand(player, always, 7.4)

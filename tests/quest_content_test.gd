@@ -397,7 +397,7 @@ func _reputation(config: Dictionary) -> void:
 			if trader != "mole":
 				check(sums[trader][0] + cap >= need[3] - 0.0001 and sums[trader][1] + cap >= need[4] - 0.0001,
 					"%s, %s: %.2f before the LL3 quests and %.2f before the LL4 ones, + %.2f from barters, reach %.2f and %.2f" % [faction, trader, sums[trader][0], sums[trader][1], cap, need[3], need[4]])
-		print("  %s reputation from quests open today (before LL3 gates / before LL4 gates): %s" % [faction, ", ".join(text)])
+		print("  %s reputation from quests (before LL3 gates / before LL4 gates): %s" % [faction, ", ".join(text)])
 
 
 ## Each quick-buy card's task count can be met by the time its loyalty levels can (the quests open today

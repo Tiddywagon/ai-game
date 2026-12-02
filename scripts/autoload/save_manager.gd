@@ -110,7 +110,17 @@ const SAVE_PATH := "user://savegame.json"
 ## entry)}, {} with no run under way, saved before floor 1 is built and at every floor entry; and the
 ## lifetime stats "deepest_pmc", "deepest_scav" and "floors_cleared". Older saves get no run (they were
 ## never saved mid-raid) and those stats at 0 (_upgrade_to_v24()).
-const SAVE_VERSION := 24
+## Version 25 puts the content on the floors (DESIGN.md §5.3, plan E19d): the old fixed maps' keys and map
+## items are retired, so every one anywhere in an older save (the stash, your character, the secure
+## container, containers inside them at any depth, the run's floor-entry gear, the Scav kit, flea
+## listings, insurance returns) is exchanged (_upgrade_to_v25()): a key whose theme has locked rooms for
+## the tier key (RETIRED_V24), with as large a share of its uses as the old key had left (at least one),
+## plus roubles for any worth it had above the new key's; the others (the Customs Yard's dorm keys, the
+## Factory exit key, the map items) for their worth in roubles (its value times the share of uses left).
+## Explored points of interest move onto the themes' landmarks of the same id (MAP_THEMES_V24). What was
+## exchanged is said once on the main menu (NOTES_KEY, GameState.upgrade_notes). Daily and weekly tasks
+## saved on a map move onto its theme as they load (Operations._clean_task()).
+const SAVE_VERSION := 25
 ## Where upgrade() lists items an old save had somewhere that no longer exists (version 12: headsets
 ## taken off helmets), for GameState.from_dict() to put in the stash. Never saved.
 const LOOSE_KEY := "loose_items"
@@ -119,6 +129,20 @@ const TRADER_IDS_V8 := {"prapor": "bulat", "therapist": "vera", "skier": "zoya",
 	"mechanic": "tinker", "ragman": "stitch", "jaeger": "bulat"}
 ## The trader each faction's starting reputation went to before version 9 (old ids).
 const FACTION_TRADER_V8 := {"BEAR": "prapor", "USEC": "peacekeeper"}
+
+
+## The old fixed maps' keys and map items retired in version 25 and what each becomes: the tier key of
+## its theme's floors, or "" for its worth in roubles (_upgrade_to_v25()).
+const RETIRED_V24 := {"office_key": "foundry_office_key", "factory_lab_key": "foundry_office_key", "factory_exit_key": "",
+	"dorm_key": "", "marked_key": "", "lodge_key": "pinewood_cabin_key", "cellar_key": "pinewood_cabin_key",
+	"resort_west_key": "bayside_villa_key", "resort_east_key": "bayside_villa_key", "admin_office_key": "bayside_villa_key",
+	"keycard_red": "lab_keycard", "keycard_violet": "lab_keycard", "keycard_black": "lab_keycard", "factory_map": "", "test_yard_map": ""}
+## The old maps' floor themes (version 24 explored lists move onto them).
+const MAP_THEMES_V24 := {"test_yard": "customs", "customs_yard": "customs", "factory": "foundry", "woodland": "pinewood",
+	"shoreline": "bayside", "labs": "lab_zero"}
+## Where upgrade() lists what an old save had exchanged (version 25), for the main menu to say once
+## (GameState.upgrade_notes). Never saved.
+const NOTES_KEY := "upgrade_notes"
 
 
 ## The user folder's name before the game was renamed "How to Extract" (migrate_user_folder()).
@@ -206,7 +230,8 @@ func delete_save() -> void:
 ## Version 13 and older: Scav karma 0, no cooldown, no kit. Version 14: nothing to change (no custom
 ## quick-buy cards). Versions 15 to 22: nothing to change (no flea market, no hideout state, no figures, no
 ## tracked quests, no lifetime stats, no tasks, no skins, no lottery cards: blank). Version 23 and older:
-## no descent run, the floor stats at 0 (_upgrade_to_v24()).
+## no descent run, the floor stats at 0 (_upgrade_to_v24()). Version 24 and older: the retired keys and
+## map items exchanged, exploration moved onto the themes (_upgrade_to_v25()).
 ## Data with no version is taken as current.
 func upgrade(data: Dictionary) -> Dictionary:
 	var version := int(data.get("version", SAVE_VERSION))
@@ -223,8 +248,95 @@ func upgrade(data: Dictionary) -> Dictionary:
 		_upgrade_to_v14(result)
 	if version < 24:
 		_upgrade_to_v24(result)
+	if version < 25:
+		_upgrade_to_v25(result)
 	result.version = SAVE_VERSION
 	return result
+
+
+## Version 24 and older to version 25 (in place): every retired key and map item exchanged (RETIRED_V24),
+## the roubles credited, explored points of interest moved onto the themes' landmarks, and a line for
+## the main menu under NOTES_KEY when anything was exchanged.
+func _upgrade_to_v25(result: Dictionary) -> void:
+	var tally := {"keys": {}, "refunded": {}, "refund": 0}
+	_retire_items(result, tally)
+	var profile: Variant = result.get("profile")
+	if not profile is Dictionary:
+		return
+	profile.roubles = int(profile.get("roubles", 0)) + int(tally.refund)
+	if profile.get("explored") is Dictionary:
+		var moved := {}
+		for map_id: String in profile.explored:
+			var place := str(MAP_THEMES_V24.get(map_id, map_id))
+			for id: Variant in profile.explored[map_id]:
+				var list: Array = moved.get_or_add(place, [])
+				if not str(id) in list and not PoiTable.find(place, str(id)).is_empty():
+					list.append(str(id))
+			if PoiTable.maps().has(map_id):  # The practice yard and the Factory fixture keep their own too.
+				moved[map_id] = (profile.explored[map_id] as Array).duplicate()
+		profile.explored = moved
+	var parts: Array[String] = []
+	for id: String in tally.keys:
+		var count := int(tally.keys[id])
+		parts.append(("%d× %s" % [count, ItemDB.get_item(id).display_name]) if count > 1 else ItemDB.get_item(id).display_name)
+	if not parts.is_empty() or int(tally.refund) > 0:
+		var line := "The fixed maps are gone, and their keys with them."
+		if not parts.is_empty():
+			line += " Your old keys became the floors' keys: %s." % ", ".join(parts)
+		if int(tally.refund) > 0:
+			line += " %s for the rest (%d old keys and maps)." % [UiFormat.money(int(tally.refund)), int(tally.refunded.values().reduce(func(sum: int, n: int) -> int: return sum + n, 0))]
+		result[NOTES_KEY] = [line]
+
+
+## Finds every retired item (RETIRED_V24) in `value` (a save's dictionaries and lists, at any depth) and
+## exchanges it (_retire()): one that becomes roubles is taken out of its list (or its slot emptied).
+func _retire_items(value: Variant, tally: Dictionary) -> void:
+	if value is Array:
+		for i in range(value.size() - 1, -1, -1):
+			var entry: Variant = value[i]
+			if entry is Dictionary and RETIRED_V24.has(str(entry.get("id", ""))):
+				if _retire(entry, tally):
+					value.remove_at(i)
+			else:
+				_retire_items(entry, tally)
+	elif value is Dictionary:
+		for key: Variant in value.keys():
+			var entry: Variant = value[key]
+			if entry is Dictionary and RETIRED_V24.has(str(entry.get("id", ""))):
+				if _retire(entry, tally):
+					value[key] = null
+			else:
+				_retire_items(entry, tally)
+
+
+## Exchanges the retired item `entry` (an item's saved dictionary): into its tier key, in place, with the
+## old key's share of uses (at least one) and roubles for any worth above the new key's; or, with no
+## tier key, for its worth in roubles (true: take it out). The worth is its value times its share of
+## uses left (times its count).
+func _retire(entry: Dictionary, tally: Dictionary) -> bool:
+	var old_id := str(entry.id)
+	var old: ItemData = ItemDB.get_item(old_id) if ItemDB.has_item(old_id) else null
+	var count := maxi(int(entry.get("count", 1)), 1)
+	var share := 1.0
+	if old and old.category == ItemData.Category.KEY:
+		var old_max := maxf(float(Keys.max_uses(old)), 1.0)
+		share = clampf(float(entry.get("charges", old_max)) / old_max, 0.0, 1.0)
+	var worth := float(old.base_value if old else 0) * share * count
+	var new_id := str(RETIRED_V24[old_id])
+	if new_id == "" or not ItemDB.has_item(new_id):
+		tally.refund = int(tally.refund) + roundi(worth)
+		tally.refunded[old_id] = int(tally.refunded.get(old_id, 0)) + count
+		return true
+	var data := ItemDB.get_item(new_id)
+	var new_max := maxi(Keys.max_uses(data), 1)
+	var left := clampi(ceili(new_max * share), 1, new_max)
+	entry.id = new_id
+	entry.erase("charges")
+	if left < new_max:
+		entry.charges = float(left)
+	tally.refund = int(tally.refund) + maxi(roundi(worth - float(data.base_value) * left / new_max), 0)
+	tally.keys[new_id] = int(tally.keys.get(new_id, 0)) + 1
+	return false
 
 
 ## Version 23 and older to version 24 (in place): no descent under way, and the floor stats at 0.

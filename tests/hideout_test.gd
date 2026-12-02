@@ -4,7 +4,7 @@ extends "res://tests/test_base.gd"
 ## 16) with their levels kept; handing items over; builds and crafts in real time, also while the game is
 ## closed (a save loaded later); generator fuel and power (half-speed crafts, the fuel running out while
 ## closed); the Bitcoin Farm, the Water Collector, the Gym, the Intelligence Center (Scav cooldown,
-## insurance price and return time), Security's scouting, the Shooting Range's practice raid; cosmetics;
+## insurance price and return time), Security's scouting of the floors, the Shooting Range's practice raid; cosmetics;
 ## the needed-for icon and its hover text; the HIDEOUT screen through its buttons (headless); and
 ## DESIGN.md §9's table of every level, generated from the data.
 
@@ -440,38 +440,28 @@ func _intelligence() -> void:
 	gs.insurance_pending.clear()
 
 
+## Security on the floors (plan E19d): each floor's report from the same plan the floor is built from,
+## more by the station's level.
 func _security() -> void:
-	section("Security: scouting")
+	section("Security: scouting the floors")
 	_profile()
-	var rng := RandomNumberGenerator.new()
-	check(hideout.scout("test_yard", rng).is_empty(), "no Security, no scouting")
+	check(hideout.scout_floor(9, 3).is_empty() and hideout.scouting_line(hideout.scout_floor(9, 3)) == "", "no Security, no scouting")
 	_built("security")
-	var found_in := false
-	var found_out := false
-	for i in 40:
-		rng.seed = i
-		var scouted: Dictionary = hideout.scout("test_yard", rng)
-		found_in = found_in or scouted.boss
-		found_out = found_out or not scouted.boss
-		if i == 0:
-			check(not scouted.has("pmcs") and not scouted.has("guards"), "level 1 says only whether the boss is in")
-	check(found_in and found_out, "the boss is in some raids and not in others")
+	var plan: RefCounted = load("res://scripts/floors/floor_generator.gd").plan(9, 3)
+	var first: Dictionary = hideout.scout_floor(9, 3)
+	check(first.boss == "Iron Matvei, the Furnace King" and int(first.doors) == int(plan.boss_room().distance) and first.theme == "foundry"
+		and not first.has("pmcs") and not first.has("guards"), "level 1: the floor's boss and how many doors in its room is (%s)" % hideout.scouting_line(first))
+	gs.hideout.security = 2
+	check(int(hideout.scout_floor(9, 3).pmcs) == plan.rooms.filter(func(room: Dictionary) -> bool: return room.pmc_spawn).size()
+		and not hideout.scout_floor(9, 3).has("guards"), "level 2: and its AI PMCs")
 	gs.hideout.security = 3
-	var scouted := {}
-	for i in 40:
-		rng.seed = i
-		scouted = hideout.scout("test_yard", rng)
-		if scouted.boss:
-			break
-	check(scouted.boss and scouted.has("guards") and scouted.has("pmcs"), "level 3: the guards and the AI PMCs too")
-	var lines: Array = hideout.scouting_lines(scouted)
-	check(lines.size() == 2 and "is in this raid with %d" % scouted.guards in lines[0] and "AI PMCs" in lines[1], "the raid setup says so (%s)" % str(lines))
-	var raid := {"map": "test_yard", "side": "pmc"}
-	hideout.apply_scouting(raid, scouted)
-	check(raid.boss == true and raid.guards == scouted.guards and raid.pmcs == scouted.pmcs, "and the raid is held to it")
-	var other := {"map": "factory", "side": "pmc"}
-	hideout.apply_scouting(other, scouted)
-	check(not other.has("boss"), "scouting for one map never holds another")
+	var full: Dictionary = hideout.scout_floor(9, 3)
+	check(int(full.guards) == int(plan.boss_room().guards), "level 3: and the boss's guards, exactly the floor's (%d)" % int(full.guards))
+	var line: String = hideout.scouting_line(full)
+	check(line.begins_with("Floor 3 · Foundry: Iron Matvei, the Furnace King, %d doors in" % int(full.doors)) and ("%d Stoker" % int(full.guards)) in line
+		and "AI PMC" in line, "one line: %s" % line)
+	check(hideout.scout_floor(9, 3) == full, "the same seed and floor always scout the same")
+	check(hideout.scout_floor(9, 13).is_empty(), "nothing below the bottom floor")
 
 
 func _shooting_range() -> void:

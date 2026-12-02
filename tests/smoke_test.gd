@@ -19,6 +19,7 @@ func run() -> void:
 	_new_profiles()
 	_round_trip()
 	_upgrade()
+	_upgrade_keys()
 	_bad_files()
 	_old_user_folder()
 
@@ -90,7 +91,7 @@ func _new_profiles() -> void:
 
 func _round_trip() -> void:
 	section("Save and load")
-	check(sm.SAVE_VERSION == 24, "SAVE_VERSION is 24")
+	check(sm.SAVE_VERSION == 25, "SAVE_VERSION is 25")
 	# The hideout's clock is brought up to now when a save loads (HideoutWork.update()): on the real clock a
 	# second ticking over between saving and loading made the round trip differ. The suite's own clock:
 	var work: GDScript = load("res://scripts/progression/hideout_work.gd")
@@ -121,7 +122,7 @@ func _round_trip() -> void:
 	gs.dollars = 321
 	gs.scav_karma = 1.5
 	load("res://scripts/progression/trading.gd").update_all_loyalty()  # Mole's level follows the karma.
-	gs.explore("test_yard", "somewhere")
+	gs.explore("customs", "signal_hut")
 	gs.set_hotkey(0, "splint")
 	gs.auto_equip = {"budget": 150000, "protect_legendary": true}
 
@@ -160,7 +161,7 @@ func _upgrade() -> void:
 	var original := _text(old)
 	var result: Dictionary = sm.upgrade(old)
 	check(_text(old) == original and int(old.version) == 8, "upgrade() leaves the original untouched")
-	check(int(result.version) == 24, "the result is version 24")
+	check(int(result.version) == 25, "the result is version 25")
 	var loyalty: Dictionary = result.profile.trader_loyalty
 	var ids: Array = loyalty.keys()
 	ids.sort()
@@ -181,6 +182,58 @@ func _upgrade() -> void:
 		and gs.stash.items[0].insurer == "bulat", "its stash is 10x30 with the insured gun in it")
 	check(gs.trader_loyalty.size() == 7 and gs.trader_loyalty.bulat.spent == 1500 and gs.insurer == "vera",
 		"all seven traders, Bulat's spending and the insurer are loaded")
+
+
+## Version 25 (plan E19d): the fixed maps' keys and map items are retired; a version 24 save's (in the
+## stash, the secure container, a backpack in the stash, the run's floor-entry gear) are exchanged for the
+## tier keys or roubles, said once on the main menu; exploration moves onto the themes.
+func _upgrade_keys() -> void:
+	section("Upgrade from version 24: the old maps' keys")
+	fresh_profile(0)
+	gs.stash.add(item("ak_74n"))
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(gs.to_dict()))
+	saved.version = 24
+	var roubles := int(saved.profile.roubles)
+	var worn := {"id": "office_key", "count": 1, "x": 3, "y": 3, "rotated": false, "fir": true, "charges": 10.0}
+	saved.stash.append(worn)  # 10 of its 25 uses left.
+	saved.stash.append({"id": "keycard_black", "count": 1, "x": 5, "y": 3, "rotated": false, "fir": false})
+	saved.stash.append({"id": "dorm_key", "count": 1, "x": 6, "y": 3, "rotated": false, "fir": false})
+	saved.stash.append({"id": "factory_map", "count": 1, "x": 7, "y": 3, "rotated": false, "fir": false})
+	saved.stash.append({"id": "tourist_pack", "count": 1, "x": 0, "y": 8, "rotated": false, "fir": false,
+		"contents": [{"id": "lodge_key", "count": 1, "x": 0, "y": 0, "rotated": false, "fir": false}]})
+	var secure: Dictionary = saved.profile.inventory.equipment.secure
+	secure.contents = [{"id": "resort_east_key", "count": 1, "x": 0, "y": 0, "rotated": false, "fir": true}]
+	saved.profile.run = {"seed": 5, "side": "pmc", "start": 1, "floor": 2, "deepest": 2, "cleared": 1, "kills": 0, "bosses": 0, "carry": {},
+		"gear": {"equipment": {}, "pockets": [{"id": "keycard_red", "count": 1, "x": 0, "y": 0, "rotated": false, "fir": false}]}}
+	saved.profile.explored = {"test_yard": ["signal_hut", "somewhere"], "factory": ["main_hall"], "woodland": ["sawmill"], "customs_yard": ["dorms"]}
+	var result: Dictionary = sm.upgrade(saved)
+	var ids: Array = result.stash.map(func(entry: Dictionary) -> String: return str(entry.id))
+	var office: Dictionary = result.stash.filter(func(entry: Dictionary) -> bool: return entry.x == 3 and entry.y == 3)[0]
+	check(not ids.has("office_key") and office.id == "foundry_office_key" and is_equal_approx(float(office.charges), 2.0) and office.fir,
+		"the worn Factory office key (10 of 25 uses) is a Foundry office key with 2 of 4 uses, still found in raid")
+	check(ids.has("lab_keycard") and not ids.has("keycard_black") and not ids.has("dorm_key") and not ids.has("factory_map"),
+		"the black keycard is a Lab Zero keycard; the dorm key and the map are gone (%s)" % [ids])
+	var pack: Dictionary = result.stash.filter(func(entry: Dictionary) -> bool: return entry.id == "tourist_pack")[0]
+	check(pack.contents[0].id == "pinewood_cabin_key" and result.profile.inventory.equipment.secure.contents[0].id == "bayside_villa_key",
+		"keys inside a backpack and the secure container are exchanged too")
+	check(result.profile.run.gear.pockets[0].id == "lab_keycard", "and in the run's floor-entry gear")
+	# The refund: the black keycard's 950,000 less the Lab Zero keycard's 350,000, the dorm key's 20,000 and the map's 9,000, the
+	# office key's 18,000 (10 of 25) less half a Foundry key's 20,000 (nothing), the lodge key's 65,000 less 60,000, the red keycard's
+	# 420,000 less 350,000 (the resort key's 80,000 is under the villa key's 110,000: nothing).
+	check(int(result.profile.roubles) == roubles + 600000 + 20000 + 9000 + 5000 + 70000, "a fair refund in roubles: %d" % (int(result.profile.roubles) - roubles))
+	check(result.get(sm.NOTES_KEY, []).size() == 1 and "Foundry office key" in str(result[sm.NOTES_KEY][0]) and "RUB 704,000" in str(result[sm.NOTES_KEY][0]),
+		"a note says what was exchanged: %s" % [result.get(sm.NOTES_KEY, [])])
+	check(result.profile.explored.customs == ["signal_hut", "dorms"] and result.profile.explored.foundry == ["main_hall"]
+		and result.profile.explored.pinewood == ["sawmill"] and result.profile.explored.test_yard == ["signal_hut", "somewhere"],
+		"exploration moves onto the themes' landmarks: %s" % [result.profile.explored])
+	gs.from_dict(saved)
+	check(gs.upgrade_notes.size() == 1 and gs.stash.count_of("foundry_office_key") == 1 and gs.stash.count_of("lab_keycard") == 1
+		and gs.explored_count("customs") == 2, "from_dict() loads it: the keys, the note for the main menu, the exploration")
+	var clean: Dictionary = JSON.parse_string(JSON.stringify(gs.to_dict()))
+	check(not JSON.stringify(clean).contains("\"office_key\"") and not JSON.stringify(clean).contains("keycard_black"), "nothing retired is left in the profile")
+	gs.from_dict(clean)
+	check(gs.upgrade_notes.is_empty(), "a current save has nothing to say")
+	gs.run = {}
 
 
 func _old_user_folder() -> void:

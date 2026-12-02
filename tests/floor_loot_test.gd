@@ -146,7 +146,8 @@ func _bias() -> void:
 			if other != theme:
 				others += _share(rolled[other], bias) / (themes.size() - 1)
 		shares[theme] = "%.0f%% vs %.0f%%" % [own * 100.0, others * 100.0]
-		check(own > others * 1.5, "%s floors favour their item groups: %s of loose loot against %s elsewhere" % [theme, shares[theme].get_slice(" vs ", 0), shares[theme].get_slice(" vs ", 1)])
+		# 1.4: Lab Zero's groups (stims, intel, top-tier gear) are common everywhere, and the retired keycards (E19d) were intel too.
+		check(own > others * 1.4, "%s floors favour their item groups: %s of loose loot against %s elsewhere" % [theme, shares[theme].get_slice(" vs ", 0), shares[theme].get_slice(" vs ", 1)])
 	var customs: Array = floor_loot.theme_bias("customs")
 	check(customs.any(func(e: Dictionary) -> bool: return "ammo" in e.get("categories", []) and "Household" in e.get("groups", [])),
 		"Customs favours starter barter goods and ammo")

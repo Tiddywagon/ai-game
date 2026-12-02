@@ -16,6 +16,7 @@
     "Materials": "Fabrics, resin and ceramics for gear upgrades. Crates"
   },
   "tags": {
+    "retired": "Retired with the fixed maps: found nowhere, exchanged in older saves",
     "metal": "Made of metal",
     "building": "Construction and repair",
     "adhesive": "Glues and tapes",
