@@ -9,7 +9,9 @@ extends RefCounted
 ## you cleared before this one, "kills" and "bosses": the run's kills and boss kills before this floor,
 ## "gear": what you carried as you entered this floor (Inventory.to_dict(), with the in-raid found-in-raid
 ## marks), "carry": the run's tallies at that moment (RaidController.carry_out(): experience, the kill
-## list, karma, quest progress, skills, lifetime-stat counts, your health)}.
+## list, karma, quest progress, skills, lifetime-stat counts, your health), "landmarks": the landmark ids
+## your quests and tasks needed when the run began (QuestLog.wanted_landmarks(); a PMC run's), which
+## every floor of the run names first (FloorGenerator.plan())}.
 ##
 ## The seed is saved before floor 1 is built (begin()) and the profile saves at every floor entry
 ## (enter_floor()), so a crash or a closed game can't re-roll a floor: the next start offers RESUME (that
@@ -42,7 +44,7 @@ static func start_floor(side: String, run_seed: int) -> int:
 static func begin(side: String, loadout: Inventory, run_seed: int) -> Dictionary:
 	var first := start_floor(side, run_seed)
 	GameState.run = {"seed": run_seed, "side": side, "start": first, "floor": first, "deepest": first, "cleared": 0, "kills": 0,
-		"bosses": 0, "gear": loadout.to_dict(), "carry": {}}
+		"bosses": 0, "gear": loadout.to_dict(), "carry": {}, "landmarks": QuestLog.wanted_landmarks() if side == "pmc" else []}
 	SaveManager.save_game()
 	GameState.raid = raid(loadout)
 	return GameState.raid

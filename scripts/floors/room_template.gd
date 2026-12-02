@@ -33,6 +33,10 @@ const MARKERS: Array[String] = ["Spawn", "Enemy", "Container", "Loose", "Light",
 ## door can go on every outer edge.
 @export var sockets: PackedStringArray = PackedStringArray()
 @export var display_name := "Room"
+## The landmarks this room is built as (DESIGN.md §5.3: ids of its theme's landmarks in pois.json): when
+## the generator puts this template in a room of a type the landmark can name, the room is that landmark
+## (one of them), before the floor's other landmarks are handed out. Not on an L-shaped template.
+@export var landmarks: PackedStringArray = PackedStringArray()
 
 
 ## The footprint's cells.
@@ -112,6 +116,8 @@ func problems() -> Array[String]:
 		for marker: String in needs.get(type, []):
 			if markers(marker).is_empty():
 				found.append("%s: a %s room needs a %s marker" % [label, type, marker])
+	if not landmarks.is_empty() and shape == "L":
+		found.append("%s: an L-shaped room can't be a landmark" % label)
 	for type in ["secret", "locked"]:
 		if type in types and shape != "1x1":
 			found.append("%s: %s rooms are 1x1 (one door)" % [label, type])

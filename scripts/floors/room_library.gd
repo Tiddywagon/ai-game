@@ -4,7 +4,7 @@ extends RefCounted
 ## found by scanning the folders the first time they're needed (a new template is a new file, no code).
 ## A theme's pool is its own folder's templates and the common ones. Each is read once into an entry:
 ## {"path", "name", "theme" (its folder), "shape", "cells", "types", "weight", "sockets" (the edges a door
-## can go on, "x,y,side"), "markers" ({kind: count}), "marker_names" (every marker's name in scene order,
+## can go on, "x,y,side"), "landmarks" (the landmark ids it's built as), "markers" ({kind: count}), "marker_names" (every marker's name in scene order,
 ## as FloorBuilder meets them: FloorLoot.spots() reads a floor's loot spots from them)}.
 
 const ROOT := "res://rooms"
@@ -93,7 +93,8 @@ static func read(path: String, theme: String) -> Dictionary:
 		names.append(str(child.name))
 	var entry := {"path": path, "name": path.get_file().get_basename(), "theme": theme, "shape": room.shape,
 		"cells": room.cells(), "types": room.types, "weight": room.weight, "sockets": room.socket_edges(),
-		"markers": markers, "marker_names": names, "display_name": room.display_name, "problems": room.problems()}
+		"markers": markers, "marker_names": names, "display_name": room.display_name, "landmarks": Array(room.landmarks),
+		"problems": room.problems()}
 	room.free()
 	return entry
 
@@ -107,6 +108,13 @@ static func problems() -> Array[String]:
 	for entry in all():
 		for problem: String in entry.problems:
 			found.append("%s/%s" % [entry.theme, problem])
+		for id: String in entry.get("landmarks", []):
+			var theme := PoiTable.theme_of(id)
+			var landmark := PoiTable.find(theme, id)
+			if landmark.is_empty() or (entry.theme != COMMON and theme != entry.theme):
+				found.append("%s/%s: landmark %s isn't one of its theme's (pois.json themes)" % [entry.theme, entry.name, id])
+			elif not PoiTable.landmark_rooms(landmark).any(func(type: Variant) -> bool: return str(type) in entry.types):
+				found.append("%s/%s: it serves no room type landmark %s can name" % [entry.theme, entry.name, id])
 	var shapes := PmcAi.dict(FloorConfig.data().get("shapes"))
 	for theme: String in PmcAi.dict(FloorConfig.data().get("themes")):
 		var pool := for_theme(theme)

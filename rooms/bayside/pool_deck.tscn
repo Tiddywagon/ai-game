@@ -9,6 +9,7 @@ shape = "2x1"
 types = PackedStringArray("combat", "loot")
 weight = 1
 display_name = "Pool deck"
+landmarks = PackedStringArray("pier")
 
 [node name="PoolN" type="StaticBody3D" parent="."]
 position = Vector3(6, 0.3, -2.4)

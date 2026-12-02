@@ -9,6 +9,7 @@ shape = "1x1"
 types = PackedStringArray("loot", "combat", "supply")
 weight = 1
 display_name = "Hunters' camp"
+landmarks = PackedStringArray("scav_camp")
 
 [node name="Tent" type="StaticBody3D" parent="."]
 position = Vector3(-3.2, 0.8, -3.2)

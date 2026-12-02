@@ -199,13 +199,13 @@ func explore(map_id: String, poi_id: String) -> bool:
 
 ## How many of `map_id`'s points of interest you've explored (that still exist).
 func explored_count(map_id: String) -> int:
-	var ids := PoiTable.for_map(map_id).map(func(entry: Dictionary) -> String: return str(entry.get("id", "")))
+	var ids := PoiTable.for_place(map_id).map(func(entry: Dictionary) -> String: return str(entry.get("id", "")))
 	return explored.get(map_id, []).filter(func(id: String) -> bool: return id in ids).size()
 
 
 ## Share (0-1) of `map_id`'s points of interest you've explored.
 func exploration(map_id: String) -> float:
-	var total := PoiTable.for_map(map_id).size()
+	var total := PoiTable.for_place(map_id).size()
 	return float(explored_count(map_id)) / total if total > 0 else 0.0
 
 

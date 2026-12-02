@@ -464,6 +464,18 @@ static func add_progress(quest: Dictionary, index: int, amount: int) -> int:
 	return int(saved[index]) - before
 
 
+## The landmark ids (pois.json themes) your open quests' and tasks' visit, place and mark objectives
+## still need, each once in quest order: a descent's floors name these rooms first (FloorRun.begin()).
+static func wanted_landmarks() -> Array:
+	var result := []
+	for quest in tracking():
+		for i in quest.objectives.size():
+			var id := str(quest.objectives[i].get("landmark", ""))
+			if objective_type(quest, i) in LOCATION_TYPES and id != "" and not id in result and progress(quest, i) < objective_count(quest, i):
+				result.append(id)
+	return result
+
+
 ## The active quests you can see.
 static func active() -> Array[Dictionary]:
 	return shown().filter(func(quest: Dictionary) -> bool: return state(quest) == "active")
@@ -931,8 +943,8 @@ static func _objective_problems(where: String, quest: Dictionary, index: int) ->
 	var map_id := str(entry.get("map", ""))
 	if (map_id != "" or type in ["explore", "visit", "place", "mark"]) and MapInfo.find(map_id) == null:
 		found.append("%s: map %s doesn't exist" % [where, map_id])
-	if type == "explore" and MapInfo.find(map_id) != null and int(entry.get("count", 1)) > PoiTable.for_map(map_id).size():
-		found.append("%s: %d points to explore on %s, which has %d" % [where, int(entry.get("count", 1)), map_id, PoiTable.for_map(map_id).size()])
+	if type == "explore" and MapInfo.find(map_id) != null and int(entry.get("count", 1)) > PoiTable.for_place(map_id).size():
+		found.append("%s: %d points to explore on %s, which has %d" % [where, int(entry.get("count", 1)), map_id, PoiTable.for_place(map_id).size()])
 	if type in LOCATION_TYPES and MapInfo.find(map_id) != null:
 		if entry.has("poi") == entry.has("spot"):
 			found.append("%s: a %s objective needs a poi or a spot (one of them)" % [where, type])

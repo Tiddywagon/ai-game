@@ -189,9 +189,9 @@ func boss_text() -> String:
 func poi_text() -> String:
 	var raid := get_tree().get_first_node_in_group("raid_controller") as RaidController
 	var lines := PackedStringArray()
-	var map_key := raid.map_key() if raid else ""
+	var map_key := raid.place() if raid else ""
 	lines.append("POINTS OF INTEREST  (F12)  ·  %s explored %d / %d (%d%%)  ·  this raid: %s" % [map_key, GameState.explored_count(map_key),
-		PoiTable.for_map(map_key).size(), roundi(GameState.exploration(map_key) * 100.0),
+		PoiTable.for_place(map_key).size(), roundi(GameState.exploration(map_key) * 100.0),
 		", ".join(raid.visited_pois) if raid and not raid.visited_pois.is_empty() else "none yet"])
 	var events := get_tree().get_first_node_in_group("raid_events") as RaidEvents
 	if events:

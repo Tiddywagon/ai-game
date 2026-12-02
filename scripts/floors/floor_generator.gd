@@ -15,14 +15,18 @@ extends RefCounted
 ## or has a door to it. Each room takes a template from its theme's pool (RoomLibrary) that serves its
 ## type, has its footprint and a socket on every edge it has a door on. A layout that breaks a rule is
 ## thrown away and laid out again from the next sub-seed (FloorPlan.attempts).
-## Its own streams: the layout, the room types and templates ("layout"), and the enemies and AI PMC
-## starts ("spawns"); a container's loot is seeded by the builder from (seed, floor, room, marker).
+## Then the landmarks (DESIGN.md §5.3): some rooms are named after the theme's landmarks (pois.json
+## themes), the ones `wanted` (your quests' places) first: _place_landmarks().
+## Its own streams: the layout, the room types and templates ("layout"), the enemies and AI PMC starts
+## ("spawns") and the landmarks ("landmarks"); a container's loot is seeded by the builder from (seed,
+## floor, room, marker).
 
 const ATTEMPTS := 24
 
 
-## The floor `floor_number` of the run seeded `run_seed`, as `side` ("pmc" or "scav").
-static func plan(run_seed: int, floor_number: int, side := "pmc") -> FloorPlan:
+## The floor `floor_number` of the run seeded `run_seed`, as `side` ("pmc" or "scav"). `wanted`: landmark
+## ids your quests need (GameState.run "landmarks": QuestLog.wanted_landmarks()), named first.
+static func plan(run_seed: int, floor_number: int, side := "pmc", wanted: Array = []) -> FloorPlan:
 	var started := Time.get_ticks_usec()
 	var result: FloorPlan = null
 	for attempt in ATTEMPTS:
@@ -32,6 +36,7 @@ static func plan(run_seed: int, floor_number: int, side := "pmc") -> FloorPlan:
 	if result == null:
 		push_error("FloorGenerator: no layout kept every rule for seed %d floor %d" % [run_seed, floor_number])
 		result = _attempt(run_seed, floor_number, side, ATTEMPTS, false)
+	_place_landmarks(result, wanted)
 	result.plan_usec = Time.get_ticks_usec() - started
 	return result
 
@@ -167,7 +172,8 @@ static func _room(type: String, shape: String, origin: Vector2i) -> Dictionary:
 	for cell: Vector2i in FloorConfig.SHAPES[shape]:
 		cells.append(cell + origin)
 	return {"type": type, "shape": shape, "origin": origin, "cells": cells, "template": "", "template_name": "",
-		"distance": 0, "enemies": 0, "guards": 0, "extract": "", "condition": {}, "power_switch": false, "pmc_spawn": false}
+		"distance": 0, "enemies": 0, "guards": 0, "extract": "", "condition": {}, "power_switch": false, "pmc_spawn": false,
+		"landmark": ""}
 
 
 ## Puts a `shape` room of `type` against a free edge of one of `parents`, with a door of `kind` (`key`)
@@ -339,6 +345,57 @@ static func _place_enemies(plan: FloorPlan) -> void:
 	_shuffle(starts, rng)
 	for i in mini(int(row.get("ai_pmcs", 0)), starts.size()):
 		starts[i].pmc_spawn = true
+
+
+## Names rooms after the theme's landmarks (DESIGN.md §5.3), from the "landmarks" stream: first each of
+## `wanted` that is this theme's (the list turned by the floor, so the next floor starts on another), in
+## a room of a type it can name; then each room whose template is built as landmarks
+## (RoomTemplate.landmarks) is one of those not yet named; then landmarks at random until the floor has
+## FloorConfig.landmark_count(). A landmark names one room a floor, and never an L-shaped room (its
+## PointOfInterest is a box).
+static func _place_landmarks(plan: FloorPlan, wanted: Array) -> void:
+	if not PoiTable.is_theme(plan.theme):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([plan.run_seed, plan.floor_number, "landmarks"])
+	var placed := {}
+	var mine := wanted.filter(func(id: Variant) -> bool: return not PoiTable.find(plan.theme, str(id)).is_empty())
+	if not mine.is_empty():
+		var turn := plan.floor_number % mine.size()
+		mine = mine.slice(turn) + mine.slice(0, turn)
+	for id: Variant in mine:
+		_name_room(plan, rng, PoiTable.find(plan.theme, str(id)), placed)
+	for room in plan.rooms:
+		if room.landmark != "" or room.shape == "L":
+			continue
+		var own: Array = RoomLibrary.entry_of(str(room.template)).get("landmarks", [])
+		var options := own.filter(func(id: String) -> bool:
+			var entry := PoiTable.find(plan.theme, id)
+			return not placed.has(id) and not entry.is_empty() and room.type in PoiTable.landmark_rooms(entry))
+		if not options.is_empty():
+			var id: String = options[rng.randi_range(0, options.size() - 1)]
+			room.landmark = id
+			placed[id] = true
+	var rest: Array = PoiTable.for_place(plan.theme).filter(func(entry: Dictionary) -> bool: return not placed.has(str(entry.id)))
+	_shuffle(rest, rng)
+	for entry: Dictionary in rest:
+		if placed.size() >= FloorConfig.landmark_count(plan.floor_number):
+			break
+		_name_room(plan, rng, entry, placed)
+
+
+## Names a free room that `entry` (a landmark) can name, picked with `rng`. False if there's none.
+static func _name_room(plan: FloorPlan, rng: RandomNumberGenerator, entry: Dictionary, placed: Dictionary) -> bool:
+	var id := str(entry.get("id", ""))
+	if id == "" or placed.has(id):
+		return false
+	var types := PoiTable.landmark_rooms(entry)
+	var options := plan.rooms.filter(func(room: Dictionary) -> bool: return room.landmark == "" and room.shape != "L" and room.type in types)
+	if options.is_empty():
+		return false
+	options[rng.randi_range(0, options.size() - 1)].landmark = id
+	placed[id] = true
+	return true
 
 
 ## True if a floor gets a `type` room this time (mix: chance, from a first floor). Always rolls once.

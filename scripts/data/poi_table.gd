@@ -1,16 +1,22 @@
 class_name PoiTable
 extends RefCounted
-## Every map's points of interest (DESIGN.md §5.2), from data/config/pois.json: a named area with a
-## loot tier (1-3), loot focus tags, an optional requirement (a key, the power on or a lever pulled)
-## and whether it's hidden (not on the map item until you've found it); "original": true marks the POIs
-## written for this game (each has a collectible figure, "figure", DESIGN.md §6.6: FigureTable checks
-## them). Map scenes place each one as a
-## PointOfInterest by id (its boundary; the containers and loose loot spots inside it are its spawn
-## points). Checked when it loads: problems().
+## The places with names (DESIGN.md §5.3 landmarks, §5.2), from data/config/pois.json. A place key is a
+## floor theme (floors.json tiers) or a fixed map's id (MapInfo: the practice yard and the Factory test
+## fixture). A theme's **landmarks** are the named rooms of its floors (FloorGenerator names some rooms
+## after them, FloorBuilder puts a PointOfInterest over each): a name, a tier (1-3), focus tags, the room
+## types it can name ("rooms": loot, combat, secret, locked), hidden (a Secret room's), "original": true
+## for the ones written for this game (each has a collectible figure, "figure", DESIGN.md §6.6:
+## FigureTable checks them). A fixed map's points of interest also have an optional requirement (a key,
+## the power on or a lever pulled) and a spawn chance; its scene places each one as a PointOfInterest by
+## id (its boundary; the containers and loose loot spots inside it are its spawn points). Checked when it
+## loads: problems().
 
 const PATH := "res://data/config/pois.json"
 const CONFIG: PoiConfig = preload("res://data/config/poi.tres")
 const FIELDS := ["id", "name", "tier", "focus", "hidden", "original", "figure", "requires", "spawn_chance", "description"]
+const LANDMARK_FIELDS := ["id", "name", "tier", "focus", "hidden", "original", "figure", "rooms", "description"]
+## The room types a landmark can name.
+const LANDMARK_ROOMS: Array[String] = ["loot", "combat", "secret", "locked"]
 const REQUIREMENTS := ["key", "power", "lever"]
 ## Fewest POIs a map may have.
 const MIN_POIS := 6
@@ -33,43 +39,75 @@ const FOCUS := {
 }
 
 static var _maps := {}
+static var _themes := {}
 static var _focus_tables := {}
 
 
-## {map id: [POI entries]}.
+static func _load() -> void:
+	if not _maps.is_empty() or not _themes.is_empty():
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	if parsed is Dictionary and parsed.get("maps") is Dictionary and parsed.get("themes") is Dictionary:
+		_maps = parsed.maps
+		_themes = parsed.themes
+		for problem in problems():
+			push_warning("PoiTable: %s" % problem)
+	else:
+		push_error("PoiTable: %s isn't valid JSON with \"themes\" and \"maps\" objects" % PATH)
+
+
+## The fixed maps' points of interest: {map id: [POI entries]}.
 static func maps() -> Dictionary:
-	if _maps.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-		if parsed is Dictionary and parsed.get("maps") is Dictionary:
-			_maps = parsed.maps
-			for problem in problems():
-				push_warning("PoiTable: %s" % problem)
-		else:
-			push_error("PoiTable: %s isn't valid JSON with a \"maps\" object" % PATH)
+	_load()
 	return _maps
 
 
-## `map_id`'s POIs, in table order.
-static func for_map(map_id: String) -> Array:
-	return maps().get(map_id, [])
+## The floor themes' landmarks: {theme id: [landmark entries]}.
+static func themes() -> Dictionary:
+	_load()
+	return _themes
 
 
-static func find(map_id: String, id: String) -> Dictionary:
-	for entry: Dictionary in for_map(map_id):
+## True if `place` is a floor theme (its entries are landmarks).
+static func is_theme(place: String) -> bool:
+	return themes().has(place)
+
+
+## The points of interest of `place` (a theme's landmarks or a fixed map's), in table order.
+static func for_place(place: String) -> Array:
+	return themes().get(place, maps().get(place, []))
+
+
+static func find(place: String, id: String) -> Dictionary:
+	for entry: Dictionary in for_place(place):
 		if entry.get("id", "") == id:
 			return entry
 	return {}
 
 
-## The original points of interest (DESIGN.md §5.2: the ones written for this game, hidden ones
-## included), as [map id, POI entry] pairs in table order.
+## The theme of the landmark `id` ("" if no theme has it).
+static func theme_of(id: String) -> String:
+	for theme: String in themes():
+		if not find(theme, id).is_empty():
+			return theme
+	return ""
+
+
+## The original landmarks (DESIGN.md §5.3: the ones written for this game, hidden ones included), as
+## [theme, landmark entry] pairs in table order: each has its collectible figure.
 static func originals() -> Array:
 	var result := []
-	for map_id: String in maps():
-		for entry: Dictionary in for_map(map_id):
+	for theme: String in themes():
+		for entry: Dictionary in for_place(theme):
 			if entry.get("original", false):
-				result.append([map_id, entry])
+				result.append([theme, entry])
 	return result
+
+
+## The room types landmark `entry` can name ("rooms"; loot and combat if it doesn't say).
+static func landmark_rooms(entry: Dictionary) -> Array:
+	var rooms: Variant = entry.get("rooms")
+	return rooms if rooms is Array and not (rooms as Array).is_empty() else ["loot", "combat"]
 
 
 ## The rarity multipliers for loot in `entry` (indexed by ItemData.Rarity): its tier's for Rare and up,
@@ -147,12 +185,14 @@ static func summary(entry: Dictionary) -> String:
 	return "Tier %d  ·  %s" % [int(entry.get("tier", 1)), ", ".join(entry.get("focus", []))]
 
 
-## What's wrong with the table (empty if nothing): every map has at least MIN_POIS, ids unique per
-## map, tiers 1-3, known focus tags, at most one requirement (a key item, the power, or a lever id), at
-## least one hidden POI per map.
+## What's wrong with the table (empty if nothing): every map and every floor theme has at least
+## MIN_POIS, ids unique per place, tiers 1-3, known focus tags, at least one hidden one per place; a
+## map's at most one requirement (a key item, the power, or a lever id); a landmark's room types known,
+## hidden exactly when it names a Secret room, a Locked room only on a theme with a tier key.
 static func problems() -> PackedStringArray:
-	var found := PackedStringArray()
-	var table: Dictionary = _maps if not _maps.is_empty() else maps()
+	_load()
+	var found := _landmark_problems(_themes)
+	var table: Dictionary = _maps
 	for map in MapInfo.load_all():
 		if not table.has(map.id):
 			found.append("%s has no POIs" % map.id)
@@ -201,4 +241,51 @@ static func problems() -> PackedStringArray:
 				hidden += 1
 		if hidden == 0:
 			found.append("%s has no hidden POI" % map_id)
+	return found
+
+
+## The landmarks' problems: every floor theme (floors.json tiers) has at least MIN_POIS, one hidden;
+## ids unique across every theme; known fields, tiers 1-3, known focus tags; the room types it names
+## are LANDMARK_ROOMS, a hidden one names a Secret room (and only it), a Locked room only on a theme
+## whose tier has a key.
+static func _landmark_problems(table: Dictionary) -> PackedStringArray:
+	var found := PackedStringArray()
+	var ids := {}
+	for tier: Variant in FloorConfig.data().get("tiers", []):
+		var theme := str(PmcAi.dict(tier).get("theme", ""))
+		var entries: Array = table.get(theme, [])
+		if entries.size() < MIN_POIS:
+			found.append("theme %s has %d landmarks (at least %d)" % [theme, entries.size(), MIN_POIS])
+		if not entries.any(func(entry: Variant) -> bool: return entry is Dictionary and entry.get("hidden", false)):
+			found.append("theme %s has no hidden landmark" % theme)
+		var keyed := str(PmcAi.dict(tier).get("key", "")) != ""
+		for entry: Variant in entries:
+			if not entry is Dictionary:
+				found.append("theme %s: a landmark isn't an object" % theme)
+				continue
+			var id := str(entry.get("id", ""))
+			var where := "%s/%s" % [theme, id]
+			if id == "" or str(entry.get("name", "")) == "":
+				found.append("%s: a landmark needs an id and a name" % theme)
+			if ids.has(id):
+				found.append("%s: the id is used by another landmark" % where)
+			ids[id] = true
+			for field: String in entry:
+				if not field in LANDMARK_FIELDS:
+					found.append("%s: unknown field \"%s\"" % [where, field])
+			if int(entry.get("tier", 0)) < 1 or int(entry.get("tier", 0)) > 3:
+				found.append("%s: tier %d (1 to 3)" % [where, int(entry.get("tier", 0))])
+			var focus: Array = entry.get("focus", [])
+			if focus.is_empty() or focus.any(func(tag: Variant) -> bool: return not FOCUS.has(str(tag))):
+				found.append("%s: needs focus tags, all known" % where)
+			var rooms := landmark_rooms(entry)
+			if rooms.any(func(type: Variant) -> bool: return not str(type) in LANDMARK_ROOMS):
+				found.append("%s: its rooms must be of %s" % [where, ", ".join(LANDMARK_ROOMS)])
+			if bool(entry.get("hidden", false)) != ("secret" in rooms) or ("secret" in rooms and rooms.size() > 1):
+				found.append("%s: a hidden landmark names a Secret room, and only it" % where)
+			if "locked" in rooms and not keyed:
+				found.append("%s: theme %s has no Locked Key Rooms (no tier key)" % [where, theme])
+	for theme: String in table:
+		if not theme in FloorConfig.theme_ids():
+			found.append("theme %s isn't a floor tier's" % theme)
 	return found

@@ -210,7 +210,7 @@ static func pick_options(template: Dictionary) -> Dictionary:
 ## a lever or power, and always there (no spawn chance of their own).
 static func pois(map_id: String, tiers: Array) -> Array[String]:
 	var result: Array[String] = []
-	for entry: Dictionary in PoiTable.for_map(map_id):
+	for entry: Dictionary in PoiTable.for_place(map_id):
 		if int(entry.get("tier", 1)) in tiers.map(func(tier: Variant) -> int: return int(tier)) and not entry.get("hidden", false) \
 				and not entry.has("requires") and not entry.has("spawn_chance"):
 			result.append(str(entry.get("id", "")))

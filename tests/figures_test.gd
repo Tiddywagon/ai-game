@@ -385,7 +385,7 @@ func _bonuses() -> void:
 	check(plain == 300 and controller.xp - plain == 315, "Factions: a PMC kill gives 315 XP, not 300 (%d, %d)" % [plain, controller.xp - plain])
 	var poi: Node = load("res://scripts/world/point_of_interest.gd").new()
 	poi.map_id = "factory"
-	poi.poi_id = str(load("res://scripts/data/poi_table.gd").for_map("factory")[0].id)
+	poi.poi_id = str(load("res://scripts/data/poi_table.gd").for_place("factory")[0].id)
 	var explore_base: int = controller.discovery_xp(poi)
 	_display_set("landmarks")
 	check(controller.discovery_xp(poi) == roundi(explore_base * 1.1), "Landmarks: 10%% more exploration XP (%d, was %d)" % [controller.discovery_xp(poi), explore_base])

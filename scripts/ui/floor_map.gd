@@ -6,7 +6,8 @@ extends Control
 ## through lighter), with their doorways; a room's icon shows once you've seen it: EXIT (an extraction
 ## room; its zone as a ring), the boss (B) and the stairs or elevator (a triangle, green once open),
 ## treasure (T), supply (S), the Wandering Trader ($), a challenge (!), a Locked Key Room (K); a locked
-## door is red with the key it needs (its name on the full map), a secret wall shows once broken. You
+## door is red with the key it needs (its name on the full map), a secret wall shows once broken; a
+## landmark room has a gold diamond (and its name on the full map). You
 ## are the amber arrow. Redraws every REDRAW seconds.
 
 const REDRAW := 0.1
@@ -14,6 +15,7 @@ const ROOM_SEEN := UiTheme.BORDER
 const ROOM_VISITED := UiTheme.BORDER_LIGHT
 const CORRIDOR := UiTheme.BORDER
 const LOCKED := UiTheme.DANGER
+const LANDMARK := UiTheme.KHAKI
 const ICONS := {"extraction": ["EXIT", UiTheme.GOOD], "boss": ["B", UiTheme.DANGER], "treasure": ["T", UiTheme.AMBER],
 	"supply": ["S", UiTheme.INFO], "trader": ["$", UiTheme.KHAKI], "challenge": ["!", UiTheme.WARNING], "locked": ["K", UiTheme.DANGER],
 	"secret": ["?", UiTheme.OLIVE]}
@@ -150,6 +152,14 @@ func _draw_icons(room: FloorRoom, font: Font, scale_now: float) -> void:
 		var radius := 9.0 if str(icon[0]).length() == 1 else 15.0
 		draw_circle(centre, radius, Color(icon[1], 0.85))
 		draw_string(font, centre + Vector2(-radius + 3.0, 4.0), str(icon[0]), HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0 - 6.0, 11, UiTheme.OUTLINE)
+	if room.poi:  # A landmark (DESIGN.md §5.3): a gold diamond, and its name on the full map.
+		var mark := centre + Vector2(0.0, 14.0 if not icon.is_empty() or room.type() == "boss" else 0.0)
+		draw_colored_polygon(PackedVector2Array([mark + Vector2(0, -5), mark + Vector2(5, 0), mark + Vector2(0, 5), mark + Vector2(-5, 0)]),
+			Color(LANDMARK, 0.9))
+		if not follow:
+			var text := room.poi.poi_name()
+			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			draw_string(font, mark + Vector2(-width / 2.0, 19.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LANDMARK)
 	for zone in room.extracts:
 		if zone.available and zone.found:
 			var at := to_canvas(Vector2(zone.global_position.x, zone.global_position.z))

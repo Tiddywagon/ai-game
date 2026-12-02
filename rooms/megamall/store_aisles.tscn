@@ -9,6 +9,7 @@ shape = "1x2"
 types = PackedStringArray("loot", "combat", "supply")
 weight = 1
 display_name = "Store aisles"
+landmarks = PackedStringArray("electronics_floor", "toy_store")
 
 [node name="AisleA" type="StaticBody3D" parent="."]
 position = Vector3(-3.2, 0.9, -3)

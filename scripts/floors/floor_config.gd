@@ -110,6 +110,14 @@ static func room_range(floor_number: int) -> Vector2i:
 	return Vector2i(roundi(lerpf(float(first[0]), float(last[0]), share)), roundi(lerpf(float(first[1]), float(last[1]), share)))
 
 
+## How many rooms floor `floor_number` names after its theme's landmarks (DESIGN.md §5.3): landmarks
+## "count" [floor 1, bottom floor], evenly between.
+static func landmark_count(floor_number: int) -> int:
+	var count := PmcAi.pair(PmcAi.dict(data().get("landmarks")).get("count"), [4, 7])
+	var share := clampf(float(floor_number - 1) / maxf(bottom() - 1, 1), 0.0, 1.0)
+	return roundi(lerpf(float(count[0]), float(count[1]), share))
+
+
 ## The depth scaling row for `floor` (the bottom's past it).
 static func scaling(floor_number: int) -> Dictionary:
 	var rows: Array = data().get("scaling", [])
@@ -178,6 +186,9 @@ static func problems_of(table: Dictionary) -> Array[String]:
 		var span: Variant = rooms.get(key)
 		if not span is Array or span.size() != 2 or int(span[0]) < 4 or int(span[1]) < int(span[0]):
 			found.append("floors.json: rooms.%s must be [min, max] with at least 4 rooms" % key)
+	var landmark_count: Variant = PmcAi.dict(table.get("landmarks")).get("count")
+	if not landmark_count is Array or landmark_count.size() != 2 or int(landmark_count[0]) < 0 or int(landmark_count[1]) < int(landmark_count[0]):
+		found.append("floors.json: landmarks.count must be [floor 1, bottom floor], 0 or more, not falling")
 	var grid_entry := PmcAi.dict(table.get("grid"))
 	var cell := PmcAi.number(grid_entry, "cell", 0.0)
 	var inset := PmcAi.number(grid_entry, "inset", -1.0)

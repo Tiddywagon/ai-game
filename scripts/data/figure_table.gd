@@ -159,9 +159,9 @@ static func drops_in_raid() -> bool:
 	return not bool(GameState.raid.get("practice", false))
 
 
-## Puts the figure of each original point of interest in the level into one of that POI's containers,
-## in the raids its roll comes up (the landmark source's chance; seeded by the raid and the POI in a
-## seeded raid), hidden until the container is searched. Run once the level is ready (RaidLevel).
+## Puts the figure of each original landmark (or a fixed map's original point of interest) in the level
+## into one of its containers, in the raids its roll comes up (the landmark source's chance; seeded by
+## the raid, the place, the POI and on a floor the floor), hidden until the container is searched. Run once the level is ready (RaidLevel).
 ## Returns the figures placed.
 static func place_landmarks(tree: SceneTree) -> Array[ItemInstance]:
 	var result: Array[ItemInstance] = []
@@ -173,7 +173,10 @@ static func place_landmarks(tree: SceneTree) -> Array[ItemInstance]:
 			continue
 		var rng := RandomNumberGenerator.new()
 		if GameState.raid.has("seed"):
-			rng.seed = hash([int(GameState.raid.seed), "landmark", poi.map_id, poi.poi_id])
+			var parts: Array = [int(GameState.raid.seed), "landmark", poi.map_id, poi.poi_id]
+			if GameState.raid.has("floor"):  # A descent's landmark: each floor of the run rolls its own.
+				parts.append(int(GameState.raid.floor))
+			rng.seed = hash(parts)
 		else:
 			rng.randomize()
 		var figure := roll_landmark(poi.entry(), rng)
@@ -331,12 +334,12 @@ static func _owner_problems() -> Array[String]:
 	for pair: Array in PoiTable.originals():
 		var id := str(pair[1].get("figure", ""))
 		if not ItemDB.has_item(id) or set_of(ItemDB.get_item(id)) != "landmarks" or used.has(id):
-			found.append("point of interest %s/%s: its figure \"%s\" isn't a Landmarks figure of its own" % [pair[0], pair[1].get("id", ""), id])
+			found.append("landmark %s/%s: its figure \"%s\" isn't a Landmarks figure of its own" % [pair[0], pair[1].get("id", ""), id])
 		used[id] = true
-	for map_id: String in PoiTable.maps():
-		for entry: Dictionary in PoiTable.for_map(map_id):
+	for place: String in PoiTable.themes().keys() + PoiTable.maps().keys():
+		for entry: Dictionary in PoiTable.for_place(place):
 			if entry.has("figure") and not entry.get("original", false):
-				found.append("point of interest %s/%s: only an original one has a figure" % [map_id, entry.get("id", "")])
+				found.append("point of interest %s/%s: only an original one has a figure" % [place, entry.get("id", "")])
 	for owned_set: String in ["bosses", "landmarks"]:
 		for data in in_set(owned_set):
 			if not used.has(data.id):

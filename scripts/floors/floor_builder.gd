@@ -134,6 +134,33 @@ func _build_room(room: Dictionary) -> void:
 		box.tint = CoverBox.COLORS[box.cover_material].lerp(_wall_color, 0.45)
 	_geometry.add_child(scene)
 	_markers(room, node, scene)
+	_landmark(room, node)
+
+
+## A room named after a landmark (DESIGN.md §5.3): a PointOfInterest over it (map_id the theme: its name
+## and exploration as you walk in, quest places, its figure some floors) and its name painted on the floor.
+func _landmark(room: Dictionary, node: FloorRoom) -> void:
+	var id := str(room.get("landmark", ""))
+	if id == "":
+		return
+	var rect := Rect2i(room.cells[0], Vector2i.ONE)
+	for at: Vector2i in room.cells:
+		rect = rect.expand(at).expand(at + Vector2i.ONE)
+	var centre := plan.room_centre(int(room.id))
+	var poi := PointOfInterest.new()
+	poi.name = "Landmark_%s" % id
+	poi.map_id = plan.theme
+	poi.poi_id = id
+	poi.size = Vector3((rect.size.x - 1) * plan.cell + 2.0 * _half_in, _wall_height, (rect.size.y - 1) * plan.cell + 2.0 * _half_in)
+	poi.position = centre
+	_content.add_child(poi)
+	node.poi = poi
+	var label := MapLabel.new()
+	label.name = "Landmark%dName" % int(room.id)
+	label.text = str(PoiTable.find(plan.theme, id).get("name", id))
+	label.paint_size = 44
+	label.position = centre + Vector3(0, 0, 1.2)
+	_content.add_child(label)
 
 
 ## The outer wall of cell `at` on `side`: along the edge, its ends meeting the walls round the corner,

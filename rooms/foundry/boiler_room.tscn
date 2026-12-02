@@ -9,6 +9,7 @@ shape = "1x1"
 types = PackedStringArray("loot", "combat")
 weight = 1
 display_name = "Boiler room"
+landmarks = PackedStringArray("boiler_house")
 
 [node name="Boiler" type="StaticBody3D" parent="."]
 position = Vector3(-3.2, 1.4, -3.2)

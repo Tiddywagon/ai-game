@@ -109,7 +109,7 @@ func _setup_floor(floor_level: FloorLevel) -> void:
 		var room: FloorRoom = floor_level.rooms[int(event.room)]
 		event["at"] = floor_level.plan.room_centre(int(event.room))
 		event["rules"] = FloorLoot.rules(floor_level.plan.floor_number, floor_level.plan.theme, room.type())
-		event["place"] = "the %s" % str(RoomLibrary.entry_of(str(room.room.template)).get("display_name", "room")).to_lower()
+		event["place"] = room.poi.poi_name() if room.poi else "the %s" % str(RoomLibrary.entry_of(str(room.room.template)).get("display_name", "room")).to_lower()
 		if event.kind == "cache":
 			var cache := _make_box(CACHE, event.at, int(event.seed), event.rules)
 			cache.name = "FloorCache%d" % room.id()

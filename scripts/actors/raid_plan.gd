@@ -139,7 +139,7 @@ func choose(leader: Bot, members: Array[Bot]) -> bool:
 	if NavigationServer3D.map_get_iteration_id(map) == 0:
 		return false
 	var raid := leader._raid_controller()
-	var map_id := raid.map_key() if raid else ""
+	var map_id := raid.place() if raid else ""
 	var cache := {}
 	var distance := func(a: Vector3, b: Vector3) -> float: return path_distance(map, a, b, cache)
 	var from := start if start.is_finite() else leader.global_position

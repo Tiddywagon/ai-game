@@ -366,9 +366,19 @@ func _confirm_extracts() -> void:
 
 # --- Points of interest --------------------------------------------------------------------------
 
-## The map's id (data/maps).
-func map_key() -> String:
+## Where the raid is, for the places in it (its points of interest and exploration, DESIGN.md §5.3): a
+## floor's theme, or a fixed map's id (data/maps).
+func place() -> String:
+	if floor_number > 0:
+		return theme
 	return str(map.id) if map else map_id
+
+
+## The place's name: "Foundry" on a floor, the map's name on a fixed map.
+func place_name() -> String:
+	if floor_number > 0:
+		return FloorConfig.theme_name(theme)
+	return map.display_name if map else "Test Yard"
 
 
 ## Notices the player walking into a point of interest: the first time this raid it's announced
@@ -383,8 +393,8 @@ func _track_poi() -> void:
 		return
 	visited_pois.append(poi.poi_id)
 	var first := false
-	if counts_for_profile() and not poi.entry().is_empty() and poi.map_id == map_key():
-		first = GameState.explore(map_key(), poi.poi_id)
+	if counts_for_profile() and not poi.entry().is_empty() and poi.map_id == place():
+		first = GameState.explore(place(), poi.poi_id)
 	if first:
 		discovered_pois.append(poi.poi_id)
 		var gained := discovery_xp(poi)
@@ -398,7 +408,7 @@ func _track_poi() -> void:
 ## Shelf's exploration bonus on it (Figures.exploration_xp(): the Landmarks set on display).
 func discovery_xp(poi: PointOfInterest) -> int:
 	var gained := poi_config.xp_discover_hidden if poi.is_hidden() else poi_config.xp_discover
-	if GameState.explored_count(map_key()) == PoiTable.for_map(map_key()).size():
+	if GameState.explored_count(place()) == PoiTable.for_place(place()).size():
 		gained += poi_config.xp_map_complete
 	return Figures.exploration_xp(gained)
 
@@ -601,7 +611,7 @@ func plan_pmc_schedule() -> Array[Dictionary]:
 	else:
 		_pmc_rng.randomize()
 	var tuning := PmcAi.schedule()
-	ai_pmcs = maxi(int(GameState.raid.get("pmcs", PmcAi.budget(map_key()))), 0)
+	ai_pmcs = maxi(int(GameState.raid.get("pmcs", PmcAi.budget(place()))), 0)
 	var factions := Factions.ids()
 	var late := clampi(roundi(ai_pmcs * PmcAi.number(tuning, "late_share", 0.35)), 1, ai_pmcs - 1) if ai_pmcs >= 2 and not tuning.is_empty() else 0
 	var left := ai_pmcs - late
@@ -1086,7 +1096,7 @@ func end_raid(status: RaidOutcome.Status) -> RaidOutcome:
 	outcome = RaidOutcome.settle(status, side(), player.inventory, own_seconds(), xp,
 		player.kills, counts_for_profile(), {"hits": player.trick_hits, "kills": trick_kills, "drip": drip},
 		{"xp_parts": xp_parts.duplicate(), "kill_list": kill_list.duplicate(), "extract": extracted_at, "looters": looters(),
-			"faction": String(player.faction), "karma": karma_changes.duplicate(true), "map": map_key(),
+			"faction": String(player.faction), "karma": karma_changes.duplicate(true), "map": place(),
 			"quest_raid": quest_raid, "extract_id": extracted_id, "skills": skill_gains, "stats": raid_stats(), "floors": run_floors()})
 	raid_ended.emit(outcome)
 	return outcome

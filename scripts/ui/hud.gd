@@ -324,7 +324,7 @@ func _build_tracker() -> void:
 func tracker_lines() -> Array:
 	var lines := []
 	var raid := _raid.quest_raid if _raid else null
-	var map_id := _raid.map_key() if _raid else ""
+	var map_id := _raid.place() if _raid else ""
 	for id in QuestLog.tracked():
 		var quest := QuestLog.find(id)
 		var rows := []
@@ -371,7 +371,7 @@ func _on_poi_entered(poi: PointOfInterest, first_time: bool) -> void:
 	if first_time:
 		var gained := PoiTable.CONFIG.xp_discover_hidden if poi.is_hidden() else PoiTable.CONFIG.xp_discover
 		detail = "%s  ·  +%d XP  ·  %s %d%% explored" % ["HIDDEN AREA FOUND" if poi.is_hidden() else "NEW AREA", gained,
-			_raid.map.display_name if _raid and _raid.map else "Map", roundi(GameState.exploration(poi.map_id) * 100.0)]
+			_raid.place_name() if _raid else "Map", roundi(GameState.exploration(poi.map_id) * 100.0)]
 	var color: Color = MapOverlay.POI_COLORS[clampi(poi.tier(), 1, 3) - 1]
 	announce(poi.poi_name().to_upper(), detail, Color(color, 1.0))
 

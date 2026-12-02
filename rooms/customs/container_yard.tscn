@@ -9,6 +9,7 @@ shape = "2x1"
 types = PackedStringArray("combat", "loot")
 weight = 1
 display_name = "Container yard"
+landmarks = PackedStringArray("construction_site", "trailer_park")
 
 [node name="ContainerA" type="StaticBody3D" parent="."]
 position = Vector3(3.2, 1.2, -3.4)

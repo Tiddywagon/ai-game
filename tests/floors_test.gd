@@ -36,6 +36,7 @@ func run() -> void:
 	_data()
 	_templates()
 	_layouts()
+	_landmarks()
 	await _built()
 	await _budget()
 	_run_state()
@@ -157,6 +158,114 @@ func _templates() -> void:
 	boss.get_node("Stairs").free()
 	check(boss.problems().any(func(p: String) -> bool: return "Stairs" in p), "a Boss room without its stairs marker is caught")
 	boss.free()
+
+
+## Landmarks (plan E19d): each theme's landmarks in pois.json, the templates built as landmarks, the rooms
+## a floor names (seeded, never L-shaped, of a type the landmark can name, how many by floor), the ones
+## your quests want named first, and a seeded simulation of how often each turns up (the table DESIGN.md
+## §5.3 prints).
+func _landmarks() -> void:
+	section("Landmarks: named rooms on the floors")
+	var poi: GDScript = load("res://scripts/data/poi_table.gd")
+	check(poi.problems().is_empty(), "pois.json's landmarks and points of interest are sound: %s" % [poi.problems()])
+	var themes := ["customs", "foundry", "pinewood", "bayside", "megamall", "lab_zero"]
+	for theme: String in themes:
+		var entries: Array = poi.for_place(theme)
+		check(entries.size() >= 6 and entries.any(func(entry: Dictionary) -> bool: return entry.get("hidden", false)),
+			"%s has %d landmarks, a hidden one among them" % [theme, entries.size()])
+	var good: Dictionary = poi.themes().duplicate(true)
+	var broken := [
+		["a hidden landmark", "Secret", func(t: Dictionary) -> void: t.customs[0].hidden = true],
+		["a Locked landmark on Customs", "no Locked", func(t: Dictionary) -> void: t.customs[0].rooms = ["locked"]],
+		["an unknown room type", "rooms must", func(t: Dictionary) -> void: t.foundry[0].rooms = ["boss"]],
+		["a theme with two landmarks", "landmarks (at least", func(t: Dictionary) -> void: t.pinewood = t.pinewood.slice(0, 2)],
+		["an id used twice", "another landmark", func(t: Dictionary) -> void: t.bayside[1].id = t.bayside[0].id],
+	]
+	for entry: Array in broken:
+		var copy := good.duplicate(true)
+		(entry[2] as Callable).call(copy)
+		var found: Array = poi._landmark_problems(copy)
+		check(found.any(func(problem: String) -> bool: return entry[1] in problem), "a broken copy is caught: %s (%s)" % [entry[0], found])
+	var own: Array = library.all().filter(func(entry: Dictionary) -> bool: return not (entry.landmarks as Array).is_empty())
+	check(own.size() >= 10 and own.all(func(entry: Dictionary) -> bool: return entry.theme != "common" and entry.shape != "L"),
+		"%d theme templates are built as landmarks (none L-shaped)" % own.size())
+	var corner: Node3D = load("res://rooms/common/combat_corner.tscn").instantiate()
+	corner.landmarks = PackedStringArray(["main_hall"])
+	check(corner.problems().any(func(p: String) -> bool: return "landmark" in p), "an L-shaped landmark template is caught")
+	corner.free()
+	var a: RefCounted = generator.plan(31337, 5)
+	var b: RefCounted = generator.plan(31337, 5)
+	check(a.landmarks() == b.landmarks() and not a.landmarks().is_empty(), "the same seed and floor name the same rooms: %s" % [a.landmarks()])
+	var sound := true
+	var counts_ok := true
+	var templates_ok := true
+	for run_seed in SEEDS:
+		for floor_number in range(1, 13):
+			var plan: RefCounted = generator.plan(run_seed, floor_number)
+			var named: Dictionary = plan.landmarks()
+			var eligible := 0
+			for room: Dictionary in plan.rooms:
+				var id := str(room.landmark)
+				var entry: Dictionary = poi.find(plan.theme, id) if id != "" else {}
+				if id != "" and (entry.is_empty() or room.shape == "L" or not room.type in poi.landmark_rooms(entry)):
+					sound = false
+				if room.shape != "L" and room.type in ["loot", "combat"]:
+					eligible += 1
+				var built_as: Array = library.entry_of(str(room.template)).get("landmarks", [])
+				if id == "" and room.shape != "L" and built_as.any(func(own_id: String) -> bool:
+						return not named.has(own_id) and room.type in poi.landmark_rooms(poi.find(plan.theme, own_id))):
+					templates_ok = false
+			var plain: int = poi.for_place(plan.theme).filter(func(entry: Dictionary) -> bool:
+				return poi.landmark_rooms(entry).any(func(type: String) -> bool: return type in ["loot", "combat"])).size()
+			if named.size() < mini(config.landmark_count(floor_number), mini(eligible, plain)):
+				counts_ok = false
+	check(sound, "every named room is one of its theme's landmarks, of a type it can name, never L-shaped")
+	check(counts_ok, "each floor names at least its count of rooms (4 on floor 1 to 7 on floor 12) when it has the rooms and the landmarks")
+	check(templates_ok, "a room built as a landmark is named after it (unless that landmark is named elsewhere)")
+	# The quests' places first: wanted landmarks are named on every floor of the theme that has a room for them.
+	var wanted: Array = generator.plan(7, 1, "pmc", ["dorms", "signal_hut", "west_squat", "main_hall"]).landmarks().keys()
+	var next: Array = generator.plan(7, 2, "pmc", ["dorms", "signal_hut", "west_squat", "main_hall"]).landmarks().keys()
+	check(not "main_hall" in wanted and ["dorms", "signal_hut", "west_squat"].all(func(id: String) -> bool: return id in wanted or id in next),
+		"three wanted Customs landmarks are all named on floors 1 and 2 (a Foundry one isn't): %s / %s" % [wanted, next])
+	var rows := ["| Theme | Landmarks | Named rooms a floor | Least-seen landmark (not wanted) | Wanted, named: plain / Secret / Locked |", "|---|---|---|---|---|"]
+	for theme: String in themes:
+		var floors: Array = config.theme_floors(theme)
+		var plans := []
+		for run_seed in range(1, 41):
+			for floor_number in range(int(floors[0]), int(floors[1]) + 1):
+				plans.append([run_seed, floor_number])
+		var seen := {}
+		var named_total := 0
+		for pair: Array in plans:
+			var named: Dictionary = generator.plan(pair[0], pair[1]).landmarks()
+			named_total += named.size()
+			for id: String in named:
+				seen[id] = int(seen.get(id, 0)) + 1
+		var least := 1.0
+		for entry: Dictionary in poi.for_place(theme):
+			least = minf(least, float(seen.get(str(entry.id), 0)) / plans.size())
+		var placed := {"plain": [0, 0], "secret": [0, 0], "locked": [0, 0]}
+		for entry: Dictionary in poi.for_place(theme):
+			var kind := "secret" if "secret" in poi.landmark_rooms(entry) else "locked" if "locked" in poi.landmark_rooms(entry) else "plain"
+			for pair: Array in plans.slice(0, 20):
+				var plan: RefCounted = generator.plan(pair[0], pair[1], "pmc", [entry.id])
+				var room_for: bool = plan.rooms.any(func(room: Dictionary) -> bool: return room.type in poi.landmark_rooms(entry) and room.shape != "L")
+				if room_for:
+					placed[kind][1] += 1
+					if plan.landmarks().has(str(entry.id)):
+						placed[kind][0] += 1
+		var share := func(kind: String) -> String:
+			return "—" if int(placed[kind][1]) == 0 else "%d%%" % roundi(100.0 * placed[kind][0] / placed[kind][1])
+		rows.append("| %s | %d | %.1f | %d%% | %s / %s / %s |" % [config.theme_name(theme), poi.for_place(theme).size(), float(named_total) / plans.size(),
+			roundi(least * 100.0), share.call("plain"), share.call("secret"), share.call("locked")])
+		check(placed.plain[0] == placed.plain[1] and placed.secret[0] == placed.secret[1] and placed.locked[0] == placed.locked[1],
+			"%s: a wanted landmark is named on every floor with a room it can name (%s)" % [theme, placed])
+		check(least >= 0.05, "%s: every landmark turns up on at least 5%% of its floors unwanted (least %d%%)" % [theme, roundi(least * 100.0)])
+	var table := "\n".join(rows)
+	print(table)
+	var out := FileAccess.open("user://landmark_table.md", FileAccess.WRITE)
+	out.store_string(table + "\n")
+	out.close()
 
 
 func _layouts() -> void:
@@ -673,6 +782,26 @@ func _extraction() -> void:
 	var info: String = hud.find_child("RaidInfo", true, false).text
 	check(is_equal_approx(controller.time_left, left) and controller.elapsed > 0.9, "no raid clock: nothing counts down on a floor")
 	check(info.begins_with("FLOOR 1  ·  CUSTOMS YARD  ·  ") and not "LEFT" in info and not "TEST YARD" in info, "the HUD shows the floor and its theme in place of the map and the clock: %s" % info.replace("\n", " / "))
+	# A landmark room: its point of interest and painted name; walking in explores it (the theme's, ever).
+	var named: Dictionary = level.plan.landmarks()
+	var landmark_room: Node = null
+	for id: String in named:
+		var each: Node = level.rooms[int(named[id])]
+		if each.type() in ["loot", "combat"]:
+			landmark_room = each
+	check(landmark_room != null and landmark_room.poi != null and landmark_room.poi.map_id == "customs" and landmark_room.poi.entry().get("name", "") != ""
+		and level.find_child("Landmark%dName" % landmark_room.id(), true, false) != null,
+		"a landmark room has its Customs Yard point of interest and its name painted on the floor (%s)" % [named])
+	if landmark_room:
+		var xp_before: int = int(controller.xp_parts.exploration)
+		player.global_position = level.plan.room_centre(landmark_room.id()) + Vector3(0.5, 0, 0.5)
+		await wait(0.6)
+		_calm()
+		check(landmark_room.poi.poi_id in gs.explored.get("customs", []) and int(controller.xp_parts.exploration) > xp_before
+			and controller.current_poi == landmark_room.poi, "walking in explores it on the Customs Yard (+%d XP)" % (int(controller.xp_parts.exploration) - xp_before))
+		check(str(hud._poi_title.text) == landmark_room.poi.poi_name().to_upper(), "and the HUD names it: %s" % hud._poi_title.text)
+		player.global_position = level.plan.room_centre(level.plan.start)
+		await wait(0.3)
 	var always: Node3D = _zone_of(level, "always")
 	check(is_equal_approx(controller.extract_seconds(), 7.0) and is_equal_approx(controller.extract_seconds(), float(config.extraction().countdown)), "the extract countdown is floors.json's, 7 seconds")
 	await _stand(player, always, 3.0)

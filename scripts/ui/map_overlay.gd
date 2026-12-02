@@ -222,7 +222,7 @@ func _fill_legend() -> void:
 		if entry.zone and is_instance_valid(entry.zone) and raid:
 			status = "%s  ·  %s" % [entry.zone.status_for(player), entry.kind]
 		lines.append([entry.name, status, color])
-	var total := PoiTable.for_map(map_id()).size()
+	var total := PoiTable.for_place(map_id()).size()
 	if total > 0:
 		lines.append(["POINTS OF INTEREST", "Explored %d of %d (%d%%)" % [GameState.explored_count(map_id()), total,
 			roundi(GameState.exploration(map_id()) * 100.0)], LOOT])

@@ -52,7 +52,8 @@ func _enter_tree() -> void:
 	var started := Time.get_ticks_usec()
 	var raid := GameState.raid
 	var side := str(raid.get("side", raid.get("floor_side", "pmc")))
-	plan = FloorGenerator.plan(int(raid.get("seed", 1)), maxi(int(raid.get("floor", 1)), 1), side)
+	var wanted: Array = GameState.run.get("landmarks", []) if bool(raid.get("run", false)) and GameState.run.get("landmarks") is Array else []
+	plan = FloorGenerator.plan(int(raid.get("seed", 1)), maxi(int(raid.get("floor", 1)), 1), side, wanted)
 	builder = FloorBuilder.new(plan).build(self)
 	rooms = builder.rooms
 	raid["map"] = str(plan.tier.get("map", "test_yard"))

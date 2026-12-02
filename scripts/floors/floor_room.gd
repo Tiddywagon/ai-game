@@ -50,6 +50,8 @@ var enemy_points: Array[Vector3] = []
 var trader_stand: WanderingTraderStand
 ## A Challenge room's fight (FloorChallenge).
 var challenge: FloorChallenge
+## The landmark it's named after (DESIGN.md §5.3), its PointOfInterest; null for none.
+var poi: PointOfInterest
 var seen := false
 var visited := false
 var cleared := false

@@ -38,7 +38,7 @@ func show_floor(level: FloorLevel) -> void:
 	add_child(map)
 	var legend := Label.new()
 	legend.name = "Legend"
-	legend.text = "EXIT extract    B boss    triangle: the way down    T treasure    S supply    $ trader    ! challenge    K locked (needs its key)    ? secret        %s  close" % Settings.key_label("map_view")
+	legend.text = "EXIT extract    B boss    triangle: the way down    T treasure    S supply    $ trader    ! challenge    K locked (needs its key)    ? secret    ◆ landmark        %s  close" % Settings.key_label("map_view")
 	legend.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	legend.position.y -= 56.0
 	legend.grow_horizontal = Control.GROW_DIRECTION_BOTH

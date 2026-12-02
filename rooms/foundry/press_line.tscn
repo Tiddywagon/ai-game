@@ -9,6 +9,7 @@ shape = "2x1"
 types = PackedStringArray("combat", "loot")
 weight = 1
 display_name = "Press line"
+landmarks = PackedStringArray("main_hall")
 
 [node name="PressA" type="StaticBody3D" parent="."]
 position = Vector3(3.2, 1.3, -3.2)

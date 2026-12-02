@@ -8,7 +8,8 @@ extends RefCounted
 ## "enemies" (Scavs), "guards" (boss guards among its enemies, or the boss's guards in the Boss room),
 ## "extract" ("" or the extract's kind: always, conditional, hidden or boss), "condition" (a conditional
 ## extract's: {"kind": pay, item or power, "price", "item"}), "power_switch" (a power switch stands
-## here), "pmc_spawn" (AI PMCs can start here), "doors" (door ids)}.
+## here), "pmc_spawn" (AI PMCs can start here), "landmark" (the landmark it's named after, pois.json
+## themes; "" for none), "doors" (door ids)}.
 ## A door: {"id", "rooms": [a, b], "cells": [cell in a, cell in b] (neighbours), "kind" ("door", "locked":
 ## needs the tier's key, or "secret": a cracked wall to break), "key"}.
 
@@ -143,6 +144,15 @@ func cell_centre(at: Vector2i) -> Vector3:
 	return Vector3(at.x * cell, 0.0, at.y * cell)
 
 
+## The rooms named after landmarks: {landmark id: room id}.
+func landmarks() -> Dictionary:
+	var result := {}
+	for room in rooms:
+		if str(room.get("landmark", "")) != "":
+			result[str(room.landmark)] = int(room.id)
+	return result
+
+
 ## A room's centre: its first cell's (where its template's origin is), or the middle of a 2x2.
 func room_centre(id: int) -> Vector3:
 	var room := rooms[id]
@@ -169,6 +179,8 @@ func to_text() -> String:
 			extra += "  power switch"
 		if room.pmc_spawn:
 			extra += "  AI PMC start"
+		if str(room.get("landmark", "")) != "":
+			extra += "  landmark: %s" % str(PoiTable.find(theme, str(room.landmark)).get("name", room.landmark))
 		var links := PackedStringArray()
 		for door_id: int in room.doors:
 			var door := doors[door_id]

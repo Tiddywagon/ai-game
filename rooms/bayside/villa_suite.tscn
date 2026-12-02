@@ -9,6 +9,7 @@ shape = "1x1"
 types = PackedStringArray("loot", "treasure")
 weight = 1
 display_name = "Villa suite"
+landmarks = PackedStringArray("resort_west", "resort_east")
 
 [node name="Bed" type="StaticBody3D" parent="."]
 position = Vector3(-3.2, 0.3, -3.4)

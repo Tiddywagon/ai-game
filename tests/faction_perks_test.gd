@@ -247,7 +247,7 @@ func _chain_bear() -> void:
 	var survey: Dictionary = quests.find("bear_ground_truth")
 	check(quests.accept(survey) and quests.objective_text(survey, 0) == "Explore points of interest on Customs Yard" and quests.objective_text(survey, 1) == "Survive and extract from Customs Yard",
 		"Ground Truth: %s, %s" % [quests.objective_text(survey, 0), quests.objective_text(survey, 1)])
-	var pois: Array = load("res://scripts/data/poi_table.gd").for_map("customs_yard")
+	var pois: Array = load("res://scripts/data/poi_table.gd").for_place("customs_yard")
 	gs.explore("customs_yard", str(pois[0].id))
 	check(quests.progress(survey, 0) == 1, "a point explored counts at once (1 / 6)")
 	for poi: Dictionary in pois.slice(1, 8):
