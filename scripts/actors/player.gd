@@ -269,20 +269,23 @@ func _process(delta: float) -> void:
 
 
 ## Aim assist (controller and touch): how far to shift where the stick points, toward the chest of the
-## nearest hostile you can see within AIM_ASSIST_RADIUS of it: more the stronger the setting and the
+## nearest hostile within AIM_ASSIST_RADIUS of it that is on screen with a clear line from you (not one
+## you only see as a silhouette behind a wall: DESIGN.md §13.6): more the stronger the setting and the
 ## closer it is (at full strength and close in, onto it). Eases in and out at AIM_ASSIST_SPEED.
 func _aim_assist(camera: Camera3D, aim_at: Vector2, delta: float) -> Vector2:
 	var strength := InputHub.aim_assist_strength()
 	var wanted := Vector2.ZERO
 	if strength > 0.0:
 		var best_distance := AIM_ASSIST_RADIUS
+		var space := get_world_3d().direct_space_state
 		for node in get_tree().get_nodes_in_group("actors"):
 			var other := node as Actor
-			if other == null or other == self or other.is_dead or not is_hostile(other) or not other.is_seen():
+			if other == null or other == self or other.is_dead or not is_hostile(other) or camera.is_position_behind(other.chest_point()):
 				continue
 			var chest := camera.unproject_position(other.chest_point())
 			var distance := chest.distance_to(aim_at)
-			if distance < best_distance:
+			if distance < best_distance and other.is_on_screen() \
+					and VisionSystem.line_clear(space, global_position, other.global_position, is_low_profile() or other.is_low_profile()):
 				best_distance = distance
 				wanted = (chest - aim_at) * minf(1.0, strength * (1.5 - distance / AIM_ASSIST_RADIUS))
 	return _assist_offset.move_toward(wanted, AIM_ASSIST_SPEED * delta)

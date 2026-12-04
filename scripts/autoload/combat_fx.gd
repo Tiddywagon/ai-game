@@ -96,7 +96,7 @@ func _ready() -> void:
 	_flash_material = ShaderMaterial.new()
 	_flash_material.shader = Shader.new()
 	_flash_material.shader.code = FLASH_SHADER
-	_flash_material.render_priority = Material.RENDER_PRIORITY_MAX  # Over the fog of war (PlayerVision).
+	_flash_material.render_priority = Material.RENDER_PRIORITY_MAX
 	_glow_material = ShaderMaterial.new()
 	_glow_material.shader = Shader.new()
 	_glow_material.shader.code = GLOW_SHADER

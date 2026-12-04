@@ -13,7 +13,7 @@ extends Node
 ## (ProjectileTable.problems(), CombatBalance.problems(): every round's type, the no-one-shot rule), the
 ## enemies' bullet patterns (EnemyPatterns.problems()), the flippable cover (FlipCover.problems()) and the
 ## generated floors' numbers, room templates and loot by depth (FloorConfig.problems(), RoomLibrary.problems(),
-## FloorLoot.problems(), WanderingTrader.problems()).
+## FloorLoot.problems(), WanderingTrader.problems()), and the camera's view (CameraConfig.problems()).
 ## Usage: ItemDB.get_item("bandage").display_name
 
 const ITEMS_DIR := "res://data/items"
@@ -59,6 +59,8 @@ func _ready() -> void:
 		push_warning("Projectiles: " + problem)
 	for problem in FloorConfig.problems() + RoomLibrary.problems() + FloorLoot.problems() + WanderingTrader.problems():
 		push_warning("Floors: " + problem)
+	for problem in CameraConfig.problems():
+		push_warning("Camera: " + problem)
 
 
 ## Returns the definition for `id`, or null (with a warning) if no item has that id.

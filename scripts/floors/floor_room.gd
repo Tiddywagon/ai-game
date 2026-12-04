@@ -4,8 +4,9 @@ extends Node3D
 ## type, cells, extract...), the doors and the cracked wall on its edges, its enemies (ScavZones, and the
 ## boss's squad in the Boss room), its extracts and the stairs, and its marker spots for what E19c puts in
 ## special rooms (`spots`: "Trader", "Chest", "Plate", "Supply").
-## It knows when you've seen it (seen: you stood in it, or looked in through an open doorway: FloorLevel)
-## and visited it, for the minimap and the floor map; seeing it finds its extracts and the stairs.
+## It knows when you've seen it (seen: you stood in it, looked in through an open doorway, or had one of
+## its extracts or its stairs on screen: FloorLevel) and visited it, for the minimap and the floor map;
+## seeing it finds its extracts and the stairs.
 ## A Combat room locks: when you are inside it (LOCK_MARGIN in from its walls) while any of its enemies
 ## is in it, every door of it shuts and stays shut (Door.hold()) until none of its enemies is left in it;
 ## then the doors swing open and it's cleared. Enemies that chased you out don't keep you locked in.
@@ -32,6 +33,8 @@ var cell_size := 12.0
 var half_inside := 4.8
 var doors: Array[Door] = []
 var secret_wall: SecretWall
+## A Secret room's lid until its wall breaks (SecretCover).
+var secret_cover: SecretCover
 var zones: Array[ScavZone] = []
 var boss_spawn: BossSpawn
 var extracts: Array[ExtractZone] = []
@@ -51,7 +54,7 @@ var trader_stand: WanderingTraderStand
 ## A Challenge room's fight (FloorChallenge).
 var challenge: FloorChallenge
 ## The landmark it's named after (DESIGN.md §5.3), its PointOfInterest, and its name painted on the
-## floor (shown once the room is seen); null for none.
+## floor (under the lid in a Secret room); null for none.
 var poi: PointOfInterest
 var poi_label: Node3D
 var seen := false
@@ -125,10 +128,6 @@ func reveal() -> void:
 		zone.found = true
 	if floor_exit:
 		floor_exit.found = true
-	if poi_label:
-		poi_label.visible = true
-	if trader_stand and trader_stand.has_node("Sign"):
-		(trader_stand.get_node("Sign") as Node3D).visible = true
 
 
 func _physics_process(delta: float) -> void:

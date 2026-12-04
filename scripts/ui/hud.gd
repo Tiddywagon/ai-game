@@ -3,7 +3,7 @@ extends CanvasLayer
 ## pain, stamina bar, movement state, a shield icon in cover,
 ## short messages such as "Can't roll: overweight", the raid name, the ammo panel (rounds in the
 ## magazine, spare rounds, loaded ammo, reload progress), the aiming reticle and hit markers.
-## Vision (DESIGN.md §13.6): direction markers for sounds you can't see, a white-out while blinded,
+## Vision (DESIGN.md §13.6): direction markers for sounds from off screen (SoundMarkers), a white-out while blinded,
 ## time of day and weather next to the raid name, and the sight in use or the binoculars.
 ## Raid (DESIGN.md §2, §5): the time left under the raid name (amber in the last 5 minutes, red in the
 ## last minute); on a descent's floor no clock: the floor and its theme in place of the map name
@@ -216,7 +216,6 @@ func _ready() -> void:
 	_update_raid_info()
 	for panel: Control in [%TopRight, _bottom_left, %BottomRight]:
 		InputHub.nudge_to_safe_area(panel)  # Clear of notches on phones.
-	_connect_vision.call_deferred()
 	Settings.applied.connect(_apply_settings)
 	_apply_settings()
 
@@ -876,12 +875,6 @@ func _add_center_label(from_bottom: float, size: int, color: Color) -> Label:
 	label.hide()
 	_root.add_child(label)
 	return label
-
-
-func _connect_vision() -> void:
-	var vision := get_tree().get_first_node_in_group("player_vision")
-	if vision:
-		vision.sound_heard.connect(%SoundMarkers.add_marker)
 
 
 func _apply_settings() -> void:

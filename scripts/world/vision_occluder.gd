@@ -4,7 +4,7 @@ extends StaticBody3D
 ## Something that blocks sight but not bullets or movement, like a hedge or tall grass, or a door
 ## (DESIGN.md §13.6). It only sits on the "vision" physics layer. Set its size in the Inspector; the
 ## collision (and, if `show_mesh` is on, a placeholder mesh) is built from it. Its origin is its centre.
-## Only rotate it around Y. If it moves (a door opening), call VisionSystem.mark_dirty().
+## Only rotate it around Y.
 
 @export var size := Vector3(4.0, 1.8, 0.8):
 	set(value):
@@ -28,24 +28,6 @@ func _ready() -> void:
 	if not Engine.is_editor_hint():
 		collision_layer = VisionSystem.VISION_MASK  # Blocks sight only.
 		collision_mask = 0
-		VisionSystem.register_occluder(self)
-
-
-func _exit_tree() -> void:
-	if not Engine.is_editor_hint():
-		VisionSystem.unregister_occluder(self)
-
-
-func vision_corners() -> PackedVector2Array:
-	return BoxFootprint.corners(global_transform, size)
-
-
-func vision_height_span() -> Vector2:
-	return Vector2(global_position.y - size.y / 2.0, global_position.y + size.y / 2.0)
-
-
-func vision_depth(normal: Vector3) -> float:
-	return BoxFootprint.depth(global_basis, size, normal)
 
 
 func _rebuild() -> void:

@@ -3,9 +3,8 @@ extends RefCounted
 ## Bullet rules shared by the projectiles (DESIGN.md §13.4, §6.4; the rounds themselves fly in the
 ## Projectiles autoload): what a surface is made of (material_of(): concrete and metal stop rounds, wood
 ## lets rounds with enough penetration through), the damage a round keeps over its range
-## (damage_kept()), the under-fire warning to everyone near a shot's line (warn_nearby(): tracer rounds
-## give the shooter away from further off) and the glow of a hostile round through the fog where it
-## passes the player (show_incoming(), PlayerVision).
+## (damage_kept()) and the under-fire warning to everyone near a shot's line (warn_nearby(): tracer
+## rounds give the shooter away from further off).
 
 const MAX_RANGE := 150.0
 ## Actors this close to a bullet's path are told they're under fire.
@@ -49,18 +48,3 @@ static func warn_nearby(shooter: Actor, from: Vector3, to: Vector3, distance: fl
 			actor.on_bullet_near(shooter)
 		if shot and miss <= INCOMING_DISTANCE:
 			actor.on_round_incoming(shot)
-
-
-## A round from someone hostile to the player that hit them or passed within
-## VisionConfig.incoming_glow_distance of them: the player's vision shows it glowing through the dark,
-## from the muzzle to where it passed them.
-static func show_incoming(shooter: Actor, from: Vector3, to: Vector3, hit: Actor) -> void:
-	var player := shooter.get_tree().get_first_node_in_group("player") as Actor
-	if player == null or player == shooter or player.is_dead or not shooter.is_hostile(player):
-		return
-	var chest := player.chest_point()
-	var closest := Geometry3D.get_closest_point_to_segment(chest, from, to)
-	if hit != player and chest.distance_to(closest) > VisionSystem.config.incoming_glow_distance:
-		return
-	# Up to where it passes (or hits) the player: where it came from is what matters.
-	shooter.get_tree().call_group("player_vision", "show_incoming", from, to if hit == player else closest)

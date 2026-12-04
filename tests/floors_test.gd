@@ -579,7 +579,10 @@ func _budget() -> void:
 	var start: Node = rooms[first.level.plan.start]
 	var player: Node3D = first.level.get_node("Player")
 	await wait(0.3)
-	check(start.seen and start.visited and rooms.filter(func(room: Node) -> bool: return room.seen).size() == 1, "at the start only the Start room is seen")
+	# With no fog of war (E20), a room whose extract or stairs is on screen is seen too: you can see them.
+	var seen_first: Array = rooms.filter(func(room: Node) -> bool: return room.seen and room != start)
+	check(start.seen and start.visited and seen_first.all(func(room: Node) -> bool: return not room.extracts.is_empty() or room.floor_exit != null),
+		"at the start only the Start room is seen, and any room whose way out is on screen (%d)" % seen_first.size())
 	var next_id: int = first.level.plan.neighbours(first.level.plan.start)[0]
 	var link: Dictionary = first.level.builder.links.filter(func(l: Dictionary) -> bool: return first.level.plan.start in l.rooms and next_id in l.rooms)[0]
 	player.global_position = link.at + (first.level.plan.cell_centre(first.level.plan.rooms[first.level.plan.start].origin) - link.at).normalized() * 2.0
@@ -590,7 +593,7 @@ func _budget() -> void:
 	await wait(0.4)
 	check(rooms[next_id].seen and not rooms[next_id].visited, "through an open doorway you see into it (on the maps, not yet visited)")
 	var map: Node = first.level.minimap
-	check(map.seen_rooms().size() == 2, "the minimap draws the rooms you've seen")
+	check(map.seen_rooms().size() == rooms.filter(func(room: Node) -> bool: return room.seen).size() and map.seen_rooms().has(rooms[next_id]), "the minimap draws the rooms you've seen")
 	first.level.toggle_map()
 	var overlay: Node = first.level.get_node_or_null("MapOverlay")
 	check(overlay != null and overlay.map != null and not overlay.map.follow, "the Map button opens the full-floor map, no map item needed")
@@ -653,10 +656,11 @@ func _flip_cover(plan: RefCounted) -> Dictionary:
 	return result
 
 
-## What the fog of war hides until a room is found (plan E19d: the hidden exit's sign showed through it),
+## A Secret room's lid until its wall breaks (E20: there's no fog of war, so the camera would see into it
+## from above; plan E19d's hidden exit sign showed through the fog), what's drawn in rooms not seen yet,
 ## the run's time of day and weather, and the flippable cover by theme.
 func _fog_and_conditions() -> void:
-	section("Hidden until found; the run's time and weather; flippable cover by theme")
+	section("Secret rooms covered until opened, everything else drawn; the run's time and weather; flippable cover by theme")
 	var run_seed := _seed_with("hidden", 4)
 	var made := await _build_level(run_seed, 4, false)
 	var level: Node = made.level
@@ -667,19 +671,30 @@ func _fog_and_conditions() -> void:
 			secret = room
 	var drawn := func(zone: Node) -> bool:
 		return zone.get_children().any(func(child: Node) -> bool: return child is VisualInstance3D and child.visible)
-	check(hidden != null and not hidden.found and not hidden.is_marked() and not drawn.call(hidden),
-		"before its Secret room is found, the hidden exit draws no ring and no sign (\"HIDDEN EXIT / OPEN\" can't show through the fog)")
-	var others: Array = level.rooms.filter(func(room: Node) -> bool: return not room.seen and not room.extracts.is_empty())
-	check(others.all(func(room: Node) -> bool: return room.extracts.all(func(zone: Node) -> bool: return not drawn.call(zone)))
-		and not level.builder.floor_exit._sign.visible, "nor does any extract or the sealed stairs' sign in a room not seen yet")
-	var unseen_landmarks: Array = level.rooms.filter(func(room: Node) -> bool: return room.poi != null and not room.seen)
-	check(unseen_landmarks.all(func(room: Node) -> bool: return not room.poi_label.visible), "a landmark's painted name waits for its room to be seen")
-	secret.reveal()
+	var cover: Node = secret.secret_cover if secret else null
+	var cover_script: GDScript = load("res://scripts/world/secret_cover.gd")
+	check(cover != null and cover.is_covering and cover.get_child_count() >= 1 and hidden.covered and not hidden.found
+		and not hidden.is_marked() and not drawn.call(hidden),
+		"a Secret room is under a dark lid until its wall breaks: its hidden exit is unfound and draws no ring and no sign (\"HIDDEN EXIT / OPEN\" can't stand up through it)")
+	check(cover_script.covers(hidden.global_position + Vector3.UP) and not cover_script.covers(hidden.global_position + Vector3.UP * 3.0)
+		and not cover_script.covers(level.builder.arrival.global_position + Vector3.UP), "covers() knows what's under the lid (sound markers, finding exits)")
+	var others: Array = level.rooms.filter(func(room: Node) -> bool: return not room.seen and not room.extracts.is_empty() and room != secret)
+	check(not others.is_empty() and others.all(func(room: Node) -> bool: return room.extracts.all(func(zone: Node) -> bool: return not zone.visible or drawn.call(zone)))
+		and level.builder.floor_exit._sign.visible, "with no fog of war, the other extracts' rings and signs and the sealed stairs' sign are drawn before their rooms are seen")
+	var landmarks: Array = level.rooms.filter(func(room: Node) -> bool: return room.poi != null)
+	check(landmarks.all(func(room: Node) -> bool: return room.poi_label.visible), "and so is a landmark's painted name (a Secret room's is under its lid)")
+	var player: Node3D = level.get_node("Player")
+	for link: Dictionary in level.builder.links:
+		if link.node == secret.secret_wall:
+			player.global_position = link.at  # In the corridor to the cracked wall, outside both rooms.
+	await wait(0.6)
+	check(not secret.seen and not hidden.found, "with the hidden exit on screen but under the lid, it isn't found")
+	secret.secret_wall.break_open()
 	await frames(2)
-	check(hidden.found and hidden.is_marked() and drawn.call(hidden), "once the Secret room is revealed, its exit's ring and sign show")
-	for room: Node in unseen_landmarks:
-		room.reveal()
-	check(unseen_landmarks.all(func(room: Node) -> bool: return room.poi_label.visible), "and a landmark's name once its room is")
+	check(not cover.is_covering and not hidden.covered and drawn.call(hidden) and hidden.is_marked() and not cover_script.covers(hidden.global_position + Vector3.UP),
+		"once its wall breaks, the hidden exit's ring and sign show")
+	await wait(1.0)
+	check(not is_instance_valid(cover) and secret.seen and hidden.found, "the lid has faded away, and with the exit on screen the room is seen and its exit found")
 	var conditions: Dictionary = config.conditions(run_seed)
 	var environment: Node = level.get_node("RaidEnvironment")
 	var vision: Node = root.get_node("VisionSystem")

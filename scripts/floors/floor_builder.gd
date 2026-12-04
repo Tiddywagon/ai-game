@@ -4,7 +4,7 @@ extends RefCounted
 ## walls (in the theme's colour) with a doorway on every edge it has a door on, its template scene (the
 ## gray-box cover takes the theme's tint) and what its markers stand for; between rooms a short corridor
 ## with a Door (a locked one for a Locked Key Room, showing its key) or, for a Secret room, a SecretWall
-## where the doorway would be. Markers: the Start room's arrival (SpawnPoint "Arrival"), containers
+## where the doorway would be and a dark lid over the room until it breaks (SecretCover). Markers: the Start room's arrival (SpawnPoint "Arrival"), containers
 ## (LootBox) and loose loot (LootPickup) with seeds from (seed, floor, room, marker), lights, the theme's
 ## props, flippable cover spots (placed after the bake), Supply crates, the Treasure chest, the Challenge
 ## plate and its sealed reward chest, the Wandering Trader's stand, the Boss room's BossSpawn (always
@@ -160,7 +160,6 @@ func _landmark(room: Dictionary, node: FloorRoom) -> void:
 	label.text = str(PoiTable.find(plan.theme, id).get("name", id))
 	label.paint_size = 44
 	label.position = centre + Vector3(0, 0, 1.2)
-	label.visible = node.seen  # Shown once the room is seen (FloorRoom.reveal()).
 	_content.add_child(label)
 	node.poi_label = label
 
@@ -533,6 +532,9 @@ func _build_link(door: Dictionary) -> void:
 		_geometry.add_child(wall)
 		rooms[a].secret_wall = wall
 		rooms[b].secret_wall = wall
+		for id: int in [a, b]:
+			if rooms[id].type() == "secret" and rooms[id].secret_cover == null:
+				_secret_cover(id, wall, door)
 		node = wall
 	else:
 		var gate := Door.new()
@@ -552,6 +554,34 @@ func _build_link(door: Dictionary) -> void:
 		rooms[b].doors.append(gate)
 		node = gate
 	links.append({"node": node, "kind": door.kind, "rooms": [a, b], "at": middle})
+
+
+## The dark lid over Secret room `id` until `wall` breaks (SecretCover; DESIGN.md §13.6), with a panel in
+## the room's own doorway when the wall stands in the other room's (at the corridor's far end).
+func _secret_cover(id: int, wall: SecretWall, door: Dictionary) -> void:
+	var node := rooms[id]
+	var cover := SecretCover.new()
+	cover.name = "SecretCover%d" % id
+	cover.room = node
+	cover.wall = wall
+	cover.wall_color = _wall_color
+	cover.height = minf(CameraConfig.number("secret_cover", "height", 2.5), _wall_height - 0.3)
+	var inner := _half_in - _thick / 2.0 + 0.02  # Just into the walls, so no seam shows.
+	var cells: Array = node.room.cells
+	for at: Vector2i in cells:
+		var centre := plan.cell_centre(at)
+		var east := plan.cell / 2.0 if cells.has(at + Vector2i(1, 0)) else inner
+		var west := plan.cell / 2.0 if cells.has(at + Vector2i(-1, 0)) else inner
+		var south := plan.cell / 2.0 if cells.has(at + Vector2i(0, 1)) else inner
+		var north := plan.cell / 2.0 if cells.has(at + Vector2i(0, -1)) else inner
+		cover.rects.append(Rect2(centre.x - west, centre.z - north, east + west, south + north))
+	if int(door.rooms[0]) != id:
+		var cell: Vector2i = door.cells[1]
+		var step: Vector2i = door.cells[0] - cell
+		cover.doorway = plan.cell_centre(cell) + Vector3(step.x, 0, step.y) * _half_in + Vector3.UP * _wall_height / 2.0
+		cover.doorway_size = Vector3(_door_width + 0.02, _wall_height, _thick) if step.y != 0 else Vector3(_thick, _wall_height, _door_width + 0.02)
+	node.secret_cover = cover
+	_content.add_child(cover)
 
 
 ## A walkable floor: a slab the navigation mesh is baked on (its top at 0) in `color`.

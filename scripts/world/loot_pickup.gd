@@ -31,7 +31,6 @@ var _mesh: MeshInstance3D
 
 func _ready() -> void:
 	add_to_group("interactables")
-	add_to_group("vision_hideable")
 	if item == null:
 		item = _make_item()
 	if item == null:
@@ -89,10 +88,6 @@ func _make_item() -> ItemInstance:
 	if poi:
 		poi.record(self, "loose", not rolled.is_empty(), rolled)
 	return rolled[0] if not rolled.is_empty() else null
-
-
-func set_seen(seen: bool) -> void:
-	visible = seen
 
 
 func interact_text() -> String:

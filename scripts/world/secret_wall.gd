@@ -50,7 +50,6 @@ func break_open() -> void:
 	collision_mask = 0
 	_shape.set_deferred("disabled", true)
 	CoverSystem.unregister(self)
-	VisionSystem.unregister_occluder(self)
 	for child in get_children(true):
 		if child is MeshInstance3D:
 			child.visible = false

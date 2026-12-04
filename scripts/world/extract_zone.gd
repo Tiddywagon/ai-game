@@ -14,9 +14,10 @@ extends Area3D
 ## the map's power on, PowerSwitch; fire a signal flare here with F; `no_gear` slots empty; and a
 ## `quest` that must be completed for the extract to exist at all). `sides` limits it to PMCs or Scavs.
 ## AI Scavs and PMCs use the same extracts, except paid, flare and quest ones (usable_by()).
-## On a generated floor (DESIGN.md §5.3) an extract is `found` once you've seen its room (the compass and
-## the floor map show it from then), and the boss room's is `dormant` (not there at all) until wake():
-## the boss and its guards are dead (FloorExit).
+## On a generated floor (DESIGN.md §5.3) an extract is `found` once you've seen its room or had it on
+## screen (the compass, the HUD's list and the floor map show it from then), a hidden one in a Secret room
+## is `covered` (not drawn) under the room's lid until its wall breaks (SecretCover), and the boss room's
+## is `dormant` (not there at all) until wake(): the boss and its guards are dead (FloorExit).
 
 const OPEN_COLOR := Color(0.35, 1.0, 0.45)
 const CONDITION_COLOR := Color(0.95, 0.72, 0.25)
@@ -56,13 +57,16 @@ var sides := "Both"
 var quest := ""
 ## Not there until wake() (a floor's post-boss extract).
 @export var dormant := false
-## You know where it is: always on a fixed map; on a generated floor once you've seen its room. Until
-## then its ring and sign aren't drawn at all (a hidden exit in a Secret room can't show through the fog
-## of war before the room is found).
-var found := true:
+## You know where it is (the compass, the HUD's list, the maps): always on a fixed map; on a generated
+## floor once you've seen its room or had it on screen (FloorLevel). Its ring and sign are drawn either
+## way: there's no fog of war (DESIGN.md §13.6).
+var found := true
+## Under a Secret room's lid (SecretCover) until the room's wall breaks: its ring and sign aren't drawn
+## (the sign would stand up through the lid).
+var covered := false:
 	set(value):
-		found = value
-		_show_found()
+		covered = value
+		_show_marks()
 ## A floor extract's kind (FloorBuilder): always, pay, item, power, hidden or boss (the boss room's way
 ## out); "" on a fixed map.
 var floor_kind := ""
@@ -443,27 +447,25 @@ func _build() -> void:
 	_sign.modulate = OPEN_COLOR
 	_sign.outline_modulate = Color(0, 0, 0, 0.9)
 	_sign.position = Vector3(0, 2.4, -radius)
-	# Cut, not blended: the text writes depth, so the fog of war judges it by where the sign is, not by
-	# whatever is behind each letter.
 	_sign.alpha_cut = Label3D.ALPHA_CUT_DISCARD
 	_sign.text = extract_name.to_upper()
 	_add(_sign)
 	_shown_color = Color.TRANSPARENT
 	_shown_text = ""
 	_set_look(OPEN_COLOR, extract_name.to_upper())
-	_show_found()
+	_show_marks()
 
 
-## The ring, the fill and the sign show only once the extract is found (`found`).
-func _show_found() -> void:
+## The ring, the fill and the sign show unless the extract is under a Secret room's lid (`covered`).
+func _show_marks() -> void:
 	for child in get_children():
 		if child.has_meta("generated") and child is VisualInstance3D:
-			(child as VisualInstance3D).visible = found
+			(child as VisualInstance3D).visible = not covered
 
 
-## True when its ring and sign are drawn (found, and there for you).
+## True when its ring and sign are drawn (there for you, not under a Secret room's lid).
 func is_marked() -> bool:
-	return found and visible and _sign != null and _sign.visible
+	return visible and not covered and _sign != null and _sign.visible
 
 
 func _set_look(color: Color, text: String) -> void:

@@ -1,0 +1,17 @@
+{
+  "_comment": "The camera's view of the raid (DESIGN.md §13.6; read by CameraConfig, checked when the items load: CameraConfig.problems()). There is no fog of war: everything on screen is drawn, and nothing that matters is hidden by a wall. cutaway: a see-through circle round the player in every tall occluder (walls, tall cover, tall props, doors, overhead beams): radius (m, measured on the plane through the player facing the camera, so it stays the same size round the body through a scope's pull-out), soft_edge (m: the outer band dissolves with a dither), focus_height (m above the feet: the circle's centre), stub_height (m above the player's feet that is never cut, so a wall's base stays as a line on the floor), depth_start and depth_ramp (m, flat: only what stands further toward the camera than the player by depth_start is cut, fully from depth_start + depth_ramp; nothing beside or behind the player) and tall_from (m: an object whose top is higher than this above the floor is cut, an overhead beam too; low cover, at most 1.3 m, never is). silhouettes: what shows of an actor where something hides it: a flat fill (fill, alpha) with a brighter rim (rim, alpha at the edge) in its colour (player, hostile, boss, neutral: anyone not hostile to you), margin (m: how far in front something must be to count as hiding it), self_radius (m round the body's axis where anything is the actor's own gear and gun, not a wall), scale (of the body the silhouette is drawn on). projectiles: behind (a projectile behind a wall is drawn over it at this share of its strength). secret_cover: the dark lid over a Secret room until its cracked wall is broken: height (m above the floor), shade (its colour, as a share of the theme's wall colour), fade_seconds (how long it takes to go once the wall breaks). screen: inset (share of the screen's width and height at each edge that still counts as off screen, for sound markers, subtitles and finding exits). budget: update_ms (the most the camera's cutaway and every actor's silhouette may take a frame, checked by tests/camera_test.gd).",
+  "cutaway": {"radius": 1.8, "soft_edge": 0.6, "focus_height": 1.0, "stub_height": 0.5, "depth_start": 0.1, "depth_ramp": 0.35, "tall_from": 1.35},
+  "silhouettes": {
+    "colors": {
+      "player": [1.0, 0.8, 0.28],
+      "hostile": [1.0, 0.24, 0.46],
+      "boss": [1.0, 0.1, 0.18],
+      "neutral": [0.45, 0.85, 1.0]
+    },
+    "fill": 0.3, "rim": 0.75, "margin": 0.06, "self_radius": 0.6, "scale": 1.03
+  },
+  "projectiles": {"behind": 0.7},
+  "secret_cover": {"height": 2.5, "shade": 0.22, "fade_seconds": 0.6},
+  "screen": {"inset": 0.02},
+  "budget": {"update_ms": 0.25}
+}

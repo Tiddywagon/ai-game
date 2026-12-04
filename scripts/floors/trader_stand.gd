@@ -41,7 +41,6 @@ func _ready() -> void:
 	sign.pixel_size = 0.01
 	sign.outline_size = 8
 	sign.position.y = 2.3
-	sign.visible = false  # Until his room is seen (FloorRoom.reveal()): never through the fog of war.
 	add_child(sign)
 
 

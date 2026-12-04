@@ -5,9 +5,9 @@ extends Node3D
 ## sounds (data/config/factions.json, assets/audio/voice/). Each line plays from the speaker on the
 ## Voice bus, heard within the hearing radius (hearing_radius(): measured from the player, whose
 ## TopDownCamera carries the audio listener); it's a noise AI hears close by (NoiseSystem, kind "voice":
-## a talking squad gives itself away a little), and the player's sound markers point at a speaker they
-## can't see within the hearing radius (PlayerVision). With Subtitles on, a line the player hears from
-## someone they can see (or their own) shows as a subtitle (Settings.show_subtitle()); an unseen speaker
+## a talking squad gives itself away a little), and the player's sound markers point at a speaker off
+## screen within the hearing radius (SoundMarkers). With Subtitles on, a line the player hears from
+## someone on screen (or their own) shows as a subtitle (Settings.show_subtitle()); a speaker off screen
 ## shows nothing but its marker, so voices don't give away more than sound already does. A speaker waits
 ## speaker_cooldown seconds between lines and each event's own cooldown before repeating it, so it never
 ## spams.
@@ -107,7 +107,7 @@ func subtitle_text(line: Dictionary) -> String:
 
 
 ## Whether the player hears this line well enough for a subtitle: their own, or within the hearing
-## radius from someone they can see.
+## radius from someone on screen (drawn, or its silhouette behind a wall: DESIGN.md §3, §13.6).
 func player_hears() -> bool:
 	if actor is Player:
 		return true
@@ -115,7 +115,7 @@ func player_hears() -> bool:
 	if player == null or player.is_dead:
 		return false
 	var reach := hearing_radius() * player.hearing_multiplier()
-	return player.global_position.distance_to(actor.global_position) <= reach and actor.is_seen()
+	return player.global_position.distance_to(actor.global_position) <= reach and actor.is_on_screen()
 
 
 func _show_subtitle(line: Dictionary, seconds: float) -> void:

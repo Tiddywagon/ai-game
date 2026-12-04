@@ -322,7 +322,6 @@ func _ready() -> void:
 		if not is_equal_approx(profile.health_multiplier, 1.0):
 			health_config = _tougher(health_config, profile.health_multiplier)
 	super()
-	add_to_group("vision_hideable")
 	if profile:
 		weapon.optic = profile.optic
 		weapon.recoil_control = profile.recoil_control
@@ -449,7 +448,7 @@ func leave_raid() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	_hitbox.collision_layer = 0
-	for group in ["actors", "bots", "vision_hideable", "interactables"]:
+	for group in ["actors", "bots", "interactables"]:
 		remove_from_group(group)
 	hide()
 	set_deferred("process_mode", Node.PROCESS_MODE_DISABLED)  # After this physics step (it leaves the physics space).
@@ -730,7 +729,7 @@ func gunner() -> EnemyGunner:
 
 
 ## Shows the warning glow before it shoots: `amount` 0-1 in `color` (EnemyGunner). An additive
-## overlay on its body, hidden with it under the fog of war.
+## overlay on its body.
 func show_tell(amount: float, color: Color) -> void:
 	if _tell_mesh == null:
 		if amount <= 0.0:

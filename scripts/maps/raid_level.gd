@@ -8,7 +8,7 @@ extends Node3D
 ## overlay (F12, DebugOverlay), raid events at its points of interest (RaidEvents), the hotkey wheel
 ## (HotkeyWheel) and the touch controls (TouchControls).
 ## Every map scene has this (or a script extending it) on its root, with Player, HUD, RaidEnvironment,
-## PlayerVision, Raid, InventoryLayer and a Navigation region holding the level geometry.
+## Raid, InventoryLayer and a Navigation region holding the level geometry.
 
 const DEATH_SCREEN := preload("res://ui/death_screen.tscn")
 const RESULT_SCREEN := preload("res://ui/raid_result_screen.tscn")
@@ -21,7 +21,6 @@ const FADE_LAYER := 58
 @onready var _player: Player = $Player
 @onready var _hud := $HUD
 @onready var _environment: RaidEnvironment = $RaidEnvironment
-@onready var _vision: PlayerVision = $PlayerVision
 @onready var _raid: RaidController = $Raid
 
 var _start_msec := 0

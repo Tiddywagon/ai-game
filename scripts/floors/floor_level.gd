@@ -8,8 +8,10 @@ extends RaidLevel
 ## (scaling ai_pmcs) unless the raid sets "pmcs", and their gear rolls by the floor's pmc_difficulty. Then the navigation mesh is baked (RaidLevel), the
 ## flippable cover placed at the templates' spots, the minimap put in the HUD's top left corner, and the
 ## Map button opens the full-floor map (FloorMapOverlay; no map item needed). Rooms are seen when you
-## stand in them or come within SEE_DISTANCE of an open doorway into them (FloorRoom.reveal()); a room's
-## enemies spawn when you first come into it or a room with a door to it (_on_room_entered()).
+## stand in them, come within SEE_DISTANCE of an open doorway into them, or have one of their extracts or
+## their stairs on screen, not under a Secret room's lid (FloorRoom.reveal(); there's no fog of war,
+## DESIGN.md §13.6); a room's enemies spawn when you first come into it or a room with a door to it
+## (_on_room_entered()).
 ## Debug (DESIGN.md §5.3): start(seed, floor, side) opens a debug floor (the test level's F11, or
 ## `-- --floor=N --seed=S [--side=scav]` on the command line: cmdline_request()); on a floor F11 builds the
 ## next seed's floor, Shift+F11 the next floor down, and the room layout is printed (FloorPlan.to_text())
@@ -138,6 +140,21 @@ func _physics_process(delta: float) -> void:
 		var at: Vector3 = link.at
 		if open and Vector2(at.x - _player.global_position.x, at.z - _player.global_position.z).length() <= SEE_DISTANCE:
 			(b if a.visited else a).reveal()
+	for room in rooms:
+		if not room.seen and _way_out_on_screen(room):
+			room.reveal()
+
+
+## True if one of `room`'s extracts or its stairs is on screen and not under a Secret room's lid: you can
+## see it, so it's found.
+func _way_out_on_screen(room: FloorRoom) -> bool:
+	var points: Array[Vector3] = []
+	for zone in room.extracts:
+		if zone.visible and not zone.covered:
+			points.append(zone.global_position)
+	if room.floor_exit and room.floor_exit.has_stairs:
+		points.append(room.floor_exit.global_position)
+	return points.any(func(point: Vector3) -> bool: return CameraConfig.on_screen(self, point) and not SecretCover.covers(point))
 
 
 ## You came into `room` for the first time: its enemies and its neighbours' spawn (out of sight behind

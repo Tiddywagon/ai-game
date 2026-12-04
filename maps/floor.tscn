@@ -1,11 +1,10 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/floors/floor_level.gd" id="1_floor_level"]
 [ext_resource type="PackedScene" path="res://scenes/actors/player.tscn" id="2_player"]
 [ext_resource type="Script" path="res://scripts/camera/top_down_camera.gd" id="3_camera"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="4_hud"]
 [ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="5_pause"]
-[ext_resource type="Script" path="res://scripts/world/player_vision.gd" id="6_vision"]
 [ext_resource type="Script" path="res://scripts/world/raid_environment.gd" id="7_environment"]
 [ext_resource type="Script" path="res://scripts/ui/inventory/inventory_layer.gd" id="8_inventory"]
 [ext_resource type="Script" path="res://scripts/raid/raid_controller.gd" id="9_raid"]
@@ -73,10 +72,6 @@ player = NodePath("../Player")
 
 [node name="InventoryLayer" type="CanvasLayer" parent="." node_paths=PackedStringArray("player")]
 script = ExtResource("8_inventory")
-player = NodePath("../Player")
-
-[node name="PlayerVision" type="Node" parent="." node_paths=PackedStringArray("player")]
-script = ExtResource("6_vision")
 player = NodePath("../Player")
 
 [node name="PauseMenu" parent="." instance=ExtResource("5_pause")]

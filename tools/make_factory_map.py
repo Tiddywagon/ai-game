@@ -168,7 +168,6 @@ CAR = ext_res("PackedScene", "res://scenes/props/car.tscn")
 CAMERA = ext_res("Script", "res://scripts/camera/top_down_camera.gd")
 HUD = ext_res("PackedScene", "res://ui/hud.tscn")
 PAUSE = ext_res("PackedScene", "res://ui/pause_menu.tscn")
-VISION = ext_res("Script", "res://scripts/world/player_vision.gd")
 ENV = ext_res("Script", "res://scripts/world/raid_environment.gd")
 INVENTORY = ext_res("Script", "res://scripts/ui/inventory/inventory_layer.gd")
 RAID = ext_res("Script", "res://scripts/raid/raid_controller.gd")
@@ -541,11 +540,10 @@ node("Stash", "Node3D", "Navigation/Loot/ForemanHatch", [("position", vec3(0, 0,
 node("Loose_Map", "Node3D", "Navigation/Loot", [("position", vec3(-26.5, 0.85, -18.0)), ("script", 'ExtResource("%s")' % PICKUP), ("item_id", '"factory_map"'),
     ("spawn_chance", 0.5)])
 
-# --- Camera, UI, vision ------------------------------------------------------------------------------------
+# --- Camera, UI -------------------------------------------------------------------------------------------
 nodes.append('[node name="Camera3D" type="Camera3D" parent="." node_paths=PackedStringArray("target")]\nfov = 55.0\ncurrent = true\nscript = ExtResource("%s")\ntarget = NodePath("../Player")\n' % CAMERA)
 nodes.append('[node name="HUD" parent="." node_paths=PackedStringArray("player") instance=ExtResource("%s")]\nplayer = NodePath("../Player")\n' % HUD)
 nodes.append('[node name="InventoryLayer" type="CanvasLayer" parent="." node_paths=PackedStringArray("player")]\nscript = ExtResource("%s")\nplayer = NodePath("../Player")\n' % INVENTORY)
-nodes.append('[node name="PlayerVision" type="Node" parent="." node_paths=PackedStringArray("player")]\nscript = ExtResource("%s")\nplayer = NodePath("../Player")\n' % VISION)
 nodes.append('[node name="PauseMenu" parent="." instance=ExtResource("%s")]\n' % PAUSE)
 
 out = ["[gd_scene format=3]\n"]

@@ -352,7 +352,7 @@ func try_roll(direction: Vector3) -> bool:
 	_regen_cooldown = regen_delay
 	rotation.y = _yaw_toward(_roll_direction)
 	NoiseSystem.emit_noise(global_position, config.roll_noise * health.noise_multiplier(), self, &"roll")
-	if is_seen() or is_in_group("player"):
+	if is_in_group("player") or is_on_screen():
 		CombatFx.whoosh(global_position)
 	_on_roll_started()
 	return true
@@ -876,14 +876,10 @@ func _can_sprint() -> bool:
 	return true
 
 
-## Called by PlayerVision when the player starts or stops seeing this actor.
-func set_seen(seen: bool) -> void:
-	_body.visible = seen
-
-
-## True while the player can see this actor (set_seen()).
-func is_seen() -> bool:
-	return _body.visible
+## True if this actor is on the player's screen (CameraConfig.on_screen() at its chest). There's no fog of
+## war: everything on screen is drawn, and a wall in the way shows its silhouette (DESIGN.md §13.6).
+func is_on_screen() -> bool:
+	return CameraConfig.on_screen(self, chest_point())
 
 
 # --- Body points ----------------------------------------------------------------------------
@@ -1016,7 +1012,7 @@ func _step_roll(delta: float) -> void:
 	noise_radius = config.roll_noise  # Shown on the HUD; the noise itself is made once, in try_roll().
 	_set_height(crouch_height)
 	_afterimage_timer -= delta
-	if _afterimage_timer <= 0.0 and (is_seen() or is_in_group("player")):
+	if _afterimage_timer <= 0.0 and (is_in_group("player") or is_on_screen()):
 		_afterimage_timer = config.roll_afterimage_interval
 		CombatFx.afterimage(self)
 	if progress >= 1.0:

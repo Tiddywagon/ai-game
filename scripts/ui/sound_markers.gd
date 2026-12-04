@@ -1,9 +1,13 @@
 extends Control
-## Direction markers at the screen edge for sounds the player hears but can't see (DESIGN.md §13.6):
-## each points from the player toward the sound and fades out after a moment. Shape and colour say what
-## it was: a double red chevron for gunshots, a white ring for a flashbang, a single amber chevron for a
-## roll, a small pale chevron for footsteps, a light blue chevron with a dot for a voice (someone talking:
-## DESIGN.md §3). One marker per source, refreshed by each new sound.
+## Direction markers at the screen edge for sounds the player hears from off screen (DESIGN.md §13.6):
+## every noise (NoiseSystem) within its radius × the player's hearing (a voice within Voice's hearing
+## radius) whose source is off screen (CameraConfig.on_screen(): an actor by its chest, anything else by
+## where the noise is) or under a Secret room's cover. On screen everything is drawn (a silhouette behind
+## a wall), so it needs no marker. Each points from the player toward the sound and fades out after a
+## moment. Shape and colour say what it was: a double red chevron for gunshots, a white ring for a
+## flashbang, a single amber chevron for a roll, a small pale chevron for footsteps, a light blue chevron
+## with a dot for a voice (someone talking: DESIGN.md §3). One marker per source, refreshed by each new
+## sound.
 
 const STYLES := {
 	&"gunshot": {"color": Color(0.95, 0.35, 0.25), "size": 1.3, "double": true},
@@ -25,6 +29,22 @@ var _next_key := 0
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	NoiseSystem.noise_emitted.connect(_on_noise)
+
+
+## A noise anywhere: a marker if the player hears it and its source is off screen (or covered).
+func _on_noise(position: Vector3, radius: float, source: Node, kind: StringName) -> void:
+	if player == null or not is_instance_valid(player) or player.is_dead or source == player:
+		return
+	if source != null and not is_instance_valid(source):
+		source = null
+	var reach := Voice.hearing_radius() if kind == &"voice" else radius
+	if player.global_position.distance_to(position) > reach * player.hearing_multiplier():
+		return  # Too far to hear (a headset hears further, a helmet muffles).
+	var at := (source as Actor).chest_point() if source is Actor else position
+	if CameraConfig.on_screen(self, at) and not SecretCover.covers(at):
+		return  # On screen: drawn, or its silhouette shows through the wall.
+	add_marker(position, kind, source.get_instance_id() if source else 0)
 
 
 func add_marker(position: Vector3, kind: StringName, source_id: int) -> void:

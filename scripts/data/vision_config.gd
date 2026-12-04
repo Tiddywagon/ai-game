@@ -1,7 +1,8 @@
 class_name VisionConfig
 extends Resource
 ## All vision tuning in one place (DESIGN.md §13.6): cone angles, ranges, light, weather, status
-## effects, optics and the AI. The values live in data/config/vision.tres.
+## effects, optics and the AI. The values live in data/config/vision.tres. The AI sees by these rules;
+## the player's screen has no fog of war (the camera's view is data/config/camera.json, CameraConfig).
 
 ## Sights, by index into `optics`. Saved as numbers: only add new values at the end.
 enum Optic { IRON_SIGHTS, RED_DOT, HOLO, SCOPE_2_4, SCOPE_6_8, BINOCULARS }
@@ -68,27 +69,12 @@ enum Weather { CLEAR, FOG, RAIN }
 ## How quickly the camera follows the optic's zoom and lead (higher = snappier).
 @export_range(0.5, 30.0, 0.5) var camera_follow_speed := 6.0
 
-@export_group("Rendering")
-## Visibility updates per second.
-@export_range(5.0, 120.0, 1.0) var update_rate := 30.0
-## Ray spacing along the edge of a vision cone (smaller = rounder, slower).
-@export_range(0.5, 10.0, 0.5, "suffix:°") var arc_step_degrees := 2.0
-## Everything you can't see right now, wherever it is (nothing is remembered): brightness and colour
-## left, so the layout stays faintly visible in the dark. Enemies and loot there still aren't drawn.
-@export_range(0.0, 1.0, 0.01) var dark_brightness := 0.17
-@export_range(0.0, 1.0, 0.01) var dark_saturation := 0.2
-## How dark dark rooms look (1 = black) where your flashlight isn't.
+@export_group("Screen")
+## How much darker dark rooms (DarkZones) look where your flashlight isn't (1 = black): their own shading
+## pass (DarkZone), since there's no fog of war to darken them (DESIGN.md §13.6).
 @export_range(0.0, 1.0, 0.05) var dark_room_shading := 0.6
-## Pixels per side of the vision masks.
-@export_range(256, 4096, 64) var mask_resolution := 1024
-## Seconds a sound direction marker stays on screen.
+## Seconds a sound direction marker stays on screen (SoundMarkers).
 @export_range(0.2, 10.0, 0.1, "suffix:s") var sound_marker_time := 1.5
-## Hostile rounds that pass this close to you (or hit you) glow faintly where you can't see their path
-## (BulletGlow), fading out over incoming_glow_time: you see shots coming at you out of the dark.
-@export_range(0.0, 20.0, 0.5, "suffix:m") var incoming_glow_distance := 4.0
-@export_range(0.05, 3.0, 0.05, "suffix:s") var incoming_glow_time := 0.5
-@export var incoming_glow_color := Color(1.0, 0.72, 0.38, 0.22)
-@export_range(1.0, 30.0, 0.5, "suffix:px") var incoming_glow_width := 5.0
 
 
 func optic(kind: int) -> OpticProfile:

@@ -10,7 +10,6 @@
 [ext_resource type="Script" path="res://scripts/camera/top_down_camera.gd" id="9_camera"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="10_hud"]
 [ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="11_pause"]
-[ext_resource type="Script" path="res://scripts/world/player_vision.gd" id="12_vision"]
 [ext_resource type="Script" path="res://scripts/world/raid_environment.gd" id="13_environment"]
 [ext_resource type="Script" path="res://scripts/world/dark_zone.gd" id="14_dark"]
 [ext_resource type="Script" path="res://scripts/world/vision_occluder.gd" id="15_occluder"]
@@ -670,10 +669,6 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 14
 autowrap_mode = 3
-text = "Test level  ·  F1 leg fracture  ·  F2 overweight  ·  F3 ammo  ·  F4 AI  ·  F5 heal  ·  F6 sight  ·  F7 time  ·  F8 weather  ·  F9 flashbang  ·  F10 vision off  ·  F12 debug overlay  ·  Tab inventory  ·  F search / pick up  ·  O extracts  ·  M map  ·  Esc pause"
-
-[node name="PlayerVision" type="Node" parent="." node_paths=PackedStringArray("player")]
-script = ExtResource("12_vision")
-player = NodePath("../Player")
+text = "Test level  ·  F1 leg fracture  ·  F2 overweight  ·  F3 ammo  ·  F4 AI  ·  F5 heal  ·  F6 sight  ·  F7 time  ·  F8 weather  ·  F9 flashbang  ·  F12 debug overlay  ·  Tab inventory  ·  F search / pick up  ·  O extracts  ·  M map  ·  Esc pause"
 
 [node name="PauseMenu" parent="." instance=ExtResource("11_pause")]

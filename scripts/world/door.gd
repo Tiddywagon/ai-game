@@ -79,19 +79,11 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
 	add_to_group("interactables")
-	VisionSystem.register_occluder(self)
-
-
-func _exit_tree() -> void:
-	if not Engine.is_editor_hint():
-		VisionSystem.unregister_occluder(self)
 
 
 func _physics_process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
-	if _tween and _tween.is_running():
-		VisionSystem.mark_dirty()  # Sight follows the swinging panel.
 	if _key_label:
 		var player := get_tree().get_first_node_in_group("player") as Node3D
 		_key_label.visible = locked and player != null and _flat_distance(player.global_position) < KEY_LABEL_RANGE
@@ -124,7 +116,6 @@ func set_open(open: bool) -> void:
 	_tween = create_tween()
 	var angle := (90.0 if not opens_back else -90.0) if open else 0.0
 	_tween.tween_property(_pivot, "rotation_degrees:y", angle, SWING_TIME)
-	_tween.tween_callback(VisionSystem.mark_dirty)
 	for bot in get_tree().get_nodes_in_group("bots"):
 		let_through(bot)
 
@@ -240,20 +231,6 @@ func nav_blocker() -> StaticBody3D:
 	return body
 
 
-# --- Vision occluder -----------------------------------------------------------------------------
-
-func vision_corners() -> PackedVector2Array:
-	return BoxFootprint.corners(_panel.global_transform, Vector3(width, height, THICKNESS))
-
-
-func vision_height_span() -> Vector2:
-	return Vector2(global_position.y, global_position.y + height)
-
-
-func vision_depth(normal: Vector3) -> float:
-	return BoxFootprint.depth(_panel.global_basis, Vector3(width, height, THICKNESS), normal)
-
-
 # --- Look ----------------------------------------------------------------------------------------
 
 func _build() -> void:
@@ -308,8 +285,6 @@ func _build() -> void:
 		_key_label.pixel_size = 0.01
 		_key_label.outline_size = 10
 		_key_label.modulate = LOCKED_COLOR.lightened(0.3)
-		_key_label.render_priority = Material.RENDER_PRIORITY_MAX  # Over the fog of war on the room behind (PlayerVision).
-		_key_label.outline_render_priority = Material.RENDER_PRIORITY_MAX - 1
 		_key_label.position = Vector3(0, height + 0.6, 0)
 		_key_label.visible = false
 		add_child(_key_label)

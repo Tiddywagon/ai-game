@@ -7,7 +7,7 @@ extends Node3D
 ## Floor N?" prompt and takes you down; a debug floor goes straight down). On the bottom floor there are
 ## no stairs (`has_stairs` off): it only wakes the extract. `required_item` is what going down needs
 ## (floors.json entry_item: Lab Zero's keycard below floor 10). Solid, so nobody walks into the shaft.
-## On the compass and the floor map once you've seen its room (`found`).
+## On the compass and the floor map once you've seen its room or had it on screen (`found`).
 
 signal opened
 signal descend_requested(player: Player)
@@ -28,12 +28,9 @@ const CHECK := 0.25
 var boss_spawn: BossSpawn
 var extract: ExtractZone
 var is_open := false
-## Seen its room: on the compass and the floor map, and its sign drawn (not before, through the fog).
-var found := false:
-	set(value):
-		found = value
-		if _sign:
-			_sign.visible = found
+## Seen its room (or had it on screen: FloorLevel): on the compass and the floor map. Its sign is always
+## drawn (there's no fog of war: DESIGN.md §13.6).
+var found := false
 
 var _check := 0.0
 var _seal: Node3D
@@ -151,13 +148,11 @@ func _build() -> void:
 	_sign = Label3D.new()
 	_sign.text = "SEALED"
 	_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_sign.no_depth_test = true
 	_sign.font_size = 44
 	_sign.pixel_size = 0.01
 	_sign.outline_size = 10
 	_sign.modulate = SEAL_COLOR
 	_sign.position = Vector3(0, SIZE.y + 1.4, 0)
-	_sign.visible = found
 	add_child(_sign)
 
 

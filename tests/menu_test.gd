@@ -6,7 +6,7 @@ extends "res://tests/test_base.gd"
 ## raid on each map and a Scav run joined mid-raid, with the AI on. A Logger counts every error the
 ## engine reports (script errors included): there must be none.
 ## Each raid renders its first and last 0.1 s; in between only the render loop pauses (scripts,
-## physics and the AI run as ever): the fog-of-war masks make every rendered frame slow under xvfb.
+## physics and the AI run as ever): every rendered frame of a raid is slow under xvfb.
 
 ## Counts the errors and warnings the engine reports while it's added (OS.add_logger()).
 class ErrorCounter extends Logger:
