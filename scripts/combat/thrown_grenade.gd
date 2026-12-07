@@ -3,7 +3,8 @@ extends Node3D
 ## A thrown grenade (DESIGN.md §13.4.2): it flies in an arc to where it was thrown (at most MAX_RANGE),
 ## lies there until its fuse runs out, then goes off. A frag hurts everyone within its radius who isn't
 ## behind something solid (more up close; no armor stops it); a flash is a Flashbang. Both are loud.
-## Thrown from a hotkey or the hotkey wheel (Player.throw_item()).
+## Thrown from a hotkey or the hotkey wheel (Player.throw_item()). Walls never hide it: its silhouette in
+## the thrower's colour shows through them (ActorSilhouette), and its blast draws over them.
 
 ## The grenade went off (`at`: where).
 signal exploded(at: Vector3)
@@ -62,6 +63,7 @@ func _ready() -> void:
 	material.albedo_color = Color(0.28, 0.33, 0.22) if kind == "frag" else Color(0.55, 0.58, 0.6)
 	body.material_override = material
 	add_child(body)
+	ActorSilhouette.attach_object(body, ActorSilhouette.kind_of(thrower) if thrower and is_instance_valid(thrower) else "hostile")
 	var distance := Vector2(target.x - _from.x, target.z - _from.z).length()
 	_flight = clampf(distance / THROW_SPEED, 0.2, 1.4)
 	var rise := 0.5 + distance * ARC_PER_METRE
@@ -142,6 +144,8 @@ func _spawn_flash(at: Vector3) -> void:
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.albedo_color = Color(BLAST_COLOR, 0.7)
+	material.no_depth_test = true  # Over walls: a wall never hides where it went off (DESIGN.md §13.6).
+	material.render_priority = CombatFx.OVER_WALLS
 	ball.material_override = material
 	ball.top_level = true
 	scene.add_child(ball)

@@ -3,7 +3,8 @@ extends RefCounted
 ## data/config/camera.json (DESIGN.md §13.6): how the camera keeps what matters in view with no fog of
 ## war. The cutaway round the player (Cutaway), the silhouettes of actors behind walls (Silhouette), how
 ## projectiles show behind walls (Projectiles), the Secret room's cover (SecretCover), what counts as on
-## screen (on_screen(): sound markers, subtitles, finding exits) and the frame budget. Read once;
+## screen (on_screen(): sound markers, subtitles, finding exits), how far a vision range stim pulls the
+## camera out (Player) and the frame budget. Read once;
 ## problems() runs when the items load (ItemDB).
 
 const PATH := "res://data/config/camera.json"
@@ -71,8 +72,8 @@ static func problems_of(table: Dictionary) -> Array[String]:
 		found.append("camera.json: cutaway stub_height must be 0 to 0.6 m, or a wall's stub hides the feet of someone against it")
 	if float(cut.get("depth_start", -1.0)) < 0.0:
 		found.append("camera.json: cutaway depth_start can't be below 0")
-	if float(cut.get("depth_start", 0.0)) + float(cut.get("depth_ramp", 0.0)) > 0.6:
-		found.append("camera.json: cutaway depth_start + depth_ramp must be 0.6 m or less, or the top of a wall the player stands against hides the head")
+	if float(cut.get("depth_start", 0.0)) + float(cut.get("depth_ramp", 0.0)) > 0.35:
+		found.append("camera.json: cutaway depth_start + depth_ramp must be 0.35 m or less (the body's radius: whatever hides a player standing against it is at least that far toward the camera)")
 	var looks: Variant = table.get("silhouettes", {})
 	if not looks is Dictionary:
 		found.append("camera.json: no silhouettes")
@@ -98,6 +99,9 @@ static func problems_of(table: Dictionary) -> Array[String]:
 	var inset := float(table.get("screen", {}).get("inset", -1.0)) if table.get("screen") is Dictionary else -1.0
 	if inset < 0.0 or inset >= 0.25:
 		found.append("camera.json: screen inset must be 0 to 0.25")
+	var stims := float(table.get("stims", {}).get("vision_range_zoom", -1.0)) if table.get("stims") is Dictionary else -1.0
+	if stims < 0.0 or stims > 2.0:
+		found.append("camera.json: stims vision_range_zoom must be 0 to 2")
 	if not table.get("budget") is Dictionary or float(table.budget.get("update_ms", 0.0)) <= 0.0:
 		found.append("camera.json: budget needs update_ms above 0")
 	return found

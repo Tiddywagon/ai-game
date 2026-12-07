@@ -39,6 +39,7 @@ func _ready() -> void:
 	_place_flip_cover()
 	_apply_raid()
 	FigureTable.place_landmarks(get_tree())  # An original point of interest's figure, some raids.
+	Cutaway.prepare(self)  # Tall landmarks, props, trees and lamps cut away round the player (DESIGN.md §13.6).
 	_start_msec = Time.get_ticks_msec()
 	_player.died.connect(_on_player_died)
 	_raid.raid_ended.connect(_on_raid_ended)

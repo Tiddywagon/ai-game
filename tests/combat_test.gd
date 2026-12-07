@@ -1219,8 +1219,11 @@ func _ai_fight() -> void:
 	var took := await ticks_until(func() -> bool: return pmc.is_dead or scav.is_dead, 60 * 40)
 	projectiles.round_ended.disconnect(on_end)
 	var winner: Node = scav if pmc.is_dead else pmc
-	check(took > 0 and not killing.is_empty() and killing[0].shooter == winner,
-		"a PMC and a Scav 12 m apart in the open: the %s wins in %.1f s, %d rounds flown, the kill a projectile" % ["PMC" if winner == pmc else "Scav", took / 60.0, projectiles.fired - fired])
+	# A round's heavy bleed can finish the loser off between shots: still the winner's projectile.
+	var cause: Dictionary = (pmc if winner == scav else scav).health.death_cause
+	var bled: bool = cause.get("kind") == "bleed" and cause.get("source", {}).get("kind") == "shot"
+	check(took > 0 and ((not killing.is_empty() and killing[0].shooter == winner) or bled),
+		"a PMC and a Scav 12 m apart in the open: the %s wins in %.1f s, %d rounds flown, the kill a projectile%s" % ["PMC" if winner == pmc else "Scav", took / 60.0, projectiles.fired - fired, " (its bleed)" if bled else ""])
 	check(took > 0 and took < 60 * 20, "AI-vs-AI fights end in under 20 s (%.1f s)" % (took / 60.0))
 	region.queue_free()
 	await clear_arena()

@@ -925,16 +925,18 @@ func _can_sprint() -> bool:
 
 
 ## Through a scope the camera pulls out and leads toward the aim point, so the longer view is on screen.
+## A vision range bonus (a stim) pulls it out too: camera.json stims vision_range_zoom of the bonus.
 func _update_camera_view() -> void:
 	var camera := get_viewport().get_camera_3d() as TopDownCamera
 	if camera == null:
 		return
+	var sight := maxf(1.0, 1.0 + CameraConfig.number("stims", "vision_range_zoom", 0.6) * (status_range_multiplier() - 1.0))
 	var optic := VisionSystem.config.optic(current_optic())
 	if optic == null or optic_blend <= 0.0:
 		camera.focus_offset = Vector3.ZERO
-		camera.zoom = 1.0
+		camera.zoom = sight
 		return
-	var zoom := lerpf(1.0, optic.camera_zoom, optic_blend)
+	var zoom := lerpf(1.0, optic.camera_zoom, optic_blend) * sight
 	var to_aim := aim_point - global_position
 	var lead := (Vector3(to_aim.x, 0.0, to_aim.z) * optic.camera_lead).limit_length(optic.camera_max_lead)
 	var limits := camera.ground_half_extents(zoom) * MAX_LEAD_SCREEN_SHARE

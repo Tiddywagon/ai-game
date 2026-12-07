@@ -17,3 +17,4 @@ combat
 ui
 floors
 floor_loot
+camera

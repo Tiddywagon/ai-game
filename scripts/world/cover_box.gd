@@ -5,7 +5,8 @@ extends StaticBody3D
 ## Set its size and material in the Inspector; the mesh and collision are built from them.
 ## Its origin is its centre, like a CSG box. Only rotate it around Y.
 ## It also blocks sight (DESIGN.md §13.6): it joins the "vision" physics layer, which the AI's sight
-## lines are traced against.
+## lines are traced against. A tall one (a wall, tall cover) draws with the camera's cutaway round the
+## player (Cutaway); low cover never does.
 
 ## Decides what bullets can go through (DESIGN.md §13.4). Only add new values at the end.
 enum CoverMaterial { WOOD, CONCRETE, METAL }
@@ -85,6 +86,8 @@ func _rebuild() -> void:
 	box_mesh.size = size
 	_mesh.mesh = box_mesh
 	_mesh.material_override = _material_for(cover_material, tint)
+	if not Engine.is_editor_hint() and Cutaway.is_tall(_mesh):
+		_mesh.material_override = Cutaway.material_for(_mesh.material_override)  # Cut away round the player.
 	var box_shape := BoxShape3D.new()
 	box_shape.size = size
 	_shape.shape = box_shape

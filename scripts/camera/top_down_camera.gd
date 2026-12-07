@@ -6,6 +6,8 @@ extends Camera3D
 ## It carries the ears (an AudioListener3D, `ears`) down at the target: positional sounds (voices, raid
 ## events, a flare) are as loud as they are far from the player, not from the camera up in the air,
 ## and pan the way the screen faces.
+## Every frame it sets the cutaway round the target (Cutaway.update(): the see-through circle in tall
+## walls, cover, props and doors, so they never hide the player; DESIGN.md §13.6).
 
 ## The node to follow, usually the player.
 @export var target: Node3D
@@ -38,6 +40,7 @@ var _time := 0.0
 
 func _ready() -> void:
 	rotation_degrees = Vector3(-pitch_degrees, 0.0, 0.0)
+	Cutaway.configure()
 	# This camera moves every frame using the target's already-smoothed position,
 	# so Godot's physics interpolation must not smooth it a second time.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -84,6 +87,11 @@ func _process(delta: float) -> void:
 	global_position = _follow_position + offset
 	if ears:
 		ears.global_position = _ears_position()
+	Cutaway.update(self, target)
+
+
+func _exit_tree() -> void:
+	Cutaway.update(self, null)
 
 
 ## The target's head, where it hears from.

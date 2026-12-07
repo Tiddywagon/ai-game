@@ -4,6 +4,7 @@ extends Node3D
 ## that bounce and fade (one MultiMesh), the white flash on an actor that's hit (Actor.flash_white()
 ## asks for its overlay mesh here), screen shake and hit-stop. Every effect has an on/off in
 ## data/config/combat.tres ("Feedback"); Settings > Accessibility turns screen shake and hit-stop off.
+## The flash, the tells and the afterimages draw over walls, so a wall never hides them (OVER_WALLS).
 ## Hit-stop slows the game (Engine.time_scale) for a number of frames (its seconds at 60 frames a
 ## second), counted frame by frame rather than in scaled or real time, so it always ends, the same in
 ## tests as in play; it is undone if the scene changes.
@@ -24,9 +25,14 @@ const CASING_BOUNCE := 0.35
 const CASING_COLOR := Color(0.95, 0.72, 0.3)
 const SHELL_COLOR := Color(0.85, 0.18, 0.15)
 
+## The render priority of what draws over walls with no depth test (rounds, the hit flash, the boss
+## tells, roll afterimages; DESIGN.md §13.6): after the scene's other see-through things (silhouettes,
+## a dark room's shading, signs), so nothing dims or covers them.
+const OVER_WALLS := 1
+
 const FLASH_SHADER := """
 shader_type spatial;
-render_mode unshaded, depth_draw_never, shadows_disabled, cull_back;
+render_mode unshaded, depth_draw_never, depth_test_disabled, shadows_disabled, cull_back;
 instance uniform float flash = 0.0;
 void fragment() {
 	ALBEDO = vec3(1.0);
@@ -36,7 +42,7 @@ void fragment() {
 ## An enemy's warning glow before it shoots (Bot.show_tell()): an additive rim-lit overlay.
 const GLOW_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_back;
+render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, shadows_disabled, cull_back;
 instance uniform float glow = 0.0;
 instance uniform vec4 glow_color : source_color = vec4(1.0, 0.4, 0.1, 1.0);
 void fragment() {
@@ -49,7 +55,7 @@ const WINDUP_PLAYERS := 3
 const WINDUP_RATE := 22050
 const GHOST_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_back;
+render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, shadows_disabled, cull_back;
 instance uniform vec4 tint = vec4(0.6, 0.8, 1.0, 0.4);
 void fragment() {
 	float rim = 1.0 - abs(dot(NORMAL, VIEW));
@@ -96,11 +102,11 @@ func _ready() -> void:
 	_flash_material = ShaderMaterial.new()
 	_flash_material.shader = Shader.new()
 	_flash_material.shader.code = FLASH_SHADER
-	_flash_material.render_priority = Material.RENDER_PRIORITY_MAX
+	_flash_material.render_priority = OVER_WALLS
 	_glow_material = ShaderMaterial.new()
 	_glow_material.shader = Shader.new()
 	_glow_material.shader.code = GLOW_SHADER
-	_glow_material.render_priority = Material.RENDER_PRIORITY_MAX
+	_glow_material.render_priority = OVER_WALLS
 	for i in WINDUP_PLAYERS:
 		var tone := AudioStreamPlayer3D.new()
 		tone.unit_size = 10.0
@@ -110,7 +116,7 @@ func _ready() -> void:
 	_ghost_material = ShaderMaterial.new()
 	_ghost_material.shader = Shader.new()
 	_ghost_material.shader.code = GHOST_SHADER
-	_ghost_material.render_priority = Material.RENDER_PRIORITY_MAX
+	_ghost_material.render_priority = OVER_WALLS
 	_ghost_mesh = CapsuleMesh.new()
 	_ghost_mesh.radius = 0.33
 	_ghost_mesh.height = 1.1

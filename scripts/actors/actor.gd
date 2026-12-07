@@ -177,6 +177,8 @@ var _blind_length := 0.0
 @onready var _hitbox: Area3D = $Hitbox
 @onready var _hitbox_shape: CollisionShape3D = $Hitbox/CollisionShape3D
 @onready var _body: Node3D = $Body
+## Its silhouette through walls and cover (ActorSilhouette).
+var silhouette: ActorSilhouette
 @onready var weapon: Weapon = $Body/Gun
 
 
@@ -190,6 +192,7 @@ func _ready() -> void:
 	_set_height(stand_height)
 	_update_hitbox()
 	set_faction(faction)
+	silhouette = ActorSilhouette.attach(self)  # Shows through whatever hides it (DESIGN.md §13.6).
 
 
 ## Joins faction `id` (&"" for none): its colours on the body and an accent band (Factions.apply_look();

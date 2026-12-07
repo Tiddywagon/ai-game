@@ -8,7 +8,9 @@ extends Node3D
 ## (Actor.take_hit(), ArmorRules); damage falls off over its range (Ballistics.damage_kept()); a rolling
 ## actor in i-frames (Actor.is_dodging()) lets it pass. It lives until it has flown its range (range ÷
 ## speed). Drawn in batches (two MultiMeshes): a glowing core with a soft halo and a fading trail,
-## coloured by who fired (ProjectileTable.color()), so incoming fire is always readable.
+## coloured by who fired (ProjectileTable.color()), so incoming fire is always readable. Walls never hide
+## them: they draw over everything, a little fainter where something stands in front (camera.json
+## projectiles behind; DESIGN.md §13.6).
 ## At fire time the shot is heard (NoiseSystem) and everyone near its line is told they're under fire
 ## (Actor.on_bullet_near(): AI react to the shot as before).
 ## Speeds, sizes, patterns, colours and the live budget are in data/config/projectiles.json.
@@ -21,31 +23,50 @@ var config: CombatConfig = preload("res://data/config/combat.tres")
 ## Most surfaces (wood, near misses, rolling actors) one round can pass in one tick before it's spent.
 const MAX_SURFACES := 6
 
+## Rounds draw over walls (no depth test): where the depth buffer shows something nearer the camera than
+## the round, at `behind` of their strength (camera.json projectiles behind; DESIGN.md §13.6).
+const BEHIND_CODE := """
+uniform sampler2D depth_texture : hint_depth_texture, filter_nearest;
+uniform float behind = 0.7;
+float shown(vec2 screen_uv, vec3 vertex, mat4 inv_projection) {
+	float depth = texture(depth_texture, screen_uv).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec3 ndc = vec3(screen_uv, depth) * 2.0 - 1.0;
+#else
+	vec3 ndc = vec3(screen_uv * 2.0 - 1.0, depth);
+#endif
+	vec4 seen = inv_projection * vec4(ndc, 1.0);
+	return seen.z / seen.w > vertex.z + 0.05 ? behind : 1.0;
+}
+"""
 const CORE_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_back;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, shadows_disabled, cull_back;
+#BEHIND
 void fragment() {
 	ALBEDO = mix(COLOR.rgb, vec3(1.0), 0.55) * 1.6;
-	ALPHA = 1.0;
+	ALPHA = shown(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
 }
 """
 const HALO_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_back;
+render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, shadows_disabled, cull_back;
+#BEHIND
 void fragment() {
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	ALBEDO = COLOR.rgb * 1.4;
-	ALPHA = 0.95 * facing * facing;
+	ALPHA = 0.95 * facing * facing * shown(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
 }
 """
 const TRAIL_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_disabled;
+render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, shadows_disabled, cull_disabled;
+#BEHIND
 void fragment() {
 	float along = 1.0 - UV.y;
 	float edge = 1.0 - abs(UV.x * 2.0 - 1.0);
 	ALBEDO = COLOR.rgb * 1.4;
-	ALPHA = along * sqrt(along) * edge;
+	ALPHA = along * sqrt(along) * edge * shown(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
 }
 """
 
@@ -332,11 +353,7 @@ static func _round_mesh() -> ArrayMesh:
 		sphere.radial_segments = 10
 		sphere.rings = 5
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sphere.get_mesh_arrays())
-		var material := ShaderMaterial.new()
-		material.shader = Shader.new()
-		material.shader.code = part[1]
-		material.render_priority = Material.RENDER_PRIORITY_MAX
-		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, _over_walls(part[1]))
 	return mesh
 
 
@@ -350,9 +367,16 @@ static func _trail_mesh() -> ArrayMesh:
 	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 2, 1, 3])
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, _over_walls(TRAIL_SHADER))
+	return mesh
+
+
+## A material from `code` that draws over walls (BEHIND_CODE), after the scene's other see-through
+## things (CombatFx.OVER_WALLS).
+static func _over_walls(code: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = Shader.new()
-	material.shader.code = TRAIL_SHADER
-	material.render_priority = Material.RENDER_PRIORITY_MAX
-	mesh.surface_set_material(0, material)
-	return mesh
+	material.shader.code = code.replace("#BEHIND", BEHIND_CODE)
+	material.set_shader_parameter("behind", CameraConfig.number("projectiles", "behind", 0.7))
+	material.render_priority = CombatFx.OVER_WALLS
+	return material

@@ -264,3 +264,22 @@ common/physics_jitter_fix=0.0
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
 textures/vram_compression/import_etc2_astc=true
+
+[shader_globals]
+
+cutaway_focus={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cutaway_camera={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+cutaway_shape={
+"type": "vec4",
+"value": Vector4(1.8, 0.6, 0.5, 1)
+}
+cutaway_depth={
+"type": "vec2",
+"value": Vector2(0, 0.3)
+}

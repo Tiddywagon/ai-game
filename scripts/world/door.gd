@@ -259,6 +259,9 @@ func _build() -> void:
 	material.albedo_color = [Color(0.55, 0.4, 0.25), Color(0.7, 0.7, 0.66), Color(0.4, 0.45, 0.5)][cover_material]
 	material.roughness = 0.8
 	mesh.material_override = material
+	var tall := not Engine.is_editor_hint() and height > CameraConfig.number("cutaway", "tall_from", 1.35)
+	if tall:
+		mesh.material_override = Cutaway.material_for(material)  # Cut away round the player (DESIGN.md §13.6).
 	_panel.add_child(mesh)
 	if locked:
 		var plate := MeshInstance3D.new()  # A red lock plate by the handle.
@@ -271,7 +274,7 @@ func _build() -> void:
 		red.albedo_color = plate_color
 		red.emission_enabled = true
 		red.emission = plate_color * 0.5
-		plate.material_override = red
+		plate.material_override = Cutaway.material_for(red) if tall else red
 		_panel.add_child(plate)
 	if _key_label:
 		_key_label.free()

@@ -116,7 +116,7 @@ func _add_cracks() -> void:
 			var box := BoxMesh.new()
 			box.size = Vector3(float(strip[2]), 0.05, 0.02)
 			crack.mesh = box
-			crack.material_override = material
+			crack.material_override = Cutaway.material_for(material)  # Cut with the wall round the player.
 			var depth := (size.z if long_x else size.x) / 2.0 + 0.012
 			var across := float(strip[0]) * (size.x if long_x else size.z) * 0.5
 			var up := float(strip[1]) * size.y * 0.35
