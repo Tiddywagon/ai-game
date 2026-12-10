@@ -1,4 +1,4 @@
-# Work plan (feature batch complete)
+# Work plan
 
 Working notes for the feature batch, now complete (the status table below). DESIGN.md stays the source of truth for how the game
 behaves; these files say what is left to build and how the work is done, so the plan survives a fresh clone.
@@ -30,6 +30,9 @@ behaves; these files say what is left to build and how the work is done, so the 
 | E19d | Quests, operations, POIs, bosses and the rest of the content on floors and themes; DESIGN §5 rewritten: [E19_floor_descent.md](E19_floor_descent.md) (suites `tests/floors_test.gd`, `tests/quests_test.gd`, `tests/quest_content_test.gd`, `tests/operations_test.gd`, and every suite the themes touched) | done |
 | E19 | The floor descent (E19a-E19d): ENTER RAID always generates floors; the fixed maps are the Shooting Range's practice yard and test fixtures | done |
 | E20 | Camera that never hides the player, enemies or bullets behind walls (cutaway / silhouettes); the fog of war removed: [E20_camera_no_fog.md](E20_camera_no_fog.md) (suites `tests/camera_test.gd`, `tests/floors_test.gd`) | done |
+| E21a | Effect system (bullet behaviours, statuses, triggers) and 66 special weapons with own ammo pools, rarity by depth (pack 3.1d): [E21_special_weapons_relics_loot_rooms.md](E21_special_weapons_relics_loot_rooms.md) (suite `tests/special_weapons_test.gd`) | to do |
+| E21b | Relics, the Relic bar, extract conversion and trophies; synergies, SYNERGY! popup, Synergy Codex, hover highlight (pack 3.1e): [E21_special_weapons_relics_loot_rooms.md](E21_special_weapons_relics_loot_rooms.md) (suite `tests/relics_test.gd`) | to do |
+| E21c | Loot rooms 1-3 a floor: valuables and center chests, six chest tiers with per-floor odds, locks, mimic, cursed and pick-one-of-two twists, synergy weighting (pack 4.2c): [E21_special_weapons_relics_loot_rooms.md](E21_special_weapons_relics_loot_rooms.md) (suite `tests/loot_rooms_test.gd`) | to do |
 | | **The first batch (through E9) is complete**: every step is done and no known bug is open | |
 
 The tables the original requests referred to ("the 6 loadouts from the table", the barter table) never came
