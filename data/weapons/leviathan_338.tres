@@ -12,6 +12,7 @@ automatic = false
 magazine_size = 5
 reload_time = 3.2
 empty_reload_time = 3.9
+damage_scale = 0.4
 vertical_recoil = 3.0
 horizontal_recoil = 0.6
 recoil_recovery = 5.5

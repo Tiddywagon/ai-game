@@ -629,7 +629,7 @@ func _guns() -> void:
 	var count: int = projectiles.fired
 	check(shooter.weapon.pull_trigger(shooter, origin, Vector3(0.0, 1.3, -10.0), 0.0), "the Mosin fires")
 	var trick: RefCounted = projectiles.live().back()
-	var plain: float = load("res://scripts/combat/combat_balance.gd").round_damage(db.get_item("ammo_762x54r_lps"))
+	var plain: float = load("res://scripts/combat/combat_balance.gd").round_damage(db.get_item("ammo_762x54r_lps"), 1.0, config, shooter.weapon.data)
 	check(projectiles.fired == count + 1 and trick.trick and is_equal_approx(trick.damage, plain * (1.0 + shooter.weapon.data.trick_damage_bonus)),
 		"its round flies with +%.0f%% damage (%.1f) and the trick flag" % [shooter.weapon.data.trick_damage_bonus * 100.0, trick.damage])
 
@@ -788,13 +788,32 @@ func _balance() -> void:
 	section("Damage rebalance: a few hits to kill, armor and parts still matter (the TTK table)")
 	var balance: GDScript = load("res://scripts/combat/combat_balance.gd")
 	check(config.bullet_damage_scale < 0.5, "bullets deal %.0f%% of their rounds' damage (pellets %.0f%% of that)" % [config.bullet_damage_scale * 100.0, config.pellet_damage_scale * 100.0])
-	check(balance.problems().is_empty(), "no round kills from full health in one hit, but a heavy round (%.0f+ damage) to an unprotected head (%s)" % [config.heavy_round_damage, str(balance.problems())])
+	check(balance.problems().is_empty(), "no round kills from full health in one hit, but a heavy round (%.0f+ damage) or a bolt-action rifle's to an unprotected head (%s)" % [config.heavy_round_damage, str(balance.problems())])
+	# Bolt-action rifles have their own scale (the Leviathan its own on top), the same round from
+	# another gun the shared one; only theirs may kill an unprotected head.
+	var lps: Resource = db.get_item("ammo_762x54r_lps")
+	var svd: Resource = db.get_item("svd").weapon
+	var mosin: Resource = db.get_item("mosin_rifle").weapon
+	var leviathan: Resource = db.get_item("leviathan_338").weapon
+	var from_svd: float = balance.round_damage(lps, 1.0, config, svd)
+	var from_mosin: float = balance.round_damage(lps, 1.0, config, mosin)
+	check(is_equal_approx(from_svd, float(lps.stats.damage) * config.bullet_damage_scale)
+		and is_equal_approx(from_mosin, float(lps.stats.damage) * float(config.class_damage_scale.get("bolt_action", 0.0))) and from_mosin > from_svd,
+		"7.62x54R LPS: %.1f a hit from the SVD, %.1f from the Mosin (bolt-action rifles %.0f%%)" % [from_svd, from_mosin, from_mosin / float(lps.stats.damage) * 100.0])
+	check(leviathan.damage_scale > 0.0 and is_equal_approx(balance.damage_scale(leviathan, config), leviathan.damage_scale),
+		"the Leviathan's own scale (%.0f%%) beats its class's" % [leviathan.damage_scale * 100.0])
+	var head_hp: float = load("res://data/config/health.tres").head_hp
+	check(from_mosin >= head_hp and balance.may_one_shot_head(lps, mosin, config) and not balance.may_one_shot_head(lps, svd, config),
+		"a bolt-action round may kill an unprotected head in one hit (%.1f of %.0f HP); from the SVD it may not" % [from_mosin, head_hp])
+	var no_exception: Resource = config.duplicate()
+	no_exception.one_shot_head_classes = PackedStringArray()
+	check(not balance.problems(no_exception).is_empty(), "without the bolt-action exception the rule would catch them (%d)" % balance.problems(no_exception).size())
 	var old: Resource = config.duplicate()
 	old.bullet_damage_scale = 1.0
 	old.pellet_damage_scale = 1.0
 	var broke := {}
 	for problem: String in balance.problems(old):
-		broke[problem.get_slice(":", 0)] = true
+		broke[problem.get_slice(":", 0).get_slice(" ", 0)] = true
 	check(broke.size() > 10, "at the old full damage %d of the 50 rounds broke that rule" % broke.size())
 	var rows: Array = balance.ttk_table()
 	check(rows.size() == 7, "one row per gun class")

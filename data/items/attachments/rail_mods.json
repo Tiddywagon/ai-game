@@ -5,7 +5,7 @@
    "stats": {"mod": {"kind": "foregrip", "handling": {"vertical_recoil": 0.3, "horizontal_recoil": 0.6, "hip_spread": 0.6, "ergonomics": 1.2}}}},
   {"id": "bipod_grip", "name": "Bipod grip", "description": "A vertical grip that splits into a bipod. Very steady, heavy.", "category": "attachment", "rarity": "rare", "weight": 0.2, "value": 19000,
    "stats": {"mod": {"kind": "foregrip", "handling": {"vertical_recoil": 1.0, "horizontal_recoil": 1.0, "recoil_recovery": 0.6, "max_bloom": 0.8, "ergonomics": -3}}}},
-  {"id": "foregrip_carbon", "name": "Carbon fibre foregrip", "description": "Feather-light grip from a competition rifle.", "category": "attachment", "rarity": "epic", "weight": 0.04, "value": 42000,
+  {"id": "foregrip_carbon", "name": "Carbon fibre foregrip", "description": "Feather-light grip from a competition rifle.", "category": "attachment", "rarity": "epic", "weight": 0.04, "value": 60000,
    "stats": {"mod": {"kind": "foregrip", "modifiers": {"aim_speed": 3}}}},
   {"id": "pistol_light", "name": "Pistol light", "description": "A compact weapon light. Fits any tactical rail.", "category": "attachment", "rarity": "common", "weight": 0.08, "value": 3500,
    "stats": {"mod": {"kind": "tactical"}}},

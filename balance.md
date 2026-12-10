@@ -1,8 +1,16 @@
 # Balance report
 
 This report is read straight from the data files: every item in `data/items/`, the guns in `data/weapons/`, the
-trader offers in `data/traders/offers.json` and the rules in DESIGN.md (Sections 6, 10, 13.4.4, 14). It changes
-nothing. The last section lists suggested number changes, which wait for approval.
+trader offers in `data/traders/offers.json` and the rules in DESIGN.md (Sections 6, 10, 13.4.4, 14). The last
+section lists suggested number changes.
+
+> **Status: approved and applied (2026-12-10).** Every change in Section 5 is now in the data, including the
+> bolt-action damage scale and its head-shot exception (`CombatConfig.class_damage_scale` and
+> `one_shot_head_classes`, `WeaponData.damage_scale`, `CombatBalance.damage_scale()`). For the Mosin the
+> option with change #1 was used: value 26,000, price 42,000. The scale also applies to enemies: Scavs that
+> roll a Mosin, USEC PMCs with a Huntsman 700, Old Leshy and his Trappers. The tables in Sections 1–4 show the
+> data before the changes. DESIGN.md (Sections 6.4, 10, 12.2, 13.4.4, 13.7 and the Quick Buy table) and the
+> tests that quote prices now carry the new numbers.
 
 **How the numbers were worked out**
 - **Items:** 571 items are in the data. 15 of them are retired (13 old map keys and the two old maps): they never

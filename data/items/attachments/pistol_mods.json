@@ -9,7 +9,7 @@
    "stats": {"mod": {"kind": "pistol_grip", "fits": ["bastion"], "standard": true}}},
   {"id": "bastion_grip_rubber", "name": "Bastion rubber grip", "description": "Wrap-around rubber. Easier to hold through the big recoil.", "category": "attachment", "rarity": "uncommon", "weight": 0.05, "value": 3000,
    "stats": {"mod": {"kind": "pistol_grip", "fits": ["bastion"], "handling": {"vertical_recoil": 0.5, "horizontal_recoil": 0.5, "recoil_recovery": 0.5, "ergonomics": 1.2}}}},
-  {"id": "bastion_grip_custom", "name": "Bastion custom grip", "description": "Hand-checkered G10 panels and a magwell from a custom shop.", "category": "attachment", "rarity": "epic", "weight": 0.04, "value": 42000,
+  {"id": "bastion_grip_custom", "name": "Bastion custom grip", "description": "Hand-checkered G10 panels and a magwell from a custom shop.", "category": "attachment", "rarity": "epic", "weight": 0.04, "value": 60000,
    "stats": {"mod": {"kind": "pistol_grip", "fits": ["bastion"], "handling": {"vertical_recoil": 0.6, "horizontal_recoil": 0.6, "recoil_recovery": 0.6, "bloom_recovery": 0.5, "ergonomics": 1.2}, "modifiers": {"aim_speed": 3}}}},
   {"id": "bastion_mag_8", "name": "Bastion 8-round magazine", "description": "Standard single-stack magazine.", "category": "attachment", "rarity": "common", "weight": 0.09, "value": 1500, "loot_weight": 0.6,
    "stats": {"mod": {"kind": "magazine", "fits": ["bastion"], "standard": true, "capacity": 8}}},

@@ -38,7 +38,11 @@ wood_penetration_loss = 15.0
 gunshot_noise = 60.0
 bullet_damage_scale = 0.3
 pellet_damage_scale = 0.6
+class_damage_scale = {
+"bolt_action": 0.55
+}
 heavy_round_damage = 85.0
+one_shot_head_classes = PackedStringArray("bolt_action")
 reference_velocity = 800.0
 min_range_factor = 0.35
 falloff_start = 0.4

@@ -5,6 +5,6 @@
    "stats": {"caliber": "9x18", "round_type": "ball", "damage": 50, "penetration": 12, "armor_damage": 28, "fragmentation": 0.15, "velocity": 302, "recoil": 0, "accuracy": 0, "ricochet": 0.25, "light_bleed": 0.3, "heavy_bleed": 0.1}},
   {"id": "ammo_9x18_hp", "name": "9x18 PM HP", "description": "Hollow point. Opens up in flesh, flattens on anything harder.", "category": "ammo", "rarity": "uncommon", "weight": 0.01, "value": 90, "max_stack": 50,
    "stats": {"caliber": "9x18", "round_type": "soft", "damage": 66, "penetration": 3, "armor_damage": 15, "fragmentation": 0.55, "velocity": 310, "recoil": 0, "accuracy": -5, "ricochet": 0.05, "light_bleed": 0.55, "heavy_bleed": 0.3}},
-  {"id": "ammo_9x18_pbm", "name": "9x18 PM PBM", "description": "Hardened-steel penetrator in a lacquered case. The only 9x18 that bothers armor.", "category": "ammo", "rarity": "epic", "weight": 0.01, "value": 650, "max_stack": 50,
+  {"id": "ammo_9x18_pbm", "name": "9x18 PM PBM", "description": "Hardened-steel penetrator in a lacquered case. The only 9x18 that bothers armor.", "category": "ammo", "rarity": "ultra_rare", "weight": 0.01, "value": 650, "max_stack": 50,
    "stats": {"caliber": "9x18", "round_type": "ap", "damage": 40, "penetration": 28, "armor_damage": 55, "fragmentation": 0.05, "velocity": 519, "recoil": 10, "accuracy": 5, "ricochet": 0.4, "light_bleed": 0.2, "heavy_bleed": 0.05}}
 ]

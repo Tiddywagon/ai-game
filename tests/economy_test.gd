@@ -119,24 +119,24 @@ func _loyalty_prices() -> void:
 		gs.trader_loyalty.bulat.level = level
 		gs.trader_loyalty.broker.level = level
 		var share: float = [0.0, 0.0, 0.03, 0.06, 0.09][level]
-		check(trading.price("bulat", rifle) == roundi(41000 * (1.0 - share)) and trading.price("broker", scope) == roundi(1150 * (1.0 - share)),
+		check(trading.price("bulat", rifle) == roundi(36000 * (1.0 - share)) and trading.price("broker", scope) == roundi(1150 * (1.0 - share)),
 			"LL%d: the AK-74N costs %d, the 6-8x scope $%d" % [level, trading.price("bulat", rifle), trading.price("broker", scope)])
 	gs.trader_loyalty.bulat.level = 2
-	check(trading.price_text("bulat", rifle) == "%s  ·  −3%% at your loyalty (was %s)" % [money.call(39770), money.call(41000)],
+	check(trading.price_text("bulat", rifle) == "%s  ·  −3%% at your loyalty (was %s)" % [money.call(34920), money.call(36000)],
 		"a BUY row shows the discount (%s)" % trading.price_text("bulat", rifle))
 	check(trading.discount_text("bulat") == "Buy prices: 3% off at your LL2 (6% at LL3, 9% at LL4)", "and the panel the levels to come (%s)" % trading.discount_text("bulat"))
 	gs.trader_loyalty.bulat.level = 4
 	check(trading.discount_text("bulat") == "Buy prices: 9% off at your LL4" and trading.discount_text("mole") == "", "at the top level just the share; Mole has no line")
 	# Every path charges price(): buy_block_reason() and buy() at LL4.
 	gs.trader_loyalty.bulat.level = 2
-	gs.roubles = 39770
-	check(trading.buy_block_reason(rifle, "bulat") == "", "39,770 is enough at LL2 (the discounted price is what's checked)")
-	gs.roubles = 39769
-	check(trading.buy_block_reason(rifle, "bulat") == "Not enough roubles", "39,769 isn't")
+	gs.roubles = 34920
+	check(trading.buy_block_reason(rifle, "bulat") == "", "34,920 is enough at LL2 (the discounted price is what's checked)")
+	gs.roubles = 34919
+	check(trading.buy_block_reason(rifle, "bulat") == "Not enough roubles", "34,919 isn't")
 	gs.roubles = 100000
 	var spent: int = gs.trader_loyalty.bulat.spent
-	check(trading.buy("bulat", rifle) == "" and gs.roubles == 100000 - 39770 and gs.trader_loyalty.bulat.spent == spent + 39770,
-		"buy() takes 39,770 and counts 39,770 toward money spent")
+	check(trading.buy("bulat", rifle) == "" and gs.roubles == 100000 - 34920 and gs.trader_loyalty.bulat.spent == spent + 34920,
+		"buy() takes 34,920 and counts 34,920 toward money spent")
 	gs.trader_loyalty.broker.level = 4
 	gs.dollars = 1047
 	spent = gs.trader_loyalty.broker.spent
@@ -147,8 +147,8 @@ func _loyalty_prices() -> void:
 	var resale: int = selling.best_resale(trading.offer_item(rifle))
 	check(resale > 0 and floor_rifle == ceili(resale * 1.03), "the AK-74N's floor is its best resale (%d) plus 3%% (%d)" % [resale, floor_rifle])
 	gs.trader_loyalty.bulat.level = 4
-	check(trading.price("bulat", rifle, 0.9) == floor_rifle and trading.price("bulat", rifle, 0.0) == 37310,
-		"a 90% cut stops at the floor; LL4's 9% leaves 37,310")
+	check(trading.price("bulat", rifle, 0.9) == floor_rifle and trading.price("bulat", rifle, 0.0) == 32760,
+		"a 90% cut stops at the floor; LL4's 9% leaves 32,760")
 	var cheap := {"id": "test_cheap_rifle", "item": "ak_74n", "count": 1, "price": floor_rifle - 100}
 	check(trading.price("bulat", cheap) == floor_rifle - 100, "an offer already below its floor isn't raised")
 	var whole: RefCounted = trading.offer_item(rifle)
@@ -178,10 +178,10 @@ func _loyalty_and_stock() -> void:
 	gs.trader_loyalty.bulat.spent = 9000000
 	check(not trading.update_loyalty("bulat") and gs.trader_loyalty.bulat.level == 2, "0.34 reputation doesn't reach LL3 (0.35)")
 	check(trading.shown_offers("bulat").has(rifle) and stock.left("bulat", rifle) == 2, "at LL2 the offer shows, 2 left")
-	check(trading.price("bulat", rifle) == 39770, "at LL2 it costs 3%% less: 39,770, not 41,000 (%d)" % trading.price("bulat", rifle))
+	check(trading.price("bulat", rifle) == 34920, "at LL2 it costs 3%% less: 34,920, not 36,000 (%d)" % trading.price("bulat", rifle))
 	check(trading.buy("bulat", rifle) == "" and trading.buy("bulat", rifle) == "" and gs.stash.count_of("ak_74n") == 2, "both are bought")
 	check(stock.left("bulat", rifle) == 0 and trading.buy("bulat", rifle).begins_with("Sold out until the restock")
-		and gs.stash.count_of("ak_74n") == 2 and gs.roubles == 500000 - 2 * 39770, "then it's sold out and a third costs nothing")
+		and gs.stash.count_of("ak_74n") == 2 and gs.roubles == 500000 - 2 * 34920, "then it's sold out and a third costs nothing")
 	check(stock.left("bulat", _offer("bulat", "bulat_ammo_9x18_p")) == -1, "an offer without stock has no limit")
 	check(is_equal_approx(stock.seconds_left("bulat"), 3600.0) and stock.restock_number("bulat") == 1, "the restock is an hour away")
 	stock.now_override = NOW + 3599.0

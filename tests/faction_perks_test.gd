@@ -62,8 +62,8 @@ func _discount() -> void:
 	for trader: String in load("res://scripts/data/trader_table.gd").ids():
 		check(trading.faction_discount(trader) == (0.05 if trader == "bulat" else 0.0), "%s: %.2f off for BEAR" % [trader, trading.faction_discount(trader)])
 	var mosin := _offer("bulat", "bulat_mosin_rifle")
-	check(int(mosin.price) == 32000 and trading.offer_level(mosin) == 1, "Bulat's Mosin: ₽ 32,000 at LL1")
-	check(trading.price("bulat", mosin) == 30400 and trading.price_text("bulat", mosin) == "%s  ·  −5%% as BEAR (was %s)" % [money.call(30400), money.call(32000)],
+	check(int(mosin.price) == 42000 and trading.offer_level(mosin) == 1, "Bulat's Mosin: ₽ 42,000 at LL1")
+	check(trading.price("bulat", mosin) == 39900 and trading.price_text("bulat", mosin) == "%s  ·  −5%% as BEAR (was %s)" % [money.call(39900), money.call(42000)],
 		"at LL1 it costs 5%% less: %s" % trading.price_text("bulat", mosin))
 	check(trading.discount_text("bulat") == "Buy prices: full price at your LL1 (3% off at LL2, 6% at LL3, 9% at LL4)  ·  5% off for BEAR",
 		"the panel says so (%s)" % trading.discount_text("bulat"))
@@ -71,23 +71,23 @@ func _discount() -> void:
 	check(trading.price("tinker", wires) == 10000 and trading.price_text("tinker", wires) == money.call(10000) and not "BEAR" in trading.discount_text("tinker"),
 		"Tinker's wires stay ₽ 10,000 for BEAR, nothing on his panel")
 	gs.trader_loyalty.bulat.level = 2
-	var at_two := roundi(32000 * (1.0 - 0.03) * (1.0 - 0.05))
-	check(trading.price("bulat", mosin) == at_two and at_two == 29488, "at LL2 on top of the 3%%: %d" % trading.price("bulat", mosin))
-	check(trading.price_text("bulat", mosin) == "%s  ·  −8%% at your loyalty and as BEAR (was %s)" % [money.call(29488), money.call(32000)],
+	var at_two := roundi(42000 * (1.0 - 0.03) * (1.0 - 0.05))
+	check(trading.price("bulat", mosin) == at_two and at_two == 38703, "at LL2 on top of the 3%%: %d" % trading.price("bulat", mosin))
+	check(trading.price_text("bulat", mosin) == "%s  ·  −8%% at your loyalty and as BEAR (was %s)" % [money.call(38703), money.call(42000)],
 		"the BUY row: %s" % trading.price_text("bulat", mosin))
 	check(trading.discount_text("bulat") == "Buy prices: 3% off at your LL2 (6% at LL3, 9% at LL4)  ·  5% more off for BEAR",
 		"the panel: %s" % trading.discount_text("bulat"))
 	# Every path charges price(): the block reason, buy(), quick buy and the flea market's trader price.
-	gs.roubles = 29488
-	check(trading.buy_block_reason(mosin, "bulat") == "", "₽ 29,488 is enough")
-	gs.roubles = 29487
-	check(trading.buy_block_reason(mosin, "bulat") == "Not enough roubles", "₽ 29,487 isn't")
+	gs.roubles = 38703
+	check(trading.buy_block_reason(mosin, "bulat") == "", "₽ 38,703 is enough")
+	gs.roubles = 38702
+	check(trading.buy_block_reason(mosin, "bulat") == "Not enough roubles", "₽ 38,702 isn't")
 	gs.roubles = 100000
 	var spent: int = gs.trader_loyalty.bulat.spent
-	check(trading.buy("bulat", mosin) == "" and gs.roubles == 100000 - 29488 and gs.trader_loyalty.bulat.spent == spent + 29488
-		and gs.stash.count_of("mosin_rifle") == 1, "buy() takes ₽ 29,488 and counts it toward money spent")
+	check(trading.buy("bulat", mosin) == "" and gs.roubles == 100000 - 38703 and gs.trader_loyalty.bulat.spent == spent + 38703
+		and gs.stash.count_of("mosin_rifle") == 1, "buy() takes ₽ 38,703 and counts it toward money spent")
 	var flea: Dictionary = load("res://scripts/progression/flea_market.gd").trader_price("mosin_rifle")
-	check(flea.get("trader") == "bulat" and int(flea.get("price", 0)) == 29488, "the flea market's trader price is the same (%s)" % str(flea))
+	check(flea.get("trader") == "bulat" and int(flea.get("price", 0)) == 38703, "the flea market's trader price is the same (%s)" % str(flea))
 	gs.trader_loyalty.bulat.level = 4
 	var card: Dictionary = load("res://scripts/data/quick_buy_table.gd").find("workhorse")
 	var bundle: float = load("res://scripts/data/quick_buy_table.gd").bundle_discount()
@@ -109,8 +109,8 @@ func _floor() -> void:
 	gs.trader_loyalty.bulat.level = 4
 	var base := _offer("bulat", "bulat_mosin_rifle")
 	var floor: int = trading.offer_floor(base)
-	check(floor > 0 and floor < 27664, "the Mosin's floor (%d) is below LL4 with the discount (27,664)" % floor)
-	check(trading.price("bulat", base) == 27664, "so LL4 and 5%% off: ₽ 27,664 (%d)" % trading.price("bulat", base))
+	check(floor > 0 and floor < 36309, "the Mosin's floor (%d) is below LL4 with the discount (36,309)" % floor)
+	check(trading.price("bulat", base) == 36309, "so LL4 and 5%% off: ₽ 36,309 (%d)" % trading.price("bulat", base))
 	var near := {"id": "test_perk_floor", "item": "mosin_rifle", "count": 1, "price": floor + 300}
 	check(trading.price("bulat", near) == floor, "an offer just above its floor stops at it (%d, floor %d)" % [trading.price("bulat", near), floor])
 	check(trading.price("bulat", near, 0.5) == floor, "with a bundle cut on top too")
@@ -133,7 +133,7 @@ func _other_faction() -> void:
 	check(trading.faction_discount("tinker") == 0.05 and trading.faction_discount("bulat") == 0.0, "USEC's discount is at Tinker's")
 	check(trading.price("tinker", wires) == 9500 and trading.price_text("tinker", wires) == "%s  ·  −5%% as USEC (was %s)" % [money.call(9500), money.call(10000)],
 		"Tinker's wires: %s" % trading.price_text("tinker", wires))
-	check(trading.price("bulat", mosin) == 32000 and trading.price_text("bulat", mosin) == money.call(32000) and not "USEC" in trading.discount_text("bulat"),
+	check(trading.price("bulat", mosin) == 42000 and trading.price_text("bulat", mosin) == money.call(42000) and not "USEC" in trading.discount_text("bulat"),
 		"Bulat's Mosin is full price for USEC")
 	check(trading.discount_text("tinker").ends_with("  ·  5% off for USEC"), "Tinker's panel says so (%s)" % trading.discount_text("tinker"))
 	gs.roubles = 9499

@@ -123,8 +123,8 @@ func _ready() -> void:
 ## Fires one round from `shooter` at `origin` (the body's centre line at gun height) along `direction`.
 ## `muzzle` is where it shows leaving the gun. The gun (`gun`, the stats it's fired with) and the round
 ## (`ammo`) set its speed and size (ProjectileTable), its range and energy (WeaponStats.shot_speed()),
-## its damage (the round's × `damage_multiplier`, a 360 trick shot's bonus, × CombatConfig.
-## bullet_damage_scale, × pellet_damage_scale for a shot shell's pellets) and penetration. `sound`: the
+## its damage (the round's × `damage_multiplier`, a 360 trick shot's bonus, × the gun's damage scale:
+## CombatBalance.round_damage()) and penetration. `sound`: the
 ## shot is heard (a shot shell's first pellet only). `trick`: a 360 trick shot (its hits count as one).
 ## `speed_scale` and `size_scale` multiply the speed and size (a line pattern's later rounds, an enemy
 ## pattern's: EnemyGunner). Returns the round.
@@ -141,7 +141,7 @@ func fire(shooter: Actor, origin: Vector3, direction: Vector3, ammo: ItemData, m
 	shot.speed = ProjectileTable.speed(gun, ammo, by_player) * speed_scale
 	shot.energy = minf(velocity / config.reference_velocity, 1.0)
 	shot.reach = Ballistics.MAX_RANGE * clampf(velocity / config.reference_velocity, config.min_range_factor, 1.0)
-	shot.damage = CombatBalance.round_damage(ammo, damage_multiplier, config)
+	shot.damage = CombatBalance.round_damage(ammo, damage_multiplier, config, gun)
 	shot.penetration = float(ammo.stats.get("penetration", 20))
 	shot.ammo = ammo
 	shot.gun = gun

@@ -17,7 +17,7 @@
    "stats": {"mod": {"kind": "stock", "fits": ["hornet"], "handling": {"vertical_recoil": -5, "horizontal_recoil": -3, "recoil_recovery": 0.4, "ergonomics": 2.5}}}},
   {"id": "hornet_mag_30", "name": "Hornet 30-round magazine", "description": "Curved steel magazine.", "category": "attachment", "rarity": "common", "size": [1, 2], "weight": 0.12, "value": 1600, "loot_weight": 0.6,
    "stats": {"mod": {"kind": "magazine", "fits": ["hornet"], "standard": true, "capacity": 30}}},
-  {"id": "hornet_drum_50", "name": "Hornet 50-round drum", "description": "Twin drum. Feeds better than it has any right to.", "category": "attachment", "rarity": "epic", "size": [2, 2], "weight": 0.45, "value": 38000,
+  {"id": "hornet_drum_50", "name": "Hornet 50-round drum", "description": "Twin drum. Feeds better than it has any right to.", "category": "attachment", "rarity": "epic", "size": [2, 2], "weight": 0.45, "value": 60000,
    "stats": {"mod": {"kind": "magazine", "fits": ["hornet"], "capacity": 50, "handling": {"ergonomics": -6}, "modifiers": {"malfunction": 8}}}},
   {"id": "wasp_handguard_std", "name": "Wasp 4.5in M-LOK handguard", "description": "Short handguard with M-LOK slots for a foregrip and a light.", "category": "attachment", "rarity": "common", "weight": 0.14, "value": 2000, "loot_weight": 0.5,
    "stats": {"mod": {"kind": "handguard", "fits": ["wasp"], "standard": true, "slots": [{"id": "foregrip", "name": "Foregrip", "kinds": ["foregrip"]}, {"id": "tactical", "name": "Tactical", "kinds": ["tactical"]}]}}},

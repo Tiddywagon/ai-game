@@ -24,6 +24,9 @@ extends Resource
 @export_range(0.2, 10.0, 0.05, "suffix:s") var reload_time := 2.2
 ## Seconds to reload an empty magazine: slower, because a round has to be chambered too.
 @export_range(0.2, 10.0, 0.05, "suffix:s") var empty_reload_time := 2.8
+## This gun's bullet damage scale (DESIGN.md §13.4.4): the round's damage × this as it leaves the
+## muzzle. 0: its class's (CombatConfig.class_damage_scale), else CombatConfig.bullet_damage_scale.
+@export_range(0.0, 2.0, 0.01) var damage_scale := 0.0
 
 @export_group("Projectiles")
 ## How the rounds leave (DESIGN.md §13.4; class defaults in data/config/projectiles.json). Speed in m/s

@@ -81,9 +81,17 @@ extends Resource
 ## parts work on the scaled damage. Melee and grenades aren't scaled.
 @export_range(0.05, 2.0, 0.01) var bullet_damage_scale: float
 @export_range(0.05, 2.0, 0.01) var pellet_damage_scale: float
-## Rounds with this much damage (stat) or more are heavy: the only ones that may kill from full health in
-## one hit, and only to an unprotected head (CombatBalance.problems() checks every round).
+## Gun classes whose bullets take their own scale instead of bullet_damage_scale, class id ->
+## scale (a gun's WeaponData.damage_scale overrides both): bolt-action rifles fire so slowly that the
+## shared scale left them seconds from a kill.
+@export var class_damage_scale: Dictionary = {}
+## Rounds with this much damage (stat) or more are heavy: with the rounds of one_shot_head_classes, the
+## only ones that may kill from full health in one hit, and only to an unprotected head
+## (CombatBalance.problems() checks every round).
 @export_range(0.0, 300.0, 1.0) var heavy_round_damage: float
+## Gun classes whose rounds may also kill an unprotected head in one hit, heavy or not (still never
+## the thorax).
+@export var one_shot_head_classes: PackedStringArray = PackedStringArray()
 
 @export_group("Rounds and armor")
 ## A round's velocity this fast (m/s) or faster reaches the full range (Ballistics.MAX_RANGE) and keeps
