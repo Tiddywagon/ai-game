@@ -57,7 +57,7 @@ func _refresh() -> void:
 		label.font_size = FONT_SIZE
 		label.pixel_size = PIXEL
 		label.outline_size = 10
-		label.outline_modulate = Color(0.0, 0.0, 0.0, 0.85)
+		label.outline_modulate = Color(UiTheme.BG, 0.85)
 		label.font = UiTheme.DISPLAY_FONT
 		label.position = Vector3.UP * STEP * _labels.size()
 		add_child(label)

@@ -776,6 +776,9 @@ func _sync_weapon(force := false) -> void:
 		return
 	var slot := inventory.weapon_slot()
 	var item: ItemInstance = inventory.equipment[slot] if slot != "" else null
+	if item and SpecialWeapons.is_special(item.data):
+		_sync_special(item, force)
+		return
 	# A gun without a round type yet takes the first matching ammo you carry.
 	if item and item.data.weapon and item.loaded_ammo == "":
 		item.loaded_ammo = _carried_ammo_for(item.data.weapon.caliber)
@@ -796,6 +799,37 @@ func _sync_weapon(force := false) -> void:
 		weapon.rounds = mini(_weapon_item.rounds_loaded(), weapon.data.magazine_size)
 		weapon.spare_rounds = inventory.count_of(ammo_id)
 	weapon.visible = weapon.has_gun() and not using_binoculars
+
+
+## The inventory item of the gun in hand, or null.
+func held_gun() -> ItemInstance:
+	return _weapon_item
+
+
+## The gun in hand takes its rounds from its item again (an ammo canister refilled a special weapon's pool).
+func refresh_weapon() -> void:
+	_sync_weapon()
+
+
+## A special weapon in hand (DESIGN.md §6.9): its own round, its magazine and its ammo pool as the
+## spare rounds (ItemInstance.loaded, pool); it doesn't wear.
+func _sync_special(item: ItemInstance, force: bool) -> void:
+	if force or item != _weapon_item:
+		_weapon_item = item
+		trick_window_left = 0.0
+		var stats := WeaponStats.build(item, GameState.skills)
+		equip_weapon(item.data.id, SpecialWeapons.round_id(item.data), item.pool, stats)
+		weapon.optic = stats.optic
+	weapon.rounds = mini(item.loaded, weapon.data.magazine_size)
+	weapon.spare_rounds = item.pool
+	weapon.visible = weapon.has_gun() and not using_binoculars
+
+
+## A special weapon's magazine and pool back on its item after a shot or a reload.
+func _store_special() -> void:
+	if _weapon_item and SpecialWeapons.is_special(_weapon_item.data):
+		_weapon_item.loaded = weapon.rounds
+		_weapon_item.pool = weapon.spare_rounds
 
 
 ## The round the gun fires next: the top of its magazine, else the type it reloads with.
@@ -821,7 +855,7 @@ func _carried_ammo_for(caliber: String, except := "") -> String:
 ## Reloading with none of the gun's round type left switches to another type of the same caliber you
 ## carry (it goes in on top of what's still in the magazine).
 func try_reload() -> bool:
-	if _weapon_item and weapon.has_gun() and not weapon.is_jammed and weapon.spare_rounds == 0 \
+	if _weapon_item and weapon.has_gun() and not SpecialWeapons.is_special(_weapon_item.data) and not weapon.is_jammed and weapon.spare_rounds == 0 \
 			and weapon.rounds < weapon.data.magazine_size:
 		var other := _carried_ammo_for(weapon.data.caliber, ammo_id)
 		if other != "":
@@ -844,7 +878,9 @@ func _on_round_fired() -> void:
 	raid_stats.shots += 1
 	if weapon.firing_trick_shot:
 		trick_window_left = 0.0  # Only the first shot in the window is a trick shot.
-	if _weapon_item:
+	if _weapon_item and SpecialWeapons.is_special(_weapon_item.data):
+		_store_special()
+	elif _weapon_item:
 		_weapon_item.fire_round()
 		_weapon_item.durability = maxf(weapon.durability, 0.0)
 		_chamber_top_round()
@@ -860,6 +896,9 @@ func _on_jam_cleared(ejected: bool) -> void:
 ## they are: found-in-raid rounds stay found in raid.
 func _on_reload_finished() -> void:
 	if _weapon_item == null:
+		return
+	if SpecialWeapons.is_special(_weapon_item.data):
+		_store_special()
 		return
 	var wanted := weapon.rounds - _weapon_item.rounds_loaded()
 	if wanted > 0:
@@ -978,6 +1017,79 @@ func on_hit_landed(target: Actor, damage: float, hit_position: Vector3, outcome:
 			_last_number_frame = frame
 			_last_number_target = target
 			_last_number_damage = damage
+
+
+## A special weapon's trigger (DESIGN.md §13.5.1): heal puts HP back on one damaged part picked at
+## random (not a blacked one), money pays roubles at once (like a sale to the wandering trader: kept
+## whatever happens after), slow time slows enemies and their rounds (Projectiles.slow_time()), reload
+## puts that many rounds back in the magazine from the pool (0: tops it up at once). Each shows over
+## the target.
+func on_effect_trigger(_trigger: String, actions: Dictionary, target: Actor) -> void:
+	var at := target.chest_point() if is_instance_valid(target) else chest_point()
+	for action: String in actions:
+		var value := float(actions[action])
+		match action:
+			"heal":
+				var damaged: Array[int] = []
+				for part in BodyHealth.Part.size():
+					if health.is_damaged(part) and not health.is_blacked(part):
+						damaged.append(part)
+				if not damaged.is_empty():
+					var healed := health.heal(damaged[randi() % damaged.size()], value)
+					if healed > 0.0:
+						_spawn_effect_popup(chest_point(), "+%d HP" % ceili(healed), Color(0.45, 1.0, 0.55))
+			"money":
+				var paid := roundi(value)
+				if paid > 0:
+					GameState.roubles += paid
+					Stats.earned(paid)
+					_spawn_effect_popup(at, "+" + UiFormat.money(paid), Color(1.0, 0.86, 0.35))
+			"slow_time":
+				Projectiles.slow_time(value)
+				_spawn_effect_popup(chest_point(), "SLOW", StatusEffects.color("chill"))
+			"reload":
+				var before := weapon.rounds
+				if value <= 0.0:
+					weapon.instant_reload()
+				elif weapon.spare_rounds != 0:
+					var back := mini(roundi(value), weapon.data.magazine_size - weapon.rounds)
+					if weapon.spare_rounds > 0:
+						back = mini(back, weapon.spare_rounds)
+						weapon.spare_rounds -= back
+					weapon.rounds += back
+					_store_special()
+				if weapon.rounds > before:
+					_spawn_effect_popup(chest_point(), "RELOADED", Color(0.6, 0.9, 1.0))
+
+
+## A burn, poison or shock you put on `target` killed it: your kill.
+func on_status_kill(target: Actor) -> void:
+	kills += 1
+	killed.emit(target)
+
+
+## A short word over `at` from a special weapon's trigger: rising and fading.
+func _spawn_effect_popup(at: Vector3, text: String, color: Color) -> void:
+	if get_tree().current_scene == null:
+		return
+	var label := Label3D.new()
+	label.name = "EffectPopup"
+	label.text = text
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.fixed_size = true
+	label.pixel_size = 0.0009
+	label.font_size = 40
+	label.outline_size = 10
+	label.modulate = color
+	label.outline_modulate = Color(0.05, 0.05, 0.08)
+	label.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	get_tree().current_scene.add_child(label)
+	label.global_position = at + Vector3.UP * 0.7
+	var tween := label.create_tween().set_parallel()
+	tween.tween_property(label, "global_position", label.global_position + Vector3.UP * 0.7, 0.9)
+	tween.tween_property(label, "modulate:a", 0.0, 0.9).set_delay(0.3)
+	tween.chain().tween_callback(label.queue_free)
 
 
 func take_hit(damage: float, from: Actor, hit_position: Vector3, shot: Dictionary = {}) -> Dictionary:

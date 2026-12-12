@@ -762,7 +762,7 @@ func _run_state() -> void:
 	var raid: Dictionary = run_script.begin("pmc", loadout, 4242)
 	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://savegame.json"))
 	var on_disk: Dictionary = saved.profile.get("run", {})
-	check(int(saved.version) == sm.SAVE_VERSION and sm.SAVE_VERSION == 25, "the save is version 25")
+	check(int(saved.version) == sm.SAVE_VERSION and sm.SAVE_VERSION >= 25, "the save is version 25 or later (26: E21a special weapons)")
 	check(int(on_disk.get("seed", 0)) == 4242 and int(on_disk.get("floor", 0)) == 1 and str(on_disk.get("side", "")) == "pmc"
 		and on_disk.get("gear") == JSON.parse_string(JSON.stringify(loadout.to_dict())),
 		"READY saves the run's seed, side, first floor and gear before the floor is built")

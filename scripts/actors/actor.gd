@@ -533,13 +533,21 @@ func equip_weapon(gun_id: String, ammo: String, spare: int, stats: WeaponData = 
 	weapon_id = gun_id
 	ammo_id = ammo
 	spare_rounds = spare
-	weapon.equip(ItemDB.get_item(gun_id) if gun_id != "" else null, ItemDB.get_item(ammo) if ammo != "" else null, spare, stats)
+	weapon.equip(ItemDB.get_item(gun_id) if gun_id != "" else null, _ammo_item(ammo), spare, stats)
+
+
+## The round with id `id`: an ammo item, or a special weapon's own round (SpecialWeapons.round_id()).
+## Null for "".
+static func _ammo_item(id: String) -> ItemData:
+	if id == "":
+		return null
+	return SpecialWeapons.round_by_id(id) if id.begins_with(SpecialWeapons.ROUND_PREFIX) else ItemDB.get_item(id)
 
 
 ## Swaps the loaded round type, keeping the round counts (debug key F3 in the test level).
 func set_ammo(id: String) -> void:
 	ammo_id = id
-	weapon.set_ammo(ItemDB.get_item(id))
+	weapon.set_ammo(_ammo_item(id))
 
 
 ## Short ammo description for the HUD, e.g. "5.45x39 PS (pen 28)" or "12ga 7mm buckshot (8 pellets, pen 3)".
@@ -1174,21 +1182,36 @@ func faces(point: Vector3) -> bool:
 func _update_firing() -> void:
 	# A burst gun goes on firing its burst once the trigger was pulled, held or not.
 	var bursting := weapon.burst_pending()
-	if not fire_input:
+	# A charging gun (special weapons, DESIGN.md §6.9) charges while the trigger is held and fires when
+	# it's let go, charged past its minimum (an empty one pulls as usual, to reload).
+	var releasing := false
+	if weapon.charges():
+		if fire_input and weapon.rounds > 0:
+			if has_aim and not is_rolling:
+				weapon.charge_up(get_physics_process_delta_time())
+			return
+		releasing = not fire_input and weapon.charge_ready()
+		if not fire_input and not releasing:
+			weapon.cancel_charge()
+	if not fire_input and not releasing:
 		weapon.release_trigger()
 		if not bursting:
 			return
 	if not has_aim or is_rolling or (cover and not is_peeking):
 		weapon.cancel_burst()
+		weapon.cancel_charge()
 		return  # Can't shoot mid-roll or while hidden behind cover.
 	var to_aim := aim_point - global_position
-	if absf(angle_difference(rotation.y, _yaw_toward(to_aim))) > deg_to_rad(MAX_AIM_ERROR_DEGREES):
+	if absf(angle_difference(rotation.y, _yaw_toward(to_aim))) > deg_to_rad(MAX_AIM_ERROR_DEGREES) and not releasing:
 		return  # Still turning toward the target.
 	# Bullets start at the body's centre line, so a gun poking into a wall can't shoot through it.
 	var origin := global_position + Vector3.UP * gun_height()
 	var target := origin + (aim_point - origin).rotated(Vector3.UP, deg_to_rad(aim_sway_degrees()))
 	if weapon.pull_trigger(self, origin, target, spread_degrees, bursting):
 		_on_fired()
+	if releasing:
+		weapon.cancel_charge()
+		weapon.release_trigger()
 
 
 ## The trigger was pulled and nothing happened: a jam or a missing part says so; an empty magazine

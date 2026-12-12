@@ -13,7 +13,10 @@ extends Node3D
 ## unique and Epic or Legendary loot (BossTable.add_boss_loot()). Place it before the RaidController,
 ## so the player's spawn keeps away from the squad. A generated floor's boss room (DESIGN.md §5.3) has
 ## the boss `always`, `guard_count` guards and health scaled by depth (`health_scale`, on the boss and
-## its guards), all from floors.json's scaling row; its rolls seeded by `spawn_seed`.
+## its guards), all from floors.json's scaling row; its rolls seeded by `spawn_seed`. A floor's boss may
+## also drop a special weapon (DESIGN.md §6.9: SpecialOdds.boss_chance() by `special_floor`, then
+## SpecialWeapons.roll() on that floor's odds, on a stream of its own): it falls beside the body when the
+## boss dies, never in its pockets (the AI never carry special weapons).
 
 const BOT_SCENE := preload("res://scenes/actors/bot.tscn")
 const BOSS_PROFILE := preload("res://data/bots/boss.tres")
@@ -39,6 +42,11 @@ var boss: Bot
 var guards: Array[Bot] = []
 var entry := {}
 var boss_loot: Array[ItemInstance] = []
+## A floor boss's floor, for its special weapon drop (0: no drop, a map's boss).
+var special_floor := 0
+## The special weapon the boss drops when it dies ("" for none), and the pickup once it has fallen.
+var special_drop := ""
+var special_pickup: LootPickup
 
 
 func _enter_tree() -> void:
@@ -101,7 +109,34 @@ func spawn(rng: RandomNumberGenerator) -> Array[Bot]:
 	group.spacing = Bot.BOSS_SPACING
 	group.tolerance = Bot.ESCORT_DISTANCE
 	group.catch_up = Bot.BOSS_CATCH_UP
+	_roll_special()
 	return squad
+
+
+## Whether this floor's boss drops a special weapon, and which (its own stream: the rest is as before).
+func _roll_special() -> void:
+	special_drop = ""
+	if special_floor <= 0 or boss == null:
+		return
+	var stream := RandomNumberGenerator.new()
+	stream.seed = hash([spawn_seed, "special", special_floor])
+	if stream.randf() < SpecialOdds.boss_chance(special_floor):
+		special_drop = SpecialWeapons.roll(special_floor, stream)
+	if special_drop != "":
+		boss.died.connect(_drop_special, CONNECT_ONE_SHOT)
+
+
+## The boss died: its special weapon falls beside the body (bots leave it alone).
+func _drop_special() -> void:
+	var item := ItemInstance.create(special_drop)
+	if item == null or not is_instance_valid(boss) or not boss.is_inside_tree():
+		return
+	special_pickup = LootPickup.new()
+	special_pickup.name = "BossSpecialDrop"
+	special_pickup.item = item
+	special_pickup.set_meta("bots_skip", true)
+	boss.get_parent().add_child.call_deferred(special_pickup)
+	special_pickup.position = boss.position + Vector3(0.8, 0.0, 0.4)
 
 
 ## Where the boss roams: its Marker3D children (world positions), and here.

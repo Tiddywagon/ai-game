@@ -30,8 +30,10 @@ static var now_override := -1.0
 static var _config := {}
 
 
+## Gear can be insured; not secure containers, and not special weapons (DESIGN.md §6.9: die with one and
+## it's gone).
 static func is_insurable(item: ItemInstance) -> bool:
-	return item.data.category in INSURABLE and not item.data.stats.get("secure", false)
+	return item.data.category in INSURABLE and not item.data.stats.get("secure", false) and not SpecialWeapons.is_special(item.data)
 
 
 ## data/config/insurers.json.

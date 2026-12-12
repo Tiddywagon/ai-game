@@ -532,10 +532,13 @@ func _guns() -> void:
 		var w: Resource = gun.weapon
 		if table.gun_speed(w) <= 0.0 or table.gun_size(w) <= 0.0 or not table.spread_pattern(w) in table.PATTERNS or not w.fire_mode() in ["single", "burst", "auto"]:
 			broken.append(gun.id)
-	check(guns.size() == 25 and broken.is_empty(), "all %d guns have a speed, size, spread pattern and fire pattern (missing: %s)" % [guns.size(), str(broken)])
+	var specials := guns.filter(func(gun: Resource) -> bool: return gun.has_tag("special"))
+	check(guns.size() - specials.size() == 25 and specials.size() == 66 and broken.is_empty(),
+		"all %d guns (25 and the 66 special weapons) have a speed, size, spread pattern and fire pattern (missing: %s)" % [guns.size(), str(broken)])
 	var by_class := {}
 	for gun: Resource in guns:
-		by_class[gun.weapon.weapon_class] = gun.weapon
+		if not gun.has_tag("special"):  # The class defaults, from the ordinary guns.
+			by_class[gun.weapon.weapon_class] = gun.weapon
 	var ar: Resource = by_class.assault_rifle
 	check(table.spread_pattern(by_class.shotgun) == "fan" and table.spread_pattern(ar) == "cone", "shotguns fire fans, the rest cones")
 	check(by_class.smg.fire_mode() == "auto" and by_class.lmg.fire_mode() == "auto" and db.get_item("pm_pistol").weapon.fire_mode() == "single",

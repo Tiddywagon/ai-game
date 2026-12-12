@@ -8,7 +8,8 @@ extends RefCounted
 ## gear has a blue corner in the top right. An item the hideout or a quest still needs carries the
 ## needed-for icon (a small house) on its left edge, amber, grey when only crafts, barters or gear upgrades
 ## take it (ItemUses.marker()); hovering it says what for and how many more. Used by grids, equipment
-## slots, the drag preview and item lists.
+## slots, the drag preview and item lists. A special weapon (DESIGN.md §6.9) has a thin bar along its
+## bottom edge in its bullet colour: how full its ammo pool is (also in its tooltip, as a bar and in words).
 
 const TEXT_COLOR := UiTheme.TEXT_BRIGHT
 const NAME_STRIP := 18.0
@@ -76,6 +77,11 @@ static func draw(canvas: CanvasItem, item: ItemInstance, rect: Rect2, turned: bo
 	if item.contents and not item.contents.items.is_empty():
 		# A small dot: there's something inside.
 		canvas.draw_circle(rect.position + Vector2(rect.size.x - 8, NAME_STRIP + 10), 3.5, Color(TEXT_COLOR, 0.8 * alpha))
+	if SpecialWeapons.is_special(item.data):
+		var bar := Rect2(rect.position + Vector2(3.0, rect.size.y - 5.0), Vector2(rect.size.x - 6.0, 3.0))
+		canvas.draw_rect(bar, Color(UiTheme.BG, 0.7 * alpha))
+		canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * SpecialWeapons.pool_fraction(item), bar.size.y)),
+			Color(SpecialWeapons.color(item.data), alpha))
 
 
 ## An item not searched yet: a dark cell with a question mark. With `progress` 0-1, it's the one being
@@ -101,7 +107,10 @@ static func draw_unknown(canvas: CanvasItem, rect: Rect2, progress := -1.0) -> v
 static func tooltip(item: ItemInstance) -> String:
 	var lines := [item.title() + (" ×%d" % item.count if item.count > 1 else ""),
 		"%s (%s)  ·  %s  ·  %s" % [Palette.RARITY_NAMES[item.data.rarity], Palette.item_letter(item), Settings.format_weight(item.weight()), UiFormat.money(item.value())]]
-	if item.is_gun():
+	if SpecialWeapons.is_special(item.data):
+		lines.append("Special weapon: no caliber, its own ammo pool")
+		lines.append_array(SpecialWeapons.lines(item))
+	elif item.is_gun():
 		lines.append("Durability %.1f / %.1f" % [item.durability, item.max_durability])
 	elif item.is_armor():
 		lines.append("Class %d  ·  durability %.1f / %.1f" % [int(item.data.stats["class"]), item.durability, item.max_durability])
@@ -166,6 +175,18 @@ static func make_tooltip(text: String, item: ItemInstance) -> Control:
 		var rest := Label.new()
 		rest.text = lines[1]
 		box.add_child(rest)
+	if SpecialWeapons.is_special(item.data):
+		var bar := ProgressBar.new()
+		bar.name = "PoolBar"
+		bar.show_percentage = false
+		bar.max_value = 1.0
+		bar.value = SpecialWeapons.pool_fraction(item)
+		bar.custom_minimum_size = Vector2(160, 6)
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = SpecialWeapons.color(item.data)
+		bar.add_theme_stylebox_override("fill", fill)
+		box.add_child(bar)
+		box.move_child(bar, 1)
 	return box
 
 

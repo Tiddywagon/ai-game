@@ -62,6 +62,11 @@ func roll() -> void:
 			if grid.add(item):  # What doesn't fit is skipped, as on the maps.
 				rolled_items.append(item)
 		_roll_figure(rng, rolled_items)
+		var special := FloorLoot.roll_special(rng, loot_rules)
+		if special:
+			rolled_items.append(special)
+			if not grid.add(special):
+				_spill.call_deferred(special)  # A special weapon is never lost: it lies beside the chest.
 		search.hide_all()
 		return
 	var boost := LootZone.boost_at(get_tree(), global_position) if is_inside_tree() else PackedFloat32Array()
@@ -80,6 +85,17 @@ func roll() -> void:
 	if poi:
 		poi.record(self, "container", true, rolled)
 	search.hide_all()
+
+
+## `item` (a chest's special weapon that didn't fit) on the floor beside it.
+func _spill(item: ItemInstance) -> void:
+	if not is_inside_tree():
+		return
+	var pickup := LootPickup.new()
+	pickup.name = "Spilled" + item.data.id.to_pascal_case()
+	pickup.item = item
+	get_parent().add_child(pickup)
+	pickup.global_position = global_position + global_basis.z * 0.9
 
 
 ## Now and then a collectible figure too (DESIGN.md §6.6), rolled on a stream of its own.

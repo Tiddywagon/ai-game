@@ -120,7 +120,11 @@ const SAVE_PATH := "user://savegame.json"
 ## Explored points of interest move onto the themes' landmarks of the same id (MAP_THEMES_V24). What was
 ## exchanged is said once on the main menu (NOTES_KEY, GameState.upgrade_notes). Daily and weekly tasks
 ## saved on a map move onto its theme as they load (Operations._clean_task()).
-const SAVE_VERSION := 25
+## Version 26 adds special weapons (DESIGN.md §6.9, plan E21a): a special weapon's item saves its magazine
+## and its own ammo pool ("loaded", "pool": ItemInstance.to_dict(); -1 for a pool that never runs out). No
+## older save has one, so older saves load unchanged (upgrade() only stamps the version); a special weapon
+## saved without them (a hand-edited save) comes in full (SpecialWeapons.fill()).
+const SAVE_VERSION := 26
 ## Where upgrade() lists items an old save had somewhere that no longer exists (version 12: headsets
 ## taken off helmets), for GameState.from_dict() to put in the stash. Never saved.
 const LOOSE_KEY := "loose_items"

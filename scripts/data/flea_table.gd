@@ -82,7 +82,7 @@ static func slots(level: int) -> int:
 # --- Banned items -------------------------------------------------------------------------------
 
 ## True if `data` may never be listed or put up: the banned ids, categories and tags, secure containers,
-## the boss uniques (bosses.json) and rounds of min_penetration or more.
+## the boss uniques (bosses.json), special weapons (DESIGN.md §6.9) and rounds of min_penetration or more.
 static func is_banned(data: ItemData) -> bool:
 	return ban_reason(data) != ""
 
@@ -103,6 +103,8 @@ static func ban_reason(data: ItemData) -> String:
 				continue
 			if item.stats.get("secure", false):
 				_banned[item.id] = "Secure containers can't go on the flea market"
+			elif SpecialWeapons.is_special(item):
+				_banned[item.id] = "Special weapons can't go on the flea market"
 			elif item.category_name() in rules.get("categories", []):
 				_banned[item.id] = "%s can't go on the flea market" % ItemData.CATEGORY_TITLES[item.category]
 			elif Array(item.tags).any(func(tag: String) -> bool: return tag in rules.get("tags", [])):

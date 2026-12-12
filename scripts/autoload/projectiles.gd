@@ -687,7 +687,7 @@ func _orbit(shot: Round, space: PhysicsDirectSpaceState3D, delta: float) -> bool
 		shot.exclude = [shot.shooter.get_rid(), shot.shooter.hitbox_rid()]
 	var radius := PmcAi.number(orbit, "radius", 1.6)
 	var centre := _orbit_centre(shot)
-	shot.orbit_angle += PmcAi.number(orbit, "speed", 4.0) * delta
+	shot.orbit_angle += deg_to_rad(PmcAi.number(orbit, "speed", 240.0)) * delta  # Degrees a second.
 	var to := centre + Vector3(cos(shot.orbit_angle), 0.0, sin(shot.orbit_angle)) * radius
 	var from := shot.position
 	shot.direction = Vector3(-sin(shot.orbit_angle), 0.0, cos(shot.orbit_angle))

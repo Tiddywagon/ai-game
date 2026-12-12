@@ -6,7 +6,10 @@ extends RefCounted
 ## every round, from every gun that fires it, to the rule: no single round (one pellet of a shot shell)
 ## kills from full health, fragmenting at its worst, except to an unprotected head a heavy round (damage
 ## stat at least heavy_round_damage) or one from a gun class in one_shot_head_classes (bolt-action
-## rifles); 360 trick shots' bonus is the one exception on top.
+## rifles); 360 trick shots' bonus (+50%: STANDARD_TRICK_BONUS) is the one exception on top, and the
+## Golden 360's (TRICK_ONE_SHOT, a special weapon: ×3 and piercing, DESIGN.md §6.9) the one other. Special
+## weapons' own rounds are held to the rule by SpecialWeapons.problems() (charged, every-nth, gold and blasts
+## counted).
 ## ttk_table() works out the hits to kill for one gun of each class with its everyday round, from the
 ## data (seeded, so the same every run), and design_table() writes it as DESIGN.md's table; the combat
 ## suite checks DESIGN has it as the data gives it.
@@ -20,6 +23,11 @@ const TABLE_GUNS := [["pm_pistol", "pistol"], ["hornet_smg", "smg"], ["warden_87
 const ARMOR_ID := "armor_6b23"
 ## Seeded trials per armored row (its median is the table's number).
 const TRIALS := 41
+## The 360 trick shot's bonus every trick-shot gun has (WeaponData.trick_damage_bonus: +50%).
+const STANDARD_TRICK_BONUS := 0.5
+## The one other exception to the no-one-shot rule (DESIGN.md §13.4.4): the guns whose trick shot may
+## deal more, the Golden 360's ×3 that pierces (a Legendary special weapon, DESIGN.md §6.9).
+const TRICK_ONE_SHOT: Array[String] = ["golden_360"]
 
 
 ## The scale on `gun`'s bullets: the gun's own damage_scale, else its class's
@@ -94,6 +102,10 @@ static func problems(config: CombatConfig = CONFIG) -> Array[String]:
 				found.append("%s%s: one round can kill from the head (%.0f of %.0f HP) but it isn't a heavy round" % [item.id, from, worst, head])
 		if not str(item.stats.get("round_type", "")) in ProjectileTable.ROUND_TYPES:
 			found.append("%s: round_type must be one of %s" % [item.id, ProjectileTable.ROUND_TYPES])
+	for item: ItemData in ItemDB.all_items():
+		if item.weapon and item.weapon.trick_damage_bonus > STANDARD_TRICK_BONUS + 0.001 and not item.id in TRICK_ONE_SHOT:
+			found.append("%s: a trick shot of +%d%%: only %s may deal more than +%d%%" % [item.id, roundi(item.weapon.trick_damage_bonus * 100.0),
+				", ".join(TRICK_ONE_SHOT), roundi(STANDARD_TRICK_BONUS * 100.0)])
 	return found
 
 

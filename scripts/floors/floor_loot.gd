@@ -132,7 +132,9 @@ static func container_path(id: String) -> String:
 ## The loot spot marker `marker_name` (the `index`th of its kind in the template) becomes in `room` of
 ## `plan`, or {} if it isn't one there: {"kind": container, loose, supply, chest or reward, "container"
 ## (a LootContainer path, "" for loose), "seed", "rules", "sealed" (the reward chest, until the
-## challenge is beaten)}. A Locked room's first container carries its guaranteed extra ("add").
+## challenge is beaten)}. A Locked room's first container carries its guaranteed extra ("add"). The
+## Treasure chest and the Challenge reward chest roll a special weapon too ("special": {floor, chance};
+## roll_special(), DESIGN.md §6.9), on their own stream, so the rest of what they hold is as before.
 static func spot(plan: FloorPlan, room_entry: Dictionary, marker_name: String, index: int) -> Dictionary:
 	var type := str(room_entry.type)
 	var id := int(room_entry.id)
@@ -157,9 +159,11 @@ static func spot(plan: FloorPlan, room_entry: Dictionary, marker_name: String, i
 					"rules": spot_rules, "sealed": false}
 		"Chest":
 			if type == "treasure":
+				spot_rules["special"] = {"floor": plan.floor_number, "chance": SpecialOdds.source_chance("treasure")}
 				return {"kind": "chest", "container": container_path(str(containers.get("chest", "safe"))), "seed": plan.seed_of(["chest", id]),
 					"rules": spot_rules, "sealed": false}
 			if type == "challenge":
+				spot_rules["special"] = {"floor": plan.floor_number, "chance": SpecialOdds.source_chance("challenge")}
 				return {"kind": "reward", "container": container_path(str(containers.get("reward", "weapon_box"))), "seed": plan.seed_of(["reward", id]),
 					"rules": spot_rules, "sealed": true}
 	return {}
@@ -201,6 +205,23 @@ static func roll_container(box: LootContainer, rng: RandomNumberGenerator, spot_
 	return result
 
 
+## The special weapon a chest's `rules` give (their "special": {floor, chance}; the Treasure chest's
+## extra roll and the Challenge reward), or null: its chance, then SpecialWeapons.roll() on the floor's
+## odds, on a stream of its own from `rng`'s seed (it doesn't move `rng`, so what else the chest holds is
+## as before). Not counted in expected(): special weapons have their own odds (SpecialOdds), outside
+## DESIGN.md §5.6's table.
+static func roll_special(rng: RandomNumberGenerator, spot_rules: Dictionary) -> ItemInstance:
+	var special := PmcAi.dict(spot_rules.get("special"))
+	if special.is_empty():
+		return null
+	var stream := RandomNumberGenerator.new()
+	stream.seed = hash([rng.seed, "special"])
+	if stream.randf() >= PmcAi.number(special, "chance", 0.0):
+		return null
+	var id := SpecialWeapons.roll(int(special.get("floor", 1)), stream)
+	return ItemInstance.create(id) if id != "" else null
+
+
 ## What a loose spot rolls with `rules`, as LootPickup does (a spawn roll first, always there on a floor).
 static func roll_loose(loose: LootTable, rng: RandomNumberGenerator, spot_rules: Dictionary, spawn_chance := 1.0) -> Array[ItemInstance]:
 	if rng.randf() >= spawn_chance or loose == null:
@@ -214,7 +235,11 @@ static func roll_spot(spot_entry: Dictionary) -> Array[ItemInstance]:
 	rng.seed = int(spot_entry.seed)
 	if spot_entry.kind == "loose":
 		return roll_loose(LootPickup.LOOSE, rng, spot_entry.rules)
-	return roll_container(container(str(spot_entry.container)), rng, spot_entry.rules)
+	var items := roll_container(container(str(spot_entry.container)), rng, spot_entry.rules)
+	var special := roll_special(rng, spot_entry.rules)
+	if special:
+		items.append(special)
+	return items
 
 
 ## How many items of each rarity `spot` gives on average (figures and lottery tickets left out: they

@@ -26,7 +26,7 @@ const CATEGORY_ORDER: Array[Category] = [Category.WEAPON, Category.MELEE, Catego
 	Category.MEDS, Category.FOOD, Category.KEY, Category.VALUABLE, Category.FIGURE, Category.TICKET, Category.JUNK]
 ## Keys a JSON item may have.
 const JSON_KEYS: Array[String] = ["id", "name", "description", "category", "rarity", "size", "weight", "value",
-	"max_stack", "stats", "weapon", "icon", "loot_weight", "group", "tags"]
+	"max_stack", "stats", "weapon", "icon", "loot_weight", "group", "tags", "special"]
 
 ## Unique id used by code and save files, e.g. "ak_74n". Match the file name and never rename it.
 @export var id: String = ""
@@ -59,6 +59,9 @@ const JSON_KEYS: Array[String] = ["id", "name", "description", "category", "rari
 ## Lower-case tags describing what it is ("electronics", "flammable", "jewelry", "valuable"...).
 ## Loot tables can roll by group or tag: a toolbox rolls Hardware and Tools, a safe anything "valuable".
 @export var tags: PackedStringArray = []
+## A special weapon's block (SpecialWeapons, DESIGN.md §6.9): its class, gun numbers, round, ammo pool,
+## attachment slots, effect modules, bullet colour, look and sound. Empty for every other item.
+@export var special: Dictionary = {}
 
 
 ## The icon, or a generated placeholder coloured by rarity (follows the colorblind palette).
@@ -77,8 +80,9 @@ func has_tag(tag: String) -> bool:
 ## Builds an item from a JSON object. Keys: id, name, description, category (a CATEGORY_NAMES entry),
 ## rarity (a RARITY_IDS entry; "Ultra Rare" works too), size ([width, height]), weight (kg), value
 ## (roubles), max_stack, stats ({...}), weapon (path to a WeaponData .tres), icon (path to an image),
-## loot_weight, group ("Hardware"), tags (["metal", "building"]). Only id, name, category and rarity are
-## required. Returns null (and reports why) if the
+## loot_weight, group ("Hardware"), tags (["metal", "building"]), special (a special weapon's block:
+## SpecialWeapons builds its WeaponData from it, tags it "special" and keeps it out of the loot tables:
+## loot_weight 0). Only id, name, category and rarity are required. Returns null (and reports why) if the
 ## data is invalid. `source` names the file in error messages.
 static func from_dict(data: Dictionary, source: String) -> ItemData:
 	for key in ["id", "name", "category", "rarity"]:
@@ -126,4 +130,15 @@ static func from_dict(data: Dictionary, source: String) -> ItemData:
 				push_error("ItemDB: %s: \"%s\" can't load %s \"%s\"" % [source, item.id, key, data[key]])
 				return null
 			item.set(key, resource)
+	if data.has("special"):
+		if not data.special is Dictionary or data.has("weapon"):
+			push_error("ItemDB: %s: \"%s\" special must be an object, and a special weapon has no weapon .tres" % [source, item.id])
+			return null
+		item.special = data.special
+		item.weapon = SpecialWeapons.make_weapon(item.id, item.special)
+		item.loot_weight = 0.0
+		if not item.has_tag("special"):
+			item.tags.append("special")
+		if str(item.special.get("class", "")) == "pistol":
+			item.stats["class"] = "pistol"
 	return item

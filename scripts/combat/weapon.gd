@@ -16,6 +16,15 @@ extends Node3D
 ## A gun from the inventory fires with its modded stats (WeaponStats.build()) and wears with every
 ## shot (DESIGN.md §12.1): below its malfunction threshold it can jam, and won't fire again until the
 ## jam is cleared (clear_jam(), on R), which throws the stuck round out.
+##
+## A special weapon (SpecialWeapons, DESIGN.md §6.9) is the same gun with more: every round it fires
+## carries its effect modules and its own bullet colour (Projectiles.arm()), it looks like itself
+## (SpecialLook on the Model node in place of the plain box) and makes its own synthesized shot sound
+## (SpecialSounds). Its modules can change how it fires: a charging gun charges while the trigger is held
+## and fires on release (charge_up(), Actor), a beam fires a continuous ray at its fire rate
+## (Projectiles.beam()), every nth shot can be a massive one ("every"), a spiral sends its rounds round in a
+## turning ring, "no_reload" feeds each shot straight from the spare rounds (its pool) and "gold" adds
+## damage from your roubles. Special weapons don't wear or jam.
 
 ## A round was fired.
 signal fired
@@ -90,6 +99,17 @@ var _burst_left := 0
 ## What stance bloom is heading for (set_stance()).
 var _stance_target := 0.0
 var _rng := RandomNumberGenerator.new()
+## A special weapon's (DESIGN.md §6.9): its effect modules ({} for an ordinary gun), its bullets' colour
+## (clear: the side's), the shots fired since it came into hand (for "every") and, for a charging gun,
+## how charged it is (0-1).
+var effects := {}
+var bullet_color := Color.TRANSPARENT
+var shots_fired := 0
+var charge_level := 0.0
+var _spiral_turn := 0.0
+var _sound: AudioStreamPlayer3D
+var _look: Node3D
+var _box_mesh: Mesh
 
 @onready var muzzle: Marker3D = $Muzzle
 @onready var _model: Node3D = $Model
@@ -122,6 +142,12 @@ func equip(gun: ItemData, ammo_item: ItemData, spare: int, stats: WeaponData = n
 	shot_bloom = 0.0
 	stance_bloom = 0.0
 	_cooldown = 0.0
+	effects = SpecialWeapons.effects(gun) if gun else {}
+	bullet_color = SpecialWeapons.color(gun) if gun else Color.TRANSPARENT
+	shots_fired = 0
+	charge_level = 0.0
+	_spiral_turn = 0.0
+	_dress_special(gun)
 	visible = data != null
 
 
@@ -192,11 +218,32 @@ func pull_trigger(shooter: Actor, origin: Vector3, target: Vector3, extra_spread
 	_cooldown = (_cooldown if _cooldown > -get_physics_process_delta_time() else 0.0) + interval
 	_trigger_reset = false
 	rounds -= 1
+	if effects.has("no_reload") and spare_rounds != 0:
+		rounds += 1  # Fed straight from the pool: it never needs reloading.
+		if spare_rounds > 0:
+			spare_rounds -= 1
 	var direction := cone(kicked((target - origin).normalized()), spread() + extra_spread)
 	# A trick shot: more damage on the round itself, so armor still applies to it.
 	firing_trick_shot = trick_armed
 	trick_armed = false
 	var damage_multiplier := 1.0 + data.trick_damage_bonus if firing_trick_shot else 1.0
+	# A special weapon's modules: more damage from roubles, a charge, every nth shot.
+	var fx := effects
+	var boost := 1.0
+	shots_fired += 1
+	if not effects.is_empty():
+		boost = SpecialWeapons.gold_multiplier(effects)
+		var charge := PmcAi.dict(effects.get("charge"))
+		if not charge.is_empty():
+			boost *= lerpf(1.0, PmcAi.number(charge, "damage", 2.0), charge_level)
+			speed_scale *= lerpf(1.0, PmcAi.number(charge, "speed", 1.5), charge_level)
+			size_scale *= lerpf(1.0, 1.8, charge_level)
+			charge_level = 0.0
+		var every := PmcAi.dict(effects.get("every"))
+		if not every.is_empty() and shots_fired % maxi(int(PmcAi.number(every, "n", 10.0)), 2) == 0:
+			boost *= PmcAi.number(every, "damage", 2.0)
+			size_scale *= PmcAi.number(every, "size", 2.0)
+			fx = EffectModules.combine([effects, PmcAi.dict(every.get("effects"))])
 	# Shot shells fire several pellets, each its own projectile, in the gun's pattern (a fan for
 	# shotguns: chokes narrow it); the first one carries a trick shot's bonus.
 	var pellets := pellet_count(ammo)
@@ -204,16 +251,30 @@ func pull_trigger(shooter: Actor, origin: Vector3, target: Vector3, extra_spread
 	var kind := ProjectileTable.spread_pattern(data)
 	var arc := ProjectileTable.fan_arc(data, float(ammo.stats.get("pellet_spread", 0.0)))
 	var directions := pattern(direction, pellets, kind, arc, pellet_spread)
-	for i in directions.size():
-		var first := i == 0
-		var line_scale := 1.0 - ProjectileTable.line_step() * i if kind == "line" else 1.0
-		Projectiles.fire(shooter, origin, directions[i], ammo, muzzle.global_position, data,
-			damage_multiplier if first else 1.0, first, firing_trick_shot and first, maxf(line_scale, 0.3) * speed_scale, size_scale)
+	var spiral := PmcAi.dict(effects.get("spiral"))
+	if not spiral.is_empty():
+		directions = spiral_directions(direction, int(PmcAi.number(spiral, "count", 6.0)), _spiral_turn)
+		_spiral_turn = fmod(_spiral_turn + PmcAi.number(spiral, "turn", 12.0), 360.0)
+	if effects.has("beam"):
+		Projectiles.beam(shooter, origin, direction, ammo, muzzle.global_position, data, fx,
+			bullet_color if bullet_color.a > 0.0 else ProjectileTable.color("player"), damage_multiplier * boost)
+	else:
+		for i in directions.size():
+			var first := i == 0
+			var line_scale := 1.0 - ProjectileTable.line_step() * i if kind == "line" else 1.0
+			var shot := Projectiles.fire(shooter, origin, directions[i], ammo, muzzle.global_position, data,
+				(damage_multiplier if first else 1.0) * boost, first, firing_trick_shot and first, maxf(line_scale, 0.3) * speed_scale, size_scale)
+			if not fx.is_empty() or bullet_color.a > 0.0:
+				Projectiles.arm(shot, fx, bullet_color)
 	recoil_kick += WeaponStats.kick(data, _rng) * ammo_recoil(ammo) * (1.0 - clampf(recoil_control, 0.0, 1.0)) * recoil_multiplier
 	shot_bloom = minf(shot_bloom + data.bloom_per_shot, data.max_bloom)
 	_since_shot = 0.0
 	_show_flash()
-	CombatFx.casing(global_position, direction, shooter.global_position.y, pellets > 1)
+	if not effects.has("beam"):
+		CombatFx.casing(global_position, direction, shooter.global_position.y, pellets > 1)
+	if _sound:
+		_sound.pitch_scale = _rng.randf_range(0.96, 1.04)
+		_sound.play()
 	_model.position.z = KICK_DISTANCE
 	if durability >= 0.0:
 		durability = maxf(durability - data.wear_per_shot(), 0.0)
@@ -253,6 +314,48 @@ func fire_volley(shooter: Actor, origin: Vector3, directions: Array[Vector3], sp
 ## True while a burst has rounds still to fire.
 func burst_pending() -> bool:
 	return _burst_left > 0
+
+
+## True if it charges (a special weapon's "charge"): hold the trigger to charge, release to fire (Actor).
+func charges() -> bool:
+	return effects.has("charge")
+
+
+## Charges for `delta` seconds of the trigger held, if it could fire now (charge_level reaches 1 after
+## the charge's time).
+func charge_up(delta: float) -> void:
+	if not has_gun() or is_reloading or is_clearing or on_hold or rounds == 0 or is_jammed:
+		return
+	charge_level = minf(charge_level + delta / maxf(PmcAi.number(PmcAi.dict(effects.get("charge")), "time", 1.0), 0.05), 1.0)
+
+
+## True if letting go now fires: charged to at least the charge's minimum.
+func charge_ready() -> bool:
+	return charge_level > 0.0 and charge_level >= PmcAi.number(PmcAi.dict(effects.get("charge")), "min", 0.0)
+
+
+func cancel_charge() -> void:
+	charge_level = 0.0
+
+
+## The trigger "reload" (DESIGN.md §13.5.1): the magazine tops up from the spare rounds at once (a
+## reload in progress finishes now). False if there's nothing to load.
+func instant_reload() -> bool:
+	if not has_gun() or is_jammed or rounds >= data.magazine_size or spare_rounds == 0:
+		return false
+	cancel_reload()
+	_finish_reload()
+	return true
+
+
+## `count` directions evenly round a full turn in the ground plane, the first `turn` degrees on from
+## `direction` (a spiral: the turn grows every shot).
+static func spiral_directions(direction: Vector3, count: int, turn: float) -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	var flat := Vector3(direction.x, 0.0, direction.z).normalized() if Vector2(direction.x, direction.z).length() > 0.001 else Vector3.FORWARD
+	for i in maxi(count, 1):
+		result.append(flat.rotated(Vector3.UP, deg_to_rad(turn + 360.0 * i / maxi(count, 1))))
+	return result
 
 
 ## The directions of one shot's `count` rounds around `direction` (already spread by the cone):
@@ -414,6 +517,37 @@ func _finish_clearing() -> void:
 	if ejected:
 		rounds -= 1
 	jam_cleared.emit(ejected)
+
+
+## A special weapon looks and sounds like itself: its SpecialLook on the Model in place of the plain box,
+## and a speaker with its shot sound. An ordinary gun gets the box back.
+func _dress_special(gun: ItemData) -> void:
+	var model := get_node_or_null("Model") as MeshInstance3D
+	if model == null:
+		return
+	if _look:
+		model.remove_child(_look)
+		_look.queue_free()
+		_look = null
+	if _box_mesh == null:
+		_box_mesh = model.mesh
+	var look := SpecialLook.of(gun) if gun else {}
+	model.mesh = _box_mesh if look.is_empty() else null
+	if not look.is_empty():
+		_look = SpecialLook.build(look, bullet_color)
+		model.add_child(_look)
+	if gun and SpecialWeapons.is_special(gun):
+		if _sound == null:
+			_sound = AudioStreamPlayer3D.new()
+			_sound.name = "ShotSound"
+			_sound.bus = &"Effects"
+			_sound.unit_size = 8.0
+			_sound.max_distance = 45.0
+			add_child(_sound)
+		_sound.stream = SpecialSounds.clip(PmcAi.dict(gun.special.get("sound")))
+	elif _sound:
+		_sound.queue_free()
+		_sound = null
 
 
 func _show_flash() -> void:

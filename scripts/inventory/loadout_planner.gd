@@ -25,7 +25,8 @@ extends RefCounted
 ## An empty slot takes the best candidate in the stash (at any depth, never a container with something in
 ## it); a worn item is replaced only by one that scores clearly better (upgrade margin), and goes to the
 ## stash. A new rig or backpack takes what the old one held, as much as fits (the rest stays in the old
-## one, in the stash). The secure container and what's in it are never touched.
+## one, in the stash). The secure container and what's in it are never touched. Special weapons (DESIGN.md
+## §6.9) are never picked, and one you put in a gun slot stays there (it runs on its own ammo pool).
 ##
 ## Scores (DESIGN.md §16.6; tunables in data/config/auto_equip.json, checked on load: problems()): armor
 ## (body armor, armored rigs, helmets with their face shields, ballistic face covers) by protection: over
@@ -211,8 +212,11 @@ static func is_legendary(item: ItemInstance) -> bool:
 
 
 ## True if `options` let auto-equip pick `item` (gear, a gun, a magazine, a med): within the budget and,
-## with protect_legendary, not Legendary (a Legendary part counts).
+## with protect_legendary, not Legendary (a Legendary part counts). Never a special weapon (DESIGN.md §6.9):
+## you pick those yourself.
 static func allowed(item: ItemInstance, options: Dictionary) -> bool:
+	if SpecialWeapons.is_special(item.data):
+		return false
 	if options.get("protect_legendary", false) and is_legendary(item):
 		return false
 	var budget := int(options.get("budget", 0))
@@ -711,6 +715,9 @@ static func _fill_slot(ctx: Dictionary, slot: String) -> void:
 ## sawn-off beats no gun).
 static func _fill_gun_slot(ctx: Dictionary, slot: String) -> void:
 	var current: ItemInstance = ctx.inventory.equipment.get(slot)
+	if current and SpecialWeapons.is_special(current.data):
+		ctx.kept.append(slot)  # A special weapon you put there stays: it runs on its own pool.
+		return
 	var index := _stash_index(ctx.stash)
 	var best := {}
 	var evals := {}  # _gun_key() -> _gun_eval(): a stash full of one pistol scores it once
@@ -1101,7 +1108,8 @@ static func _pack_spare_rounds(ctx: Dictionary) -> void:
 	var order: Array[String] = []
 	for slot in GUN_SLOTS:
 		var gun: ItemInstance = inventory.equipment.get(slot)
-		if gun == null or not gun.is_gun() or WeaponMods.capacity(gun) <= 0 or WeaponMods.missing_part(gun) != "":
+		if gun == null or not gun.is_gun() or WeaponMods.capacity(gun) <= 0 or WeaponMods.missing_part(gun) != "" \
+				or SpecialWeapons.is_special(gun.data):
 			continue
 		var caliber := gun.data.weapon.caliber
 		if not wanted.has(caliber):

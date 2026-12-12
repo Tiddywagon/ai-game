@@ -31,6 +31,10 @@ var contents: InventoryGrid
 ## ammo ItemInstance (a run of rounds with the same status); the last one is fired first.
 var loaded_ammo := ""
 var magazine: Array[ItemInstance] = []
+## Special weapons (SpecialWeapons, DESIGN.md §6.9): rounds in the magazine and spare rounds in its own
+## ammo pool (-1: never runs out). Its rounds aren't items (no caliber): they never drop, sell or stack.
+var loaded := 0
+var pool := 0
 ## Guns and weapon mods: the mods installed, by slot id. Each keeps its own Found-in-Raid status and
 ## can carry mods of its own. See WeaponMods.
 var mods: Dictionary = {}
@@ -69,6 +73,8 @@ static func create(id: String, amount := 1) -> ItemInstance:
 	if grid.size() == 2:
 		instance.contents = InventoryGrid.new(Vector2i(int(grid[0]), int(grid[1])), _grid_kind(item_data), instance)
 	WeaponMods.install_defaults(instance)
+	if SpecialWeapons.is_special(item_data):
+		SpecialWeapons.fill(instance)
 	if Consumables.is_consumable(item_data):
 		instance.charges = Consumables.max_charges(item_data)
 	elif Keys.is_key(item_data):
@@ -332,6 +338,9 @@ func to_dict() -> Dictionary:
 		for slot: String in mods:
 			saved[slot] = (mods[slot] as ItemInstance).to_dict()
 		result.mods = saved
+	if SpecialWeapons.is_special(data):
+		result.loaded = loaded
+		result.pool = pool
 	if has_durability():
 		result.durability = snappedf(durability, 0.001)
 		result.max_durability = snappedf(max_durability, 0.001)
@@ -399,6 +408,10 @@ static func from_dict(entry: Dictionary) -> ItemInstance:
 		instance.load_rounds(full_rounds(instance.loaded_ammo, WeaponMods.capacity(instance) if loaded < 0 else loaded))
 	if instance.contents:
 		instance.contents.load_array(entry.get("contents", []))
+	if SpecialWeapons.is_special(instance.data) and entry.has("pool"):
+		var most := SpecialWeapons.pool_max(instance.data)
+		instance.loaded = clampi(int(entry.get("loaded", 0)), 0, SpecialWeapons.magazine(instance.data))
+		instance.pool = -1 if most < 0 else clampi(int(entry.pool), 0, maxi(most - instance.loaded, 0))
 	var saved_cosmetics: Variant = entry.get("cosmetics")
 	if saved_cosmetics is Dictionary:  # Skins that are gone, or on a slot the item doesn't have, are dropped.
 		for slot: Variant in saved_cosmetics:

@@ -10,7 +10,7 @@ extends RefCounted
 ## turns toward the nearest enemy), split ({count, after: metres, angle}), chain ({count, range, share}:
 ## lightning to nearby enemies), boomerang ({out: metres}: out and back, hitting on both legs), charge
 ## ({time, min, damage, speed}: hold to charge, release to fire), beam ({range, split, split_range}: a
-## continuous ray), orbit ({radius, speed, time}: circles the shooter), explode ({radius, damage, on: hit,
+## continuous ray), orbit ({radius: m, speed: degrees a second, time: s}: circles the shooter), explode ({radius, damage, on: hit,
 ## end or both}). The special weapons' own: stick (seconds a round stays stuck in a wall), pull ({radius,
 ## strength, bullets}: drags enemies, and swallows enemy rounds), reflect (metres: turns enemy rounds it
 ## touches into yours), ricochet (kills a round flies on from, to the next enemy), knockback (metres a

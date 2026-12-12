@@ -1760,7 +1760,7 @@ func _loot_candidates() -> Array[Node3D]:
 	var searches := profile != null and profile.searches
 	for node in get_tree().get_nodes_in_group("interactables"):
 		if node is LootPickup:
-			if node.item != null and not node.has_meta("bots_skip"):
+			if node.item != null and not node.has_meta("bots_skip") and not SpecialWeapons.is_special(node.item.data):
 				candidates.append(node)
 		elif searches and node is LootBox:
 			if searchable_box(node):
@@ -1933,12 +1933,12 @@ func _take_loot(node: Node3D) -> void:
 
 ## Takes the most valuable things it can see in `grids` (revealed by a search), down to loot min_value
 ## roubles, each that fits in its rig, pockets or backpack (what doesn't is left where it was). Returns
-## how many.
+## how many. Never a special weapon (DESIGN.md §6.9: the AI never carry them).
 func _take_best(grids: Array[InventoryGrid]) -> int:
 	var found: Array = []
 	for grid in grids:
 		for item in grid.items:
-			if not item.hidden:
+			if not item.hidden and not SpecialWeapons.is_special(item.data):  # The AI never carry special weapons.
 				found.append([item, grid])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0].value() > b[0].value())
 	var min_value := float(PmcAi.loot().get("min_value", 0.0))

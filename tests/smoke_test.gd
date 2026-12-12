@@ -27,7 +27,7 @@ func run() -> void:
 func _items() -> void:
 	section("ItemDB")
 	var all: Array = db.all_items()
-	check(all.size() == 571, "571 items load (E19c: the four tier keys) (got %d)" % all.size())
+	check(all.size() == 637, "637 items load (E21a: the 66 special weapons) (got %d)" % all.size())
 	var ItemDataScript: GDScript = load("res://scripts/data/item_data.gd")
 	var categories: int = ItemDataScript.Category.size()
 	var bad_category := 0
@@ -91,7 +91,7 @@ func _new_profiles() -> void:
 
 func _round_trip() -> void:
 	section("Save and load")
-	check(sm.SAVE_VERSION == 25, "SAVE_VERSION is 25")
+	check(sm.SAVE_VERSION == 26, "SAVE_VERSION is 26 (E21a: special weapons with their ammo pools)")
 	# The hideout's clock is brought up to now when a save loads (HideoutWork.update()): on the real clock a
 	# second ticking over between saving and loading made the round trip differ. The suite's own clock:
 	var work: GDScript = load("res://scripts/progression/hideout_work.gd")
@@ -161,7 +161,7 @@ func _upgrade() -> void:
 	var original := _text(old)
 	var result: Dictionary = sm.upgrade(old)
 	check(_text(old) == original and int(old.version) == 8, "upgrade() leaves the original untouched")
-	check(int(result.version) == 25, "the result is version 25")
+	check(int(result.version) == 26, "the result is version 26")
 	var loyalty: Dictionary = result.profile.trader_loyalty
 	var ids: Array = loyalty.keys()
 	ids.sort()

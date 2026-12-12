@@ -10,7 +10,8 @@ extends RefCounted
 ## plate and its sealed reward chest, the Wandering Trader's stand, the Boss room's BossSpawn (always
 ## there, guards and health by depth), stairs or elevator (FloorExit) and dormant post-boss extract, the
 ## extraction rooms' ExtractZones by kind, the power switch, the rooms' Scav and guard zones (ScavZone,
-## seeded) and AI PMC starts (SpawnPoint, side PMC). Each room gets a FloorRoom node.
+## seeded) and AI PMC starts (SpawnPoint, side PMC), and special weapons' ammo canisters by room type
+## (SpecialAmmoPickup). Each room gets a FloorRoom node.
 ## The level must have Navigation/Geometry, Navigation/Loot, Doors and Rooms nodes (maps/floor.tscn):
 ## everything solid goes under Navigation so the runtime bake walks round it.
 
@@ -32,6 +33,8 @@ var arrival: SpawnPoint
 var floor_exit: FloorExit
 var boss_spawn: BossSpawn
 var extracts: Array[ExtractZone] = []
+## The special weapons' ammo canisters placed (DESIGN.md §6.9).
+var special_ammo: Array[SpecialAmmoPickup] = []
 var build_usec := 0
 
 var _look := {}
@@ -297,6 +300,7 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 	if enemy_points.is_empty():
 		enemy_points.append(plan.room_centre(room.id))
 	node.enemy_points = enemy_points
+	_special_ammo(room, enemy_points[0])
 	if int(room.enemies) > 0:
 		node.zones.append(_zone(room, "Scavs", SCAV_PROFILE, int(room.enemies), enemy_points))
 	if int(room.guards) > 0 and type != "boss":
@@ -307,6 +311,20 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 		start.side = "PMC"
 		start.position = enemy_points[0]
 		_content.add_child(start)
+
+
+## An ammo canister for special weapons in `room` at `at` (one of its enemy markers), by its type's chance
+## (SpecialWeapons.canister_chance(), DESIGN.md §6.9), seeded by the floor.
+func _special_ammo(room: Dictionary, at: Vector3) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_of(["special_ammo", room.id])
+	if rng.randf() >= SpecialWeapons.canister_chance(str(room.type)):
+		return
+	var canister := SpecialAmmoPickup.new()
+	canister.name = "SpecialAmmo%d" % room.id
+	canister.position = at + Vector3(0.6, 0.0, 0.6)
+	_content.add_child(canister)
+	special_ammo.append(canister)
 
 
 func _spot(node: FloorRoom, kind: String, at: Vector3) -> void:
@@ -422,6 +440,7 @@ func _boss(room: Dictionary, node: FloorRoom, scene: RoomTemplate, xform: Transf
 	boss_spawn.health_scale = PmcAi.number(plan.scaling, "boss_health", 1.0)
 	boss_spawn.spawn_seed = seed_of(["boss"])
 	boss_spawn.extra_loot = PackedStringArray(FloorLoot.boss_keys(plan))
+	boss_spawn.special_floor = plan.floor_number
 	boss_spawn.transform = xform
 	var index := 0
 	for marker in scene.find_children("Guard*", "Marker3D", true, false):

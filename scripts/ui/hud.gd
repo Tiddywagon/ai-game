@@ -146,6 +146,12 @@ var _hint_time := 0.0
 var _metabolism_warning: Label
 var _blur: ColorRect
 var _stim_icons: StimIcons
+## A special weapon's pool bar and its fill (in its bullet colour), and the chips for the statuses on
+## you (_status_kinds: the kinds they show, to rebuild them only when that changes).
+var _pool_bar: ProgressBar
+var _pool_fill: StyleBoxFlat
+var _status_row: HFlowContainer
+var _status_kinds := ""
 var _compass: Compass
 var _loot_toasts: VBoxContainer
 var _roll_ticks: RollTicks
@@ -199,6 +205,7 @@ func _ready() -> void:
 	_place_message()
 	_connect_raid.call_deferred()
 	_build_consumables()
+	_build_special_hud()
 	_extract_ring = Control.new()
 	_extract_ring.name = "ExtractRing"
 	_extract_ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -923,6 +930,7 @@ func _process(delta: float) -> void:
 		text += "  ·  heavy %s" % Settings.format_weight(player.carried_weight_kg)
 	_state.text = text
 	_update_health(delta)
+	_update_status_chips()
 	_update_consumables(delta)
 	_update_ammo()
 	_update_blind()
@@ -1069,6 +1077,80 @@ func _update_ammo() -> void:
 		else Color(NORMAL_COLOR, 0.8))
 	%ReloadBar.visible = weapon.is_reloading or weapon.is_clearing
 	%ReloadBar.value = weapon.reload_progress()
+	_update_pool()
+
+
+## A special weapon's ammo pool (DESIGN.md §6.9): a bar in its bullet colour under the round count, how
+## full its pool is (magazine and pool together; full for one that never runs out), and the spare count
+## is its pool ("+∞" if it never runs out).
+func _update_pool() -> void:
+	var gun := player.held_gun()
+	var special := gun != null and SpecialWeapons.is_special(gun.data) and player.weapon.has_gun()
+	_pool_bar.visible = special
+	if not special:
+		return
+	_pool_bar.value = SpecialWeapons.pool_fraction(gun)
+	_pool_bar.tooltip_text = "Ammo pool: " + SpecialWeapons.pool_text(gun)
+	_pool_fill.bg_color = player.weapon.bullet_color
+	if player.weapon.spare_rounds < 0:
+		%Spare.text = "+∞"
+	if not player.weapon.is_reloading and not player.weapon.is_jammed:
+		var charge := "  ·  CHARGE %d%%" % roundi(player.weapon.charge_level * 100.0) if player.weapon.charge_level > 0.0 else ""
+		%AmmoType.text = "POOL %s  ·  %s%s" % [SpecialWeapons.pool_text(gun), player.weapon.data.fire_mode_text(), charge]
+
+
+## The pool bar (under the ammo panel's rows) and the status chips (over the health list): what the
+## statuses on you are (StatusEffects, DESIGN.md §13.5.1), each in its colour with its stacks and the
+## seconds left.
+func _build_special_hud() -> void:
+	_pool_bar = ProgressBar.new()
+	_pool_bar.name = "PoolBar"
+	_pool_bar.show_percentage = false
+	_pool_bar.max_value = 1.0
+	_pool_bar.custom_minimum_size = Vector2(0, 6)
+	_pool_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(UiTheme.BG, 0.6)
+	_pool_fill = StyleBoxFlat.new()
+	_pool_fill.bg_color = UiTheme.TEXT_BRIGHT
+	_pool_bar.add_theme_stylebox_override("background", back)
+	_pool_bar.add_theme_stylebox_override("fill", _pool_fill)
+	_pool_bar.hide()
+	%AmmoType.add_sibling(_pool_bar)
+	_status_row = HFlowContainer.new()
+	_status_row.name = "StatusChips"
+	_status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status_row.add_theme_constant_override("h_separation", 6)
+	_status_row.hide()
+	var info: VBoxContainer = %StatusList.get_parent()
+	info.add_child(_status_row)
+	info.move_child(_status_row, %StatusList.get_index())
+
+
+## The status chips: rebuilt when what's on you changes, their seconds updated every frame.
+func _update_status_chips() -> void:
+	var on_you: Array[Dictionary] = player.statuses.list() if player.statuses else []
+	_status_row.visible = not on_you.is_empty()
+	var kinds := ",".join(on_you.map(func(status: Dictionary) -> String: return str(status.kind)))
+	if kinds != _status_kinds:
+		_status_kinds = kinds
+		for child in _status_row.get_children():
+			_status_row.remove_child(child)
+			child.queue_free()
+		for status in on_you:
+			var chip := Label.new()
+			chip.name = str(status.kind).capitalize()
+			chip.add_theme_font_size_override("font_size", 15)
+			chip.add_theme_color_override("font_color", StatusEffects.color(str(status.kind)))
+			chip.add_theme_color_override("font_outline_color", Color(UiTheme.BG, 0.85))
+			chip.add_theme_constant_override("outline_size", 4)
+			chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_status_row.add_child(chip)
+	for i in mini(on_you.size(), _status_row.get_child_count()):
+		var status := on_you[i]
+		var chip := _status_row.get_child(i) as Label
+		var stacks := int(status.stacks)
+		chip.text = "%s%s %.1fs" % [StatusEffects.tag(str(status.kind)), " ×%d" % stacks if stacks > 1 else "", float(status.left)]
 
 
 ## Under the round count: reloading, a jam, a missing part, or the loaded ammo and fire mode.

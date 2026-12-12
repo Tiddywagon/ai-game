@@ -537,7 +537,16 @@ static func stat_lines(examined: ItemInstance) -> Array:
 		lines.append(["Durability", "%.1f / %.1f%s" % [examined.durability, examined.max_durability,
 			", jams %.2f%% of shots" % jam if jam > 0.0 else ""]])
 		var rounds := examined.rounds_loaded()
-		if rounds > 0:
+		if SpecialWeapons.is_special(examined.data):
+			# A special weapon (DESIGN.md §6.9): its own rounds from its pool, and what its effects do.
+			var ammo := SpecialWeapons.round_of(examined.data)
+			lines.append(["Loaded", "%d of %d" % [examined.loaded, gun.magazine_size]])
+			lines.append(["Ammo pool", SpecialWeapons.pool_text(examined)])
+			lines.append(["Round", "damage %d%s, penetration %d" % [int(ammo.stats.damage), " × %d pellets" % Weapon.pellet_count(ammo) \
+				if Weapon.pellet_count(ammo) > 1 else "", int(ammo.stats.penetration)]])
+			for effect in EffectModules.lines(SpecialWeapons.effects(examined.data)):
+				lines.append(["Effect", effect])
+		elif rounds > 0:
 			var text := "%d × %s" % [rounds, examined.magazine.back().data.display_name]
 			var found := examined.rounds_with_status(true)
 			var pending := examined.rounds_with_status(false, true)

@@ -5,7 +5,12 @@ extends RaidLevel
 ## and no backpack; the signal point, once Bulat's Flare Path quest is done, needs a signal flare fired
 ## in it (RaidController, ExtractZone). F12 shows the debug overlay.
 ## Debug keys: F1 left leg fracture, F2 overweight, F3 next round type for the gun's caliber (adds a stack if you have none), F4 AI on/off, F5 heal (and fill energy and hydration),
-## F6 cycle the gun's sight, F7 time of day, F8 weather, F9 flashbang at the reticle, F11 a generated floor (floor 1, seed 1, with what you carry: FloorLevel.start(); F11 there rerolls it).
+## F6 cycle the gun's sight, F7 time of day, F8 weather, F9 flashbang at the reticle, F10 the next special weapon in hand
+## (Shift+F10 the previous; DESIGN.md §6.9: SpecialWeapons.debug_give(), every one of the 66 in turn, full), F11 a generated
+## floor (floor 1, seed 1, with what you carry: FloorLevel.start(); F11 there rerolls it).
+
+## Which special weapon F10 handed out last (-1: none yet).
+var special_index := -1
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -57,5 +62,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F9:
 			if _player.has_aim:
 				Flashbang.detonate(get_tree(), Vector3(_player.aim_point.x, 0.2, _player.aim_point.z))
+		KEY_F10:
+			give_special(-1 if key.shift_pressed else 1)
 		KEY_F11:
 			FloorLevel.start(1, 1, "pmc", _player.inventory)
+
+
+## The next (`step` 1) or previous (-1) special weapon in hand (F10), full; guns that don't fit in the bags
+## drop at your feet. Returns its id.
+func give_special(step: int) -> String:
+	var specials := SpecialWeapons.all()
+	if specials.is_empty() or _player.is_dead:
+		return ""
+	special_index = posmod(special_index + step, specials.size()) if special_index >= 0 or step > 0 else specials.size() - 1
+	var data := specials[special_index]
+	for left in SpecialWeapons.debug_give(_player.inventory, data.id):
+		var pickup := LootPickup.new()
+		pickup.item = left
+		add_child(pickup)
+		pickup.global_position = _player.global_position + Vector3(0.6, 0.0, 0.6)
+	_player.refresh_weapon()
+	_hud.show_message("Special weapon %d/%d: %s (%s)" % [special_index + 1, specials.size(), data.display_name, Palette.RARITY_NAMES[data.rarity]])
+	return data.id

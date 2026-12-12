@@ -186,7 +186,7 @@ func _table() -> void:
 					secret += expected[LEGENDARY]
 				for item_rolled in floor_loot.roll_spot(spot):
 					if item_rolled.data.rarity == LEGENDARY and item_rolled.data.category != FIGURE \
-							and item_rolled.data.category != TICKET:
+							and item_rolled.data.category != TICKET and not item_rolled.data.has_tag("special"):  # Own odds (E21a).
 						rolled += 1
 		var total := 0.0
 		for value in sums:
@@ -469,8 +469,8 @@ func _special_floor() -> void:
 	# Treasure: one chest, Rare or better.
 	var treasure: Node = level.rooms[plan.of_type("treasure")[0].id]
 	check(treasure.chest != null and treasure.chest.container.id == "treasure_chest" and treasure.chest.rolled_items.size() >= 2
-		and treasure.chest.rolled_items.all(func(it: RefCounted) -> bool: return it.data.rarity >= RARE or it.data.category == FIGURE),
-		"the Treasure room's chest holds 2-3 items, Rare or better: %s" % [treasure.chest.rolled_items.map(func(it: RefCounted) -> String: return it.data.id)])
+		and treasure.chest.rolled_items.all(func(it: RefCounted) -> bool: return it.data.rarity >= RARE or it.data.category == FIGURE or it.data.has_tag("special")),
+		"the Treasure room's chest holds 2-3 items, Rare or better (and its special weapon, E21a: own odds): %s" % [treasure.chest.rolled_items.map(func(it: RefCounted) -> String: return it.data.id)])
 	# The locked door and its key.
 	var locked_room: Node = level.rooms[plan.of_type("locked")[0].id]
 	var door: Node = null
@@ -586,7 +586,8 @@ func _special_floor() -> void:
 	check(challenge.done and challenge_room.doors.all(func(d: Node) -> bool: return d.held_reason == "") and not reward.sealed and reward.rolled_items.size() >= 4
 		and reward.rolled_items.filter(func(it: RefCounted) -> bool: return it.data.category != FIGURE).map(func(it: RefCounted) -> String: return it.data.id) == expected,
 		"beat the last wave: the doors open and the reward chest unseals with 4-6 items, its seeded roll: %s" % [expected])
-	check(reward.rolled_items.all(func(it: RefCounted) -> bool: return it.data.rarity >= RARE or it.data.category == FIGURE), "all Rare or better")
+	check(reward.rolled_items.all(func(it: RefCounted) -> bool: return it.data.rarity >= RARE or it.data.category == FIGURE or it.data.has_tag("special")),
+		"all Rare or better (the special weapon has its own odds, E21a)")
 	# The events.
 	var events_node: Node = level.get_node("RaidEvents")
 	var planned: Array = floor_loot.events(plan)

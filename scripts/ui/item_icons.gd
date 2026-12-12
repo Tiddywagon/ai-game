@@ -4,7 +4,8 @@ extends RefCounted
 ## item's rarity colour, a border in that colour and a simple symbol for its category (a rifle, rounds,
 ## a cross for meds...). A lottery ticket (DESIGN.md §6.8) is drawn as its card: its own face and accent
 ## colours (its "ticket" stats) under a border in its rarity's colour, a title band, a row of panels with
-## the coating half scratched off one, and its motif. Sized to the item's grid footprint, PIXELS_PER_CELL per cell. Follows the
+## the coating half scratched off one, and its motif. A special weapon is drawn as its side view in its body
+## and accent colours (SpecialLook.icon()). Sized to the item's grid footprint, PIXELS_PER_CELL per cell. Follows the
 ## colorblind palette; generated once per item and palette, then cached.
 
 const PIXELS_PER_CELL := 64
@@ -33,6 +34,9 @@ static func _draw_icon(item: ItemData, color: Color) -> Image:
 	image.fill_rect(Rect2i(0, 0, BORDER, size.y), color)
 	image.fill_rect(Rect2i(size.x - BORDER, 0, BORDER, size.y), color)
 	var glyph := Glyph.new(image, Rect2(Vector2(size) * 0.14, Vector2(size) * 0.72), color.lightened(0.25))
+	if SpecialWeapons.is_special(item):
+		SpecialLook.icon(glyph, item)  # A special weapon's side view in its own colours.
+		return image
 	match item.category:
 		ItemData.Category.WEAPON when str(item.stats.get("class", "")) == "pistol":
 			glyph.box(0.1, 0.22, 0.92, 0.46)  # Slide.
