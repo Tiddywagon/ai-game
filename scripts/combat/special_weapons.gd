@@ -84,7 +84,9 @@ static func roll(floor_number: int, rng: RandomNumberGenerator, lowest := 0, hig
 	var rarity := SpecialOdds.roll_rarity(floor_number, rng, lowest, highest)
 	for step in 6:  # A rarity with none (data being edited): the nearest below, then above.
 		for candidate in [rarity - step, rarity + step]:
-			var pool := of_rarity(candidate) if candidate >= 0 and candidate <= 5 else []
+			if candidate < 0 or candidate > 5:
+				continue
+			var pool := of_rarity(candidate)
 			if not pool.is_empty():
 				return pool[rng.randi() % pool.size()].id
 	return ""

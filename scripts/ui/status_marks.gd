@@ -47,7 +47,9 @@ func texts() -> Array[String]:
 
 
 func _refresh() -> void:
-	var shown: Array[Dictionary] = [] if actor == null or actor.is_dead else actor.statuses.list()
+	var shown: Array[Dictionary] = []
+	if actor and not actor.is_dead:
+		shown = actor.statuses.list()
 	visible = not shown.is_empty()
 	while _labels.size() < shown.size():
 		var label := Label3D.new()

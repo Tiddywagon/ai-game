@@ -36,7 +36,7 @@ signal exploded(at: Vector3, radius: float)
 var config: CombatConfig = preload("res://data/config/combat.tres")
 ## Most surfaces (wood, near misses, rolling actors) one round can pass in one tick before it's spent.
 const MAX_SURFACES := 6
-## Ticks between a homing round's looks for the nearest enemy.
+## Ticks between a homing round's looks for the nearest enemy (twice as many while it has one).
 const HOME_RETARGET_TICKS := 6
 ## Where a returning boomerang is caught (metres from its shooter).
 const CATCH_DISTANCE := 0.8
@@ -161,6 +161,19 @@ class Round:
 	var blasted := false
 	## Hits it landed (a piercing round can land several).
 	var hits := 0
+	## The modules' numbers read once when it's armed (arm()), so a tick doesn't look them up: homing in
+	## degrees a second (0: none), a boomerang's outward metres (0: none), the orbit's radius (0: none)
+	## and speed in radians a second, and whether it pulls, and pulls or reflects enemy rounds.
+	var home_rate := 0.0
+	var boomerang_out := 0.0
+	var orbit_radius := 0.0
+	var orbit_speed := 0.0
+	var pulls := false
+	var grabs := false
+	## Its homing looks for a target on its first tick, then every HOME_RETARGET_TICKS (twice that while it
+	## has one), in a phase of its own (so a volley's rounds don't all look on the same tick).
+	var home_phase := 0
+	var home_phased := false
 
 
 ## Rounds fired so far, and the most alive at once (the combat suite reads them).
@@ -188,7 +201,21 @@ var _hazards: Array[Dictionary] = []
 var _lights: Array[Dictionary] = []
 ## The player's enemies this tick (homing, chains, ricochets look here), and the frame it was made.
 var _enemies: Array[Actor] = []
+## Their chest points this tick (homing reads them).
+var _enemy_chests := PackedVector3Array()
 var _enemies_frame := -1
+## EffectModules numbers read once a tick: homing's range and cone (as a cosine), an orbit's re-hit time.
+var _home_range := 16.0
+## Impact bursts still to show this tick (ImpactEffects keeps POOL_SIZE of each kind: more in one tick
+## would only restart the same ones).
+var _impacts_left := 0
+## Enemy rounds' speed × this tick (slow time), and whether a pulling or reflecting round flies.
+var _slow_factor := 1.0
+var _grabbing := false
+## Homing rounds armed so far (each gets the next phase of HOME_RETARGET_TICKS).
+var _armed := 0
+var _home_cos := 0.0
+var _orbit_rehit := 0.35
 var _hazard_clock := 0.0
 
 
@@ -265,6 +292,14 @@ func arm(shot: Round, fx: Dictionary, color := Color.TRANSPARENT) -> void:
 	shot.bounces = int(fx.get("bounce", 0))
 	shot.pierces = int(fx.get("pierce", 0))
 	shot.ricochets = int(fx.get("ricochet", 0))
+	shot.home_rate = float(fx.get("home", 0.0))
+	if shot.home_rate > 0.0:
+		_armed += 1
+		shot.home_phase = 1 + _armed % HOME_RETARGET_TICKS
+	shot.pulls = fx.has("pull")
+	shot.grabs = shot.pulls or fx.has("reflect")
+	if shot.grabs:
+		_grabbing = true
 	if shot.trick and bool(PmcAi.dict(fx.get("trick")).get("pierce", false)):
 		shot.pierces = -1  # The Golden 360's trick shot goes through everything in its line.
 	if fx.has("split"):
@@ -272,8 +307,11 @@ func arm(shot: Round, fx: Dictionary, color := Color.TRANSPARENT) -> void:
 	if fx.has("trail"):
 		shot.trail_next = maxf(PmcAi.number(fx.trail, "every", 2.0), 0.3)
 	if fx.has("boomerang"):
-		shot.reach = PmcAi.number(fx.boomerang, "out", 10.0) * 2.5 + 10.0
+		shot.boomerang_out = maxf(PmcAi.number(fx.boomerang, "out", 10.0), 0.5)
+		shot.reach = shot.boomerang_out * 2.5 + 10.0
 	if fx.has("orbit"):
+		shot.orbit_radius = maxf(PmcAi.number(fx.orbit, "radius", 1.6), 0.2)
+		shot.orbit_speed = deg_to_rad(PmcAi.number(fx.orbit, "speed", 240.0))  # Degrees a second in the data.
 		var to_round := shot.position - _orbit_centre(shot)
 		shot.orbit_angle = atan2(to_round.z, to_round.x) if Vector2(to_round.x, to_round.z).length() > 0.01 else atan2(shot.direction.z, shot.direction.x)
 		shot.orbit_left = PmcAi.number(fx.orbit, "time", 3.0)
@@ -401,26 +439,38 @@ func _physics_process(delta: float) -> void:
 	var space := get_world_3d().direct_space_state
 	var kept: Array[Round] = []
 	var hostile: Array[Round] = []
-	var any_grab := false
-	for shot in _live:
-		if not shot.by_player:
-			hostile.append(shot)
-		elif shot.fx.has("pull") or shot.fx.has("reflect"):
-			any_grab = true
+	_impacts_left = ImpactEffects.POOL_SIZE
+	_home_range = EffectModules.number("home_range", 16.0)
+	_home_cos = cos(deg_to_rad(EffectModules.number("home_cone", 100.0)))
+	_orbit_rehit = EffectModules.number("orbit_rehit", 0.35)
+	_slow_factor = StatusEffects.slow_time_factor() if slow_left > 0.0 else 1.0
+	var any_grab := _grabbing  # A pulling or reflecting round flies: the enemy rounds near it.
+	_grabbing = false
+	if any_grab:
+		for shot in _live:
+			if not shot.by_player:
+				hostile.append(shot)
 	for shot in _live:
 		if shot.ended:
 			continue  # Swallowed by a pull this tick.
-		if any_grab and shot.by_player and (shot.fx.has("pull") or shot.fx.has("reflect")):
+		if any_grab and shot.grabs:
 			_grab(shot, hostile, delta)
 		if _advance(shot, space, delta):
 			kept.append(shot)
+			if shot.grabs:
+				_grabbing = true
 		else:
 			_end(shot)
 	_live = kept
-	if not _spawned.is_empty():
-		for shot in _spawned:
-			_add(shot)
+	if not _spawned.is_empty():  # Split rounds: over the budget, the oldest go (at once, not one by one).
+		_live.append_array(_spawned)
 		_spawned.clear()
+		var excess := _live.size() - ProjectileTable.budget()
+		if excess > 0:
+			for i in excess:
+				_end(_live[i])
+			_live = _live.slice(excess)
+		peak_live = maxi(peak_live, _live.size())
 	_update_beams(delta)
 	_update_hazards(delta)
 	_update_lights(delta)
@@ -492,12 +542,13 @@ func _advance(shot: Round, space: PhysicsDirectSpaceState3D, delta: float) -> bo
 		shot.stuck -= delta
 		return shot.stuck > 0.0
 	if not shot.fx.is_empty():
-		if shot.fx.has("orbit"):
+		if shot.orbit_radius > 0.0:
 			return _orbit(shot, space, delta)
-		_steer(shot, delta)
-		if shot.fx.has("pull"):
+		if shot.home_rate > 0.0 or shot.boomerang_out > 0.0:
+			_steer(shot, delta)
+		if shot.pulls:
 			_pull_actors(shot, delta)
-	var step := minf(_speed_of(shot) * delta, shot.reach - shot.travelled)
+	var step := minf(shot.speed * (1.0 if shot.by_player else _slow_factor) * delta, shot.reach - shot.travelled)
 	var start := shot.position
 	var used := 0.0  # Metres of this tick's step already flown (up to a body it went on through).
 	var from := start
@@ -507,9 +558,11 @@ func _advance(shot: Round, space: PhysicsDirectSpaceState3D, delta: float) -> bo
 		_query.from = from
 		_query.to = to
 		_query.exclude = shot.exclude
-		_query.collision_mask = Actor.HITBOX_MASK if through_walls else Actor.WORLD_MASK | Actor.HITBOX_MASK
+		if through_walls:
+			_query.collision_mask = Actor.HITBOX_MASK
 		var hit := space.intersect_ray(_query)
-		_query.collision_mask = Actor.WORLD_MASK | Actor.HITBOX_MASK
+		if through_walls:
+			_query.collision_mask = Actor.WORLD_MASK | Actor.HITBOX_MASK
 		if hit.is_empty():
 			break
 		var collider: Object = hit.collider
@@ -543,7 +596,7 @@ func _advance(shot: Round, space: PhysicsDirectSpaceState3D, delta: float) -> bo
 			(collider.get_meta(FlipCover.META) as FlipCover).struck()  # One of its hits.
 		if collider.has_meta(SecretWall.META):
 			(collider.get_meta(SecretWall.META) as SecretWall).take_damage(shot.damage)  # A floor's cracked wall.
-		ImpactEffects.spawn(get_tree(), hit.position, hit.normal, ImpactEffects.kind_for(material))
+		_impact(hit.position, hit.normal, ImpactEffects.kind_for(material))
 		if material == CoverBox.CoverMaterial.WOOD and shot.penetration >= config.wood_min_penetration:
 			shot.exclude.append(hit.rid)
 			shot.damage *= minf(config.wood_damage_kept * shot.energy, 1.0)
@@ -623,21 +676,27 @@ func _off_wall(shot: Round, hit: Dictionary) -> bool:
 ## Homing turns `shot` toward the nearest enemy ahead; a boomerang turns back at its distance and flies
 ## home to its shooter.
 func _steer(shot: Round, delta: float) -> void:
-	if shot.fx.has("boomerang"):
-		if not shot.returning and shot.travelled >= PmcAi.number(shot.fx.boomerang, "out", 10.0):
+	if shot.boomerang_out > 0.0:
+		if not shot.returning and shot.travelled >= shot.boomerang_out:
 			_turn_back(shot)
 		if shot.returning:
 			var home := _orbit_centre(shot) - shot.position
 			if not home.is_zero_approx():
 				shot.direction = home.normalized()
 			return
-	var rate := float(shot.fx.get("home", 0.0))
+	var rate := shot.home_rate
 	if rate <= 0.0:
 		return
 	shot.home_ticks -= 1
-	if shot.home_ticks <= 0 or not is_instance_valid(shot.home_target) or shot.home_target.is_dead:
-		shot.home_ticks = HOME_RETARGET_TICKS
+	if shot.home_target != null and (not is_instance_valid(shot.home_target) or shot.home_target.is_dead):
+		shot.home_target = null
+		shot.home_ticks = 0
+	if shot.home_ticks <= 0:  # Looks again every few ticks (none in range: it flies on straight till then).
 		shot.home_target = _home_target(shot)
+		# Locked on, it looks for a nearer one less often.
+		var wait := HOME_RETARGET_TICKS * (2 if shot.home_target else 1)
+		shot.home_ticks = wait if shot.home_phased else shot.home_phase
+		shot.home_phased = true
 	if shot.home_target == null:
 		return
 	var wanted := shot.home_target.chest_point() - shot.position
@@ -658,37 +717,51 @@ func _turn_back(shot: Round) -> void:
 	shot.direction = home.normalized() if not home.is_zero_approx() else -shot.direction
 
 
+## An impact burst at `at` (ImpactEffects), up to POOL_SIZE a tick (400 bouncing rounds can strike
+## walls dozens of times a tick; the bursts past that would recycle ones already shown).
+func _impact(at: Vector3, normal: Vector3, kind: ImpactEffects.Kind) -> void:
+	if _impacts_left <= 0:
+		return
+	_impacts_left -= 1
+	ImpactEffects.spawn(get_tree(), at, normal, kind)
+
+
 ## The nearest enemy of `shot`'s shooter ahead of it (within home_cone degrees) inside home_range.
 func _home_target(shot: Round) -> Actor:
 	var best: Actor = null
-	var best_distance := EffectModules.number("home_range", 16.0)
-	var cone := cos(deg_to_rad(EffectModules.number("home_cone", 100.0)))
-	for enemy in _enemies_of(shot.shooter):
-		var to := enemy.chest_point() - shot.position
-		var distance := to.length()
-		if distance < best_distance and distance > 0.01 and shot.direction.dot(to / distance) >= cone and not enemy in shot.struck:
-			best = enemy
-			best_distance = distance
+	var best_squared := _home_range * _home_range
+	var cone := _home_cos
+	var enemies := _enemies_of(shot.shooter)
+	var chests := _enemy_chests if is_same(enemies, _enemies) else _chests_of(enemies)
+	var at := shot.position
+	var heading := shot.direction
+	for i in enemies.size():
+		var to := chests[i] - at
+		var squared := to.length_squared()
+		if squared >= best_squared or squared < 0.0001:
+			continue
+		if heading.dot(to) < cone * sqrt(squared) or enemies[i] in shot.struck:
+			continue
+		best = enemies[i]
+		best_squared = squared
 	return best
 
 
 ## An orbiting round circles its shooter at its radius and speed for its time, hitting any body its arc
 ## sweeps through (each again after orbit_rehit seconds); walls don't stop it.
 func _orbit(shot: Round, space: PhysicsDirectSpaceState3D, delta: float) -> bool:
-	var orbit: Dictionary = shot.fx.orbit
 	shot.orbit_left -= delta
 	if shot.orbit_left <= 0.0:
 		_finish(shot)
 		return false
 	shot.orbit_rehit -= delta
 	if shot.orbit_rehit <= 0.0:
-		shot.orbit_rehit = EffectModules.number("orbit_rehit", 0.35)
+		shot.orbit_rehit = _orbit_rehit
 		shot.struck.clear()
 		shot.exclude = [shot.shooter.get_rid(), shot.shooter.hitbox_rid()]
-	var radius := PmcAi.number(orbit, "radius", 1.6)
 	var centre := _orbit_centre(shot)
-	shot.orbit_angle += deg_to_rad(PmcAi.number(orbit, "speed", 240.0)) * delta  # Degrees a second.
-	var to := centre + Vector3(cos(shot.orbit_angle), 0.0, sin(shot.orbit_angle)) * radius
+	shot.orbit_angle += shot.orbit_speed * delta
+	var to := centre + Vector3(cos(shot.orbit_angle), 0.0, sin(shot.orbit_angle)) * shot.orbit_radius
 	var from := shot.position
 	shot.direction = Vector3(-sin(shot.orbit_angle), 0.0, cos(shot.orbit_angle))
 	_query.from = from
@@ -776,7 +849,7 @@ func _hit_actor(shot: Round, target: Actor, hit: Dictionary) -> void:
 	shot.outcome = outcome
 	shot.hits += 1
 	var stopped: bool = not outcome.get("penetrated", true)
-	ImpactEffects.spawn(get_tree(), hit.position, hit.normal, ImpactEffects.Kind.METAL if stopped else ImpactEffects.Kind.FLESH)
+	_impact(hit.position, hit.normal, ImpactEffects.Kind.METAL if stopped else ImpactEffects.Kind.FLESH)
 	target.flash_white(config.player_flash_strength if target.is_in_group("player") else config.flash_strength)
 	if shooter.is_in_group("player") and not outcome.is_empty():
 		if target.is_dead:
@@ -1013,7 +1086,9 @@ func _update_hazards(delta: float) -> void:
 	var rolls := _hazard_clock >= tick
 	if rolls:
 		_hazard_clock = fmod(_hazard_clock, tick)
-	var actors: Array[Node] = get_tree().get_nodes_in_group("actors") if rolls else []
+	var actors: Array[Node] = []
+	if rolls:
+		actors = get_tree().get_nodes_in_group("actors")
 	for hazard in _hazards:
 		hazard.left = float(hazard.left) - delta
 		if not rolls:
@@ -1082,8 +1157,17 @@ func _enemies_of(shooter: Actor) -> Array[Actor]:
 			result.append(actor)
 	if shooter.is_in_group("player"):
 		_enemies = result
+		_enemy_chests = _chests_of(result)
 		_enemies_frame = frame
 	return result
+
+
+func _chests_of(actors: Array[Actor]) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	points.resize(actors.size())
+	for i in actors.size():
+		points[i] = actors[i].chest_point()
+	return points
 
 
 ## The nearest enemy of `shooter` to `at` within `reach`, not one of `skip`.

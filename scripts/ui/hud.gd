@@ -1129,7 +1129,9 @@ func _build_special_hud() -> void:
 
 ## The status chips: rebuilt when what's on you changes, their seconds updated every frame.
 func _update_status_chips() -> void:
-	var on_you: Array[Dictionary] = player.statuses.list() if player.statuses else []
+	var on_you: Array[Dictionary] = []
+	if player.statuses:
+		on_you = player.statuses.list()
 	_status_row.visible = not on_you.is_empty()
 	var kinds := ",".join(on_you.map(func(status: Dictionary) -> String: return str(status.kind)))
 	if kinds != _status_kinds:
