@@ -98,15 +98,16 @@ void fragment() {
 	ALPHA = edge * sqrt(edge) * COLOR.a * shown(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
 }
 """
-## A hazard on the ground (a burning patch, a poison puddle): a soft disc in its status colour.
+## A hazard on the ground (a burning patch, a poison puddle): a soft disc in its status colour. Mixed,
+## not added, so a burning trail's overlapping patches stay orange instead of adding up to white.
 const HAZARD_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_disabled;
+render_mode unshaded, depth_draw_never, shadows_disabled, cull_disabled;
 void fragment() {
 	float d = length(UV * 2.0 - 1.0);
-	float ring = smoothstep(1.0, 0.82, d) * (0.35 + 0.65 * smoothstep(0.55, 0.95, d));
-	ALBEDO = COLOR.rgb * 1.2;
-	ALPHA = ring * COLOR.a;
+	float ring = smoothstep(1.0, 0.82, d) * (0.3 + 0.7 * smoothstep(0.55, 0.95, d));
+	ALBEDO = COLOR.rgb;
+	ALPHA = ring * COLOR.a * 0.7;
 }
 """
 
