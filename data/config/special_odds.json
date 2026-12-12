@@ -1,0 +1,23 @@
+{
+  "_comment": "The shared rarity odds of special weapons (and, from E21b, relics and loot rooms' center chests): DESIGN.md §6.9 (read by SpecialOdds, checked when the items load: SpecialOdds.problems()). odds: per floor band [first, last] (covering 1 to the bottom floor in order) the percent chance of each rarity on one roll (Common, Uncommon, Rare, Ultra Rare, Epic, Legendary), summing to 100: every rarity can drop on every floor, the higher ones much rarer early. These rolls are their own, like figures and lottery tickets: they don't count in DESIGN §5.6's Legendary table. sources: where a special weapon drops until loot rooms (E21c) hand them out: boss (a floor boss drops one beside its body when it dies, chance per floor band), challenge (the Challenge room's reward chest holds one, chance 0-1) and treasure (the Treasure room's chest rolls one extra item on these odds, chance 0-1).",
+  "odds": [
+    {"floors": [1, 2], "percent": [60, 30, 8, 1.5, 0.45, 0.05]},
+    {"floors": [3, 4], "percent": [48, 32, 14, 4, 1.6, 0.4]},
+    {"floors": [5, 6], "percent": [35, 32, 20, 9, 3.2, 0.8]},
+    {"floors": [7, 8], "percent": [25, 28, 25, 14, 6.5, 1.5]},
+    {"floors": [9, 10], "percent": [18, 24, 26, 18, 10.5, 3.5]},
+    {"floors": [11, 12], "percent": [12, 20, 26, 22, 14, 6]}
+  ],
+  "sources": {
+    "boss": [
+      {"floors": [1, 2], "chance": 0.25},
+      {"floors": [3, 4], "chance": 0.3},
+      {"floors": [5, 6], "chance": 0.35},
+      {"floors": [7, 8], "chance": 0.4},
+      {"floors": [9, 10], "chance": 0.45},
+      {"floors": [11, 12], "chance": 0.5}
+    ],
+    "challenge": 1.0,
+    "treasure": 1.0
+  }
+}
