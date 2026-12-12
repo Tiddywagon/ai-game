@@ -1,0 +1,14 @@
+{
+  "_comment": "Status effects (DESIGN.md §13.5.1; read by StatusEffects, checked when the items load: StatusEffects.problems()). Every actor can carry them; special weapons put them on (E21a), relics and synergies too (E21b), through the same effect modules. statuses: per kind its name and short tag (the HUD and the marks over enemies), colour (RGB 0-1), duration (seconds a stack lasts; a new one refreshes it), max_stacks (one status of a kind per actor: a burn from a weapon and one from a relic share one burn, adding stacks up to this), boss (the share of the duration, and of a damage over time, a boss takes: 0 = immune), and its own numbers: dps (damage a second per stack, shared over every body part that still has HP: burn, poison), slow_per_stack (chill: speed lost per stack), freeze_at (chill: stacks that freeze; a boss that can't freeze stays one short of it), damage (shock: damage when it lands) and stun (shock: seconds it can't move or shoot), factor (slow: speed x), heavy_at (bleed: stacks for a heavy bleed; the first stack starts a light one: the ordinary bleeds of 13.5). slow_time: the on-hit / on-kill trigger 'slow time' slows enemies (actors hostile to you) and their rounds to factor of their speed for its seconds.",
+  "statuses": {
+    "burn": {"name": "Burning", "tag": "BURN", "color": [1.0, 0.52, 0.12], "duration": 3.0, "max_stacks": 3, "dps": 2.5, "boss": 0.5},
+    "poison": {"name": "Poisoned", "tag": "POISON", "color": [0.55, 0.95, 0.22], "duration": 5.0, "max_stacks": 5, "dps": 1.2, "boss": 0.5},
+    "chill": {"name": "Chilled", "tag": "CHILL", "color": [0.55, 0.85, 1.0], "duration": 3.0, "max_stacks": 5, "slow_per_stack": 0.1, "freeze_at": 5, "boss": 0.6},
+    "freeze": {"name": "Frozen", "tag": "FROZEN", "color": [0.8, 0.97, 1.0], "duration": 2.0, "max_stacks": 1, "boss": 0.0},
+    "shock": {"name": "Shocked", "tag": "SHOCK", "color": [0.98, 0.95, 0.4], "duration": 0.6, "max_stacks": 1, "damage": 3.0, "stun": 0.35, "boss": 0.5},
+    "slow": {"name": "Slowed", "tag": "SLOW", "color": [0.72, 0.62, 1.0], "duration": 2.0, "max_stacks": 1, "factor": 0.7, "boss": 0.5},
+    "bleed": {"name": "Bleeding", "tag": "BLEED", "color": [0.9, 0.12, 0.16], "duration": 8.0, "max_stacks": 3, "heavy_at": 3, "boss": 1.0},
+    "charm": {"name": "Charmed", "tag": "CHARMED", "color": [1.0, 0.6, 0.9], "duration": 6.0, "max_stacks": 1, "boss": 0.0}
+  },
+  "slow_time": {"factor": 0.35}
+}

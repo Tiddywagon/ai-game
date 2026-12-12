@@ -415,9 +415,26 @@ func _alert_witnesses(from: Actor) -> void:
 ## Scav to Scav, it's also hostile to a player Scav whose karma has AI Scavs shoot it on sight
 ## (Player.scavs_hostile, ScavRuns.hostile()): a boss and its guards too.
 func is_hostile(other: Actor) -> bool:
-	if _karma_hostile(other):
+	if _karma_hostile(other) and (statuses == null or statuses.charmer() == null):
 		return true
 	return super(other)
+
+
+## Charmed (DESIGN.md §13.5.1): it drops whoever it was fighting (its charmer most likely) and picks a
+## new target among its charmer's enemies.
+func on_charmed(_by: Actor) -> void:
+	if target and not is_hostile(target):
+		target = null
+		_sees_target = false
+		fire_input = false
+
+
+## The charm wore off: whoever it fought for the charmer stays an enemy only if it was one before.
+func on_charm_ended() -> void:
+	if target and not is_hostile(target):
+		target = null
+		_sees_target = false
+		fire_input = false
 
 
 ## True if `other` is a player Scav this Scav is hostile to for its karma.

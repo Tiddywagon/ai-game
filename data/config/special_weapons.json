@@ -1,0 +1,21 @@
+{
+  "_comment": "Special weapons and the effect modules (DESIGN.md §6.9, §13.4.3; read by EffectModules and SpecialWeapons, checked when the items load). The weapons themselves are items in data/items/special/ (each with a 'special' block: SpecialWeapons). modules: how effect modules stack and their shared numbers. caps: the most two or more sources can add up to (bounce: wall bounces, pierce: bodies passed, home: turn rate in degrees a second, split: rounds a split makes, chain: enemies a lightning chain jumps to, ricochet: kills a round bounces on from, knockback: metres a second of push, explode_radius: metres, status_chance: 0-1). home_range: metres a homing round looks for an enemy, home_cone: degrees either side of its heading it looks. split_damage: share of a round's damage each split round keeps. chain_damage: share each lightning jump deals (as a shock), chain_range the default reach. ricochet_range: metres a ricochet looks for its next enemy. explode_edge: share of a blast's damage at its edge (full at the centre). orbit_rehit: seconds before an orbiting round can hit the same body again. beam: width (m), life (s a drawn beam stays without a new tick), split_angle (degrees either side of a split beam's spread), the most drawn beam segments at once (cap). hazards: tick (seconds between a puddle's or fire trail's status rolls), cap (the most at once; more drop the oldest), lights (the most flare lights at once). pull_bullets: metres from a pulling orb its pull swallows enemy rounds. triggers: the most one trigger action can do at once (heal HP, money roubles, slow_time seconds, reload rounds; 0 rounds for reload is a full magazine). pickups: the ammo canister (SpecialAmmoPickup): refill (share of each carried special weapon's pool it gives back), radius (metres you walk over it from), rooms (chance per room type a floor room holds one; the boss's always drops with it; the Challenge room's appears with the reward). colors: bullets must stay readable: at least min_hostile from the hostile pink-red and min_player from your warm gold (RGB distance), and min_each apart from each other. values: the trader value (roubles) of a special weapon by rarity, Common to Legendary: traders buy them like any gun, none sells them.",
+  "modules": {
+    "caps": {"bounce": 8, "pierce": 12, "home": 540, "split": 6, "chain": 6, "ricochet": 5, "knockback": 14, "explode_radius": 6.0, "status_chance": 1.0},
+    "home_range": 16.0,
+    "home_cone": 100.0,
+    "split_damage": 0.6,
+    "chain_damage": 0.6,
+    "chain_range": 6.0,
+    "ricochet_range": 16.0,
+    "explode_edge": 0.35,
+    "orbit_rehit": 0.35,
+    "beam": {"width": 0.16, "life": 0.12, "split_angle": 24.0, "cap": 48},
+    "hazards": {"tick": 0.25, "cap": 64, "lights": 6},
+    "pull_bullets": 0.9
+  },
+  "triggers": {"heal": 30, "money": 5000, "slow_time": 6.0, "reload": 0},
+  "pickups": {"refill": 0.5, "radius": 1.3, "rooms": {"supply": 1.0, "combat": 0.15, "loot": 0.1, "challenge": 1.0, "boss": 1.0}},
+  "colors": {"min_hostile": 0.32, "min_player": 0.18, "min_each": 0.035},
+  "values": [18000, 36000, 72000, 140000, 260000, 480000]
+}

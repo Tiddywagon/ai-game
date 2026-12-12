@@ -217,6 +217,24 @@ func tick(delta: float) -> void:
 		_tick_metabolism(delta)
 
 
+## A status effect's damage (StatusEffects: burn, poison, shock): `amount` shared evenly by every part
+## that still has HP, head and thorax included, so it wears the whole body down (a vital part at 0 kills).
+func status_damage(amount: float, cause: Dictionary) -> void:
+	if is_dead or amount <= 0.0:
+		return
+	_spread(amount, cause)
+	changed.emit()
+
+
+## Starts a `bleed` on `part` (a status's bleed: StatusEffects), unless a stim prevents new bleeds. A
+## heavy bleed replaces a light one; a light one doesn't replace a heavy one.
+func start_bleed(part: int, bleed: Bleed, cause: Dictionary) -> void:
+	if is_dead or has_effect("bleed_prevention") or bleeds[part] == Bleed.HEAVY or bleed == Bleed.NONE:
+		return
+	_start_bleed(part, bleed, cause)
+	changed.emit()
+
+
 func set_fracture(part: int, value: bool) -> void:
 	if is_limb(part):
 		fractures[part] = value

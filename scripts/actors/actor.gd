@@ -8,6 +8,12 @@ extends CharacterBody3D
 ## max stamina, stamina recovery, speed, carry weight, sway, recoil, reload speed, noise and vision here.
 ## Vision (DESIGN.md §13.6): subclasses say which cones they see with (vision_cones()); VisionSystem
 ## applies light and weather and traces the sight lines.
+## Status effects (DESIGN.md §13.5.1): every actor carries a StatusEffects (`statuses`): burn and poison
+## wear the body down, chill and slow slow it, a freeze or a shock's stun stops it moving, shooting and
+## rolling, a charm puts it on its charmer's side (is_hostile()); a special weapon's knockback and a
+## black hole's pull push it (knock()). Its statuses float over its head (StatusMarks; the player's are
+## on the HUD). While the trigger "slow time" is on (Projectiles.slow_time()), everyone but the player
+## moves at its factor.
 ## Sides and factions (DESIGN.md §3): `side` is PMC or Scav; a PMC also has a `faction` (BEAR or USEC,
 ## Factions), which gives it that faction's look and voice (set_faction(), Voice). Scavs are friendly
 ## to Scavs and hostile to PMCs; PMCs are hostile to every PMC outside their squad, but hold back from
@@ -179,12 +185,20 @@ var _blind_length := 0.0
 @onready var _body: Node3D = $Body
 ## Its silhouette through walls and cover (ActorSilhouette).
 var silhouette: ActorSilhouette
+## Status effects on it (DESIGN.md §13.5.1).
+var statuses: StatusEffects
+## A push from a special weapon's knockback or a pull (knock()), fading out (metres a second).
+var _knock := Vector3.ZERO
+## The marks over its head while it has statuses (made the first time).
+var _status_marks: Node3D
 @onready var weapon: Weapon = $Body/Gun
 
 
 func _ready() -> void:
 	add_to_group("actors")
 	health = BodyHealth.new(health_config)
+	statuses = StatusEffects.new(self)
+	statuses.changed.connect(_on_statuses_changed)
 	stamina = max_stamina
 	weapon.dry_fired.connect(_on_dry_fire)
 	weapon.jammed.connect(_on_jammed)
@@ -248,6 +262,45 @@ func _on_fired() -> void:
 	pass
 
 
+## One of this actor's rounds fired its `trigger` ("on_hit", "on_kill"; E21b: "on_roll", "on_room_clear",
+## "on_descend") with `actions` ({"heal": HP, "money": roubles, "slow_time": seconds, "reload": rounds}) on
+## `target` (DESIGN.md §6.9). The Player carries them out; special weapons are player-only, so AI don't.
+func on_effect_trigger(_trigger: String, _actions: Dictionary, _target: Actor) -> void:
+	pass
+
+
+## A status this actor put on `target` (StatusEffects: a burn, poison, shock) killed it. The Player
+## counts it as its kill.
+func on_status_kill(_target: Actor) -> void:
+	pass
+
+
+## `by` charmed this actor (StatusEffects "charm"): it fights on their side until it wears off. Bot
+## drops its target.
+func on_charmed(_by: Actor) -> void:
+	pass
+
+
+## The charm wore off: back to its own side.
+func on_charm_ended() -> void:
+	pass
+
+
+## Pushes this actor by `impulse` (metres a second, flat): a special weapon's knockback, a black hole's
+## pull. It fades within about half a second.
+func knock(impulse: Vector3) -> void:
+	if is_dead:
+		return
+	_knock += Vector3(impulse.x, 0.0, impulse.z)
+	_knock = _knock.limit_length(EffectModules.cap("knockback", 14.0) * 1.5)
+
+
+## The statuses changed: the marks over its head show them (not the player's: the HUD has those).
+func _on_statuses_changed() -> void:
+	if _status_marks == null and not statuses.active.is_empty() and not is_in_group("player"):
+		_status_marks = StatusMarks.attach(self)
+
+
 func _physics_process(delta: float) -> void:
 	if _flash_left > 0.0:
 		_update_flash(delta)
@@ -255,6 +308,7 @@ func _physics_process(delta: float) -> void:
 		_step_dead(delta)
 		return
 	health.tick(delta)
+	statuses.tick(delta)
 	if health.is_dead:
 		die()
 		return
@@ -275,6 +329,11 @@ func _physics_process(delta: float) -> void:
 		sprint_input = false
 	if parrying:
 		fire_input = false
+		sprint_input = false
+	if not statuses.can_act():  # Frozen, or stunned by a shock.
+		move_input = Vector3.ZERO
+		fire_input = false
+		peek_input = false
 		sprint_input = false
 	weapon.on_hold = is_rolling  # A reload or jam clearing pauses for a roll and goes on after.
 	if is_rolling:
@@ -325,6 +384,8 @@ func roll_block_reason() -> String:
 		return "overweight"
 	if is_exhausted or stamina < config.roll_stamina_cost:
 		return "not enough stamina"
+	if not statuses.can_act():
+		return "frozen" if statuses.has("freeze") else "stunned"
 	return ""
 
 
@@ -771,6 +832,14 @@ func die() -> void:
 func is_hostile(other: Actor) -> bool:
 	if other == null or other == self or is_squad_mate(other) or other.is_squad_mate(self):
 		return false
+	var charmer := statuses.charmer() if statuses else null
+	if charmer:  # Charmed (DESIGN.md §13.5.1): on its charmer's side, against whoever the charmer fights.
+		return other != charmer and not other.is_dead and charmer.is_hostile(other)
+	var other_charmer := other.statuses.charmer() if other.statuses else null
+	if other_charmer and other_charmer != self:
+		return is_hostile(other_charmer)  # A charmed actor is on its charmer's side.
+	if other_charmer == self:
+		return false
 	return other in enemies or not (side == Side.SCAV and other.side == Side.SCAV)
 
 
@@ -952,7 +1021,13 @@ func _step_free(delta: float) -> void:
 	speed *= _move_multiplier() * inventory_config.speed_multiplier(load_weight()) * health.speed_multiplier()
 	if parrying:
 		speed *= PARRY_SPEED
-	velocity = snappy_velocity(velocity, move_input * speed, sprint_speed, config, delta)
+	speed *= statuses.speed_multiplier()
+	if Projectiles.slow_left > 0.0 and not is_in_group("player"):
+		speed *= StatusEffects.slow_time_factor()
+	velocity = snappy_velocity(velocity - _knock, move_input * speed, sprint_speed, config, delta)
+	if not _knock.is_zero_approx():
+		_knock = _knock.move_toward(Vector3.ZERO, maxf(_knock.length() * 6.0, 4.0) * delta)
+	velocity += _knock
 	_apply_gravity(delta)
 	move_and_slide()
 	_set_height(crouch_height if is_crouching else stand_height)

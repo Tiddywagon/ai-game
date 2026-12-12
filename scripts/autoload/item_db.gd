@@ -14,7 +14,8 @@ extends Node
 ## enemies' bullet patterns (EnemyPatterns.problems()), the flippable cover (FlipCover.problems()) and the
 ## generated floors' numbers, room templates and loot by depth (FloorConfig.problems(), RoomLibrary.problems(),
 ## FloorLoot.problems(), WanderingTrader.problems()), the camera's view (CameraConfig.problems()), and the special
-## weapons' shared rarity odds (SpecialOdds.problems()).
+## weapons' shared rarity odds, status effects and effect modules (SpecialOdds.problems(),
+## StatusEffects.problems(), EffectModules.config_problems()).
 ## Usage: ItemDB.get_item("bandage").display_name
 
 const ITEMS_DIR := "res://data/items"
@@ -62,7 +63,7 @@ func _ready() -> void:
 		push_warning("Floors: " + problem)
 	for problem in CameraConfig.problems():
 		push_warning("Camera: " + problem)
-	for problem in SpecialOdds.problems():
+	for problem in SpecialOdds.problems() + StatusEffects.problems() + EffectModules.config_problems():
 		push_warning("SpecialWeapons: " + problem)
 
 
