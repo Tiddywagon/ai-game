@@ -235,7 +235,8 @@ func delete_save() -> void:
 ## quick-buy cards). Versions 15 to 22: nothing to change (no flea market, no hideout state, no figures, no
 ## tracked quests, no lifetime stats, no tasks, no skins, no lottery cards: blank). Version 23 and older:
 ## no descent run, the floor stats at 0 (_upgrade_to_v24()). Version 24 and older: the retired keys and
-## map items exchanged, exploration moved onto the themes (_upgrade_to_v25()).
+## map items exchanged, exploration moved onto the themes (_upgrade_to_v25()). Version 25: nothing to
+## change (no special weapons, so no pools to load).
 ## Data with no version is taken as current.
 func upgrade(data: Dictionary) -> Dictionary:
 	var version := int(data.get("version", SAVE_VERSION))
