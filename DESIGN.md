@@ -1523,70 +1523,70 @@ The chests roll theirs on a stream of their own (`FloorLoot.roll_special()`), so
 | Weapon | Rarity | Class | Magazine | Pool | Damage | Slots | Effects | Bullets |
 |---|---|---|---|---|---|---|---|---|
 | Dart Pistol | Common | Pistol | 8 | 96 | 30 | sight / laser | Poisoned (60% a hit) | `#a0e070` |
-| Flare Pistol * | Common | Pistol | 1 | 24 | 30 | sight / laser | Lights up where it lands; Burning | `#ff7a1a` |
+| Flare Pistol \* | Common | Pistol | 1 | 24 | 30 | sight / laser | Lights up where it lands; Burning | `#ff7a1a` |
 | Matchlock Musket | Common | DMR | 1 | 30 | 80 | sight / laser / grip | Burning (50% a hit) | `#e8905a` |
-| Nail Gun * | Common | SMG | 40 | 400 | 20 | sight / laser / grip | Sticks in walls; Slowed (50% a hit) | `#b8c4d6` |
+| Nail Gun \* | Common | SMG | 40 | 400 | 20 | sight / laser / grip | Sticks in walls; Slowed (50% a hit) | `#b8c4d6` |
 | Pebble Popper | Common | Pistol | 10 | 150 | 28 | sight / laser | Bounces off walls 1× | `#d9c9a3` |
 | Rock Salt Shotgun | Common | Shotgun | 5 | 50 | 28 × 7 | sight / laser | Knocks back; Slowed (60% a hit) | `#f4f4f4` |
-| Rusty Peashooter * | Common | Pistol | 12 | ∞ | 22 | sight / laser | Never needs reloading | `#c8743a` |
-| Sawn-Off Double * | Common | Shotgun | 2 | 40 | 30 × 9 | sight / laser | Knocks back | `#f0e6c8` |
+| Rusty Peashooter \* | Common | Pistol | 12 | ∞ | 22 | sight / laser | Never needs reloading | `#c8743a` |
+| Sawn-Off Double \* | Common | Shotgun | 2 | 40 | 30 × 9 | sight / laser | Knocks back | `#f0e6c8` |
 | Scrap Carbine | Common | Assault rifle | 25 | 250 | 34 | sight / laser / grip | Pierces 1 body | `#8fd0a0` |
 | Snowball Mortar | Common | Shotgun | 6 | 60 | 36 | sight / laser | Chilled | `#dff6ff` |
 | Sparkplug SMG | Common | SMG | 30 | 330 | 24 | sight / laser / grip | Shocked (10% a hit) | `#fff07a` |
 | Staple Rifle | Common | Assault rifle | 40 | 360 | 30 | sight / laser / grip | Pierces 1 body; Sticks in walls | `#c0c8d0` |
 | Bloodletter SMG | Uncommon | SMG | 30 | 330 | 24 | sight / laser / grip | Bleeding (30% a hit); On a kill: heal 3 HP | `#c08cff` |
-| Bouncer SMG * | Uncommon | SMG | 30 | 360 | 26 | sight / laser / grip | Bounces off walls 2× | `#45e0c0` |
+| Bouncer SMG \* | Uncommon | SMG | 30 | 360 | 26 | sight / laser / grip | Bounces off walls 2× | `#45e0c0` |
 | Bramble Shotgun | Uncommon | Shotgun | 6 | 60 | 34 × 8 | sight / laser | Bleeding (40% a hit) | `#b4e05a` |
 | Coin Pistol | Uncommon | Pistol | 14 | 168 | 40 | sight / laser | On a kill: RUB 600 | `#e6d27a` |
 | Ember SMG | Uncommon | SMG | 32 | 360 | 24 | sight / laser / grip | Burning (25% a hit) | `#ff6a00` |
-| Frost Carbine * | Uncommon | Assault rifle | 25 | 300 | 30 | sight / laser / grip | Chilled | `#a8e8ff` |
-| Leech Rifle * | Uncommon | Assault rifle | 30 | 330 | 38 | sight / laser / grip | On a kill: heal 5 HP | `#8a5cff` |
+| Frost Carbine \* | Uncommon | Assault rifle | 25 | 300 | 30 | sight / laser / grip | Chilled | `#a8e8ff` |
+| Leech Rifle \* | Uncommon | Assault rifle | 30 | 330 | 38 | sight / laser / grip | On a kill: heal 5 HP | `#8a5cff` |
 | Magnet Pistol | Uncommon | Pistol | 12 | 144 | 40 | sight / laser | Homes in on enemies (150°/s) | `#5ad0ff` |
 | Piercer DMR | Uncommon | DMR | 10 | 100 | 60 | sight / laser / grip | Pierces 3 bodies | `#aaffee` |
 | Ricochet Revolver | Uncommon | Pistol | 6 | 72 | 48 | sight / laser | Bounces off walls 3× | `#7ad7ff` |
-| Shock Revolver * | Uncommon | Pistol | 6 | 72 | 55 | sight / laser | Chain lightning to 1 enemy; Shocked (25% a hit) | `#8fb8ff` |
+| Shock Revolver \* | Uncommon | Pistol | 6 | 72 | 55 | sight / laser | Chain lightning to 1 enemy; Shocked (25% a hit) | `#8fb8ff` |
 | Static LMG | Uncommon | LMG | 60 | 480 | 38 | sight / grip | Chain lightning to 1 enemy; Shocked (10% a hit) | `#9ab0ff` |
-| Toxic Sprayer * | Uncommon | SMG | 40 | 400 | 18 | sight / laser / grip | Leaves poison puddles; Poisoned (50% a hit) | `#7dff3a` |
-| Boomerang Blade * | Rare | SMG | 3 | 60 | 70 | sight / laser | Flies out 9 m and comes back, hitting both ways | `#e8ff5a` |
+| Toxic Sprayer \* | Uncommon | SMG | 40 | 400 | 18 | sight / laser / grip | Leaves poison puddles; Poisoned (50% a hit) | `#7dff3a` |
+| Boomerang Blade \* | Rare | SMG | 3 | 60 | 70 | sight / laser | Flies out 9 m and comes back, hitting both ways | `#e8ff5a` |
 | Firecracker SMG | Rare | SMG | 30 | 300 | 22 | sight / laser / grip | Explodes on contact (1.2 m) | `#ffd080` |
-| Grenade Launcher Mk.II * | Rare | Shotgun | 6 | 36 | 30 | sight / laser | Bounces off walls 3×; Explodes on contact and at the end (3 m) | `#c0ff7a` |
+| Grenade Launcher Mk.II \* | Rare | Shotgun | 6 | 36 | 30 | sight / laser | Bounces off walls 3×; Explodes on contact and at the end (3 m) | `#c0ff7a` |
 | Hailstorm Shotgun | Rare | Shotgun | 6 | 60 | 34 × 5 | sight / laser | Splits into 3 after 4 m | `#bfefff` |
 | Harpoon Gun | Rare | DMR | 1 | 30 | 80 | sight / laser / grip | Pierces 2 bodies; Knocks back; Slowed | `#c8d8c8` |
-| Homing Burst Pistol * | Rare | Pistol | 15 | 150 | 40 | sight / laser | Homes in on enemies (220°/s) | `#66a3ff` |
-| Railgun Prototype * | Rare | DMR | 4 | 40 | 90 | sight / laser / grip | Pierces every body in its path; Hold to charge (1.2 s), release to fire: up to 2.4× damage | `#00e5ff` |
+| Homing Burst Pistol \* | Rare | Pistol | 15 | 150 | 40 | sight / laser | Homes in on enemies (220°/s) | `#66a3ff` |
+| Railgun Prototype \* | Rare | DMR | 4 | 40 | 90 | sight / laser / grip | Pierces every body in its path; Hold to charge (1.2 s), release to fire: up to 2.4× damage | `#00e5ff` |
 | Satellite SMG | Rare | SMG | 24 | 240 | 26 | sight / laser / grip | Rounds orbit you for 3 s | `#7af0ff` |
 | Seeker DMR | Rare | DMR | 10 | 100 | 58 | sight / laser / grip | Pierces 1 body; Homes in on enemies (200°/s) | `#80b0ff` |
-| Splitter AR * | Rare | Assault rifle | 30 | 300 | 40 | sight / laser / grip | Splits into 2 after 6 m | `#3dffd8` |
+| Splitter AR \* | Rare | Assault rifle | 30 | 300 | 40 | sight / laser / grip | Splits into 2 after 6 m | `#3dffd8` |
 | Thunder Rifle | Rare | DMR | 12 | 120 | 55 | sight / laser / grip | Chain lightning to 2 enemies; Shocked (50% a hit) | `#d8e0ff` |
 | Venom Carbine | Rare | Assault rifle | 30 | 300 | 36 | sight / laser / grip | Pierces 1 body; Poisoned (50% a hit) | `#59ff7a` |
-| Black Hole Cannon * | Ultra Rare | LMG | 3 | 24 | 40 | sight | Pierces every body in its path; Explodes at the end (3.5 m); Pulls enemies in and swallows their rounds | `#b07cff` |
+| Black Hole Cannon \* | Ultra Rare | LMG | 3 | 24 | 40 | sight | Pierces every body in its path; Explodes at the end (3.5 m); Pulls enemies in and swallows their rounds | `#b07cff` |
 | Comet Rifle | Ultra Rare | Assault rifle | 30 | 300 | 38 | sight / laser / grip | Explodes at the end (2.2 m); Leaves a trail of burning | `#ffc4a0` |
 | Cryo Cannon | Ultra Rare | LMG | 4 | 32 | 50 | sight | Explodes on contact and at the end (3 m); Chilled | `#88d8ff` |
 | Heartbreaker | Ultra Rare | Pistol | 6 | 72 | 46 | sight / laser | Charmed (15% a hit) | `#f3a6ff` |
 | Hydra Pistol | Ultra Rare | Pistol | 12 | 144 | 40 | sight / laser | Homes in on enemies (120°/s); Splits into 3 after 4 m | `#52ffcf` |
 | Lightning Rod | Ultra Rare | Assault rifle | 100 | 800 | 16 | sight / laser / grip | Chain lightning to 2 enemies; Continuous beam; Shocked (30% a hit) | `#f0f8ff` |
-| Mirror Shotgun * | Ultra Rare | Shotgun | 6 | 60 | 36 × 8 | sight / laser | Turns enemy rounds it touches against them | `#e6f0ff` |
+| Mirror Shotgun \* | Ultra Rare | Shotgun | 6 | 60 | 36 × 8 | sight / laser | Turns enemy rounds it touches against them | `#e6f0ff` |
 | Pinball LMG | Ultra Rare | LMG | 75 | 600 | 36 | sight / grip | Bounces off walls 4× | `#61f5ff` |
-| Ricochet Sniper * | Ultra Rare | Bolt-action | 5 | 40 | 100 | sight / laser | Flies on to the next enemy after a kill (3×) | `#ffffff` |
-| Swarm Launcher * | Ultra Rare | Shotgun | 4 | 32 | 40 × 6 | sight / laser | Homes in on enemies (300°/s); Explodes on contact (1.6 m) | `#ff8a20` |
-| Dragonbreath LMG * | Epic | LMG | 80 | 640 | 40 | sight / grip | Leaves a trail of burning; Burning (35% a hit) | `#ffb000` |
+| Ricochet Sniper \* | Ultra Rare | Bolt-action | 5 | 40 | 100 | sight / laser | Flies on to the next enemy after a kill (3×) | `#ffffff` |
+| Swarm Launcher \* | Ultra Rare | Shotgun | 4 | 32 | 40 × 6 | sight / laser | Homes in on enemies (300°/s); Explodes on contact (1.6 m) | `#ff8a20` |
+| Dragonbreath LMG \* | Epic | LMG | 80 | 640 | 40 | sight / grip | Leaves a trail of burning; Burning (35% a hit) | `#ffb000` |
 | Frostbite Sniper | Epic | Bolt-action | 5 | 40 | 100 | sight / laser | Pierces 2 bodies; Chilled | `#d0fbff` |
-| Gold Rush Rifle * | Epic | Assault rifle | 30 | 300 | 40 | sight / laser / grip | More damage the more roubles you have (up to +50%); On a kill: RUB 2500 | `#ffe8a0` |
+| Gold Rush Rifle \* | Epic | Assault rifle | 30 | 300 | 40 | sight / laser / grip | More damage the more roubles you have (up to +50%); On a kill: RUB 2500 | `#ffe8a0` |
 | Halo Repeater | Epic | SMG | 30 | 300 | 26 | sight / laser / grip | Rounds orbit you for 4 s; Burning (30% a hit) | `#ffe0f8` |
 | Midas Pistol | Epic | Pistol | 10 | 120 | 46 | sight / laser | More damage the more roubles you have (up to +40%); On a kill: RUB 1200 | `#fff0b8` |
 | Plague Mortar | Epic | Shotgun | 4 | 32 | 30 | sight / laser | Bounces off walls 1×; Explodes on contact and at the end (2.5 m); Leaves poison puddles | `#9cff5a` |
-| Prism Beam * | Epic | Assault rifle | 120 | 960 | 20 | sight / laser / grip | Continuous beam, splits into 3 on a hit | `#ff66ff` |
+| Prism Beam \* | Epic | Assault rifle | 120 | 960 | 20 | sight / laser / grip | Continuous beam, splits into 3 on a hit | `#ff66ff` |
 | Tesla Shotgun | Epic | Shotgun | 6 | 60 | 34 × 7 | sight / laser | Chain lightning to 2 enemies; Shocked (30% a hit) | `#a0c8ff` |
-| Time-Slip Pistol * | Epic | Pistol | 12 | 144 | 50 | sight / laser | On a kill: enemies and their rounds slow down for 2 s | `#9dfcff` |
+| Time-Slip Pistol \* | Epic | Pistol | 12 | 144 | 50 | sight / laser | On a kill: enemies and their rounds slow down for 2 s | `#9dfcff` |
 | Vampire LMG | Epic | LMG | 70 | 560 | 36 | sight / grip | Bleeding (15% a hit); On a hit: heal 1 HP | `#d070ff` |
-| Bullet Storm * | Legendary | SMG | 60 | 600 | 28 | sight / laser / grip | Fires a spiral of 8 rounds | `#40ffa0` |
+| Bullet Storm \* | Legendary | SMG | 60 | 600 | 28 | sight / laser / grip | Fires a spiral of 8 rounds | `#40ffa0` |
 | Chrono Carbine | Legendary | Assault rifle | 30 | 300 | 40 | sight / laser / grip | Homes in on enemies (120°/s); On a hit: enemies and their rounds slow down for 0.3 s | `#70ffff` |
-| Extraction Ender * | Legendary | LMG | 100 | 800 | 45 | sight / grip | Every 10th shot is a massive round | `#ff3df0` |
-| Golden 360 * | Legendary | Bolt-action | 5 | 40 | 110 | sight / laser | 360 trick shots deal ×3 damage and pierce | `#fffbe0` |
+| Extraction Ender \* | Legendary | LMG | 100 | 800 | 45 | sight / grip | Every 10th shot is a massive round | `#ff3df0` |
+| Golden 360 \* | Legendary | Bolt-action | 5 | 40 | 110 | sight / laser | 360 trick shots deal ×3 damage and pierce | `#fffbe0` |
 | Reaper's Scythe | Legendary | SMG | 3 | 60 | 72 | sight / laser | Flies out 12 m and comes back, hitting both ways; Bleeding; On a kill: heal 4 HP | `#c0ffe0` |
 | Storm Caller | Legendary | LMG | 80 | 640 | 36 | sight / grip | Bounces off walls 1×; Chain lightning to 3 enemies; Shocked (40% a hit) | `#e0e8ff` |
 | Sunfire Lance | Legendary | Assault rifle | 100 | 900 | 18 | sight / laser / grip | Pierces every body in its path; Continuous beam; Burning | `#fff4a0` |
-| The Last Round * | Legendary | Pistol | 1 | 30 | 160 | sight / laser | Pierces 2 bodies; Knocks back; On a kill: instant reload | `#ffffd0` |
+| The Last Round \* | Legendary | Pistol | 1 | 30 | 160 | sight / laser | Pierces 2 bodies; Knocks back; On a kill: instant reload | `#ffffd0` |
 | Worldsplitter | Legendary | Assault rifle | 30 | 300 | 36 | sight / laser / grip | Bounces off walls 2×; Splits into 3 after 5 m; Explodes on contact (1.2 m) | `#a0ffb0` |
 
 How the pack's lines became modules (numbers in each weapon's block): the **Rusty Peashooter** never reloads (`no_reload`, pool ∞); the **Nail Gun**'s nails stick in walls for 4 s and slow (50% a hit); the **Flare Pistol** always burns and lights 9 m round where it lands for 12 s (a flare light: at most 6 at once); the **Sawn-Off Double** fires 9 pellets in a wide fan and knocks back 6 m/s; the **Frost Carbine** chills on every hit, five stacks freeze (Section 13.5.1); the **Leech Rifle** heals **5 HP** on a kill to a random damaged part (the pack's "1 HP" is a Gungeon half-heart; on a 440 HP body 5 HP is the same small sip); the **Toxic Sprayer** leaves 1.3 m poison puddles for 4 s; the **Railgun Prototype** charges for 1.2 s (×2.4 damage and ×2 speed at full, fires at 25% charge or more) and pierces everything; the **Grenade Launcher Mk.II** bounces 3 times and explodes (3 m, 32 damage) on an enemy or where it stops; the **Boomerang Blade** flies 9 m out and back, hitting on both legs; the **Black Hole Cannon**'s slow orb (8 m/s) pulls enemies within 6 m and swallows enemy rounds within 0.9 m, then implodes (3.5 m, 40 damage); the **Mirror Shotgun**'s pellets turn enemy rounds they pass within 0.6 m into yours; the **Swarm Launcher** fires 6 homing rockets (300°/s) that burst on contact (1.6 m); the **Ricochet Sniper** flies on to the next enemy within 16 m after a kill, 3 times; the **Dragonbreath LMG** burns (35% a hit) and leaves a burning patch every 3 m of flight; the **Time-Slip Pistol** slows enemies and their rounds for 2 s on a kill; the **Gold Rush Rifle** pays **RUB 2,500 a kill** at once and deals **+5% damage per RUB 250,000** you have, up to +50% (at 2.5 million); the **Prism Beam** is a continuous 18 m beam that splits into 3 beams 7 m long where it hits; **Extraction Ender**'s every 10th round is ×2 damage, ×3 size and explodes (4 m, 40 damage); **The Last Round** holds one round (damage stat 160 at its own 50% damage scale: 80 a hit), pierces 2, knocks back, and a kill refills the chamber at once; **Bullet Storm** fires a ring of 8 rounds a shot, the ring turning 11° each shot (a spiral); the **Golden 360**: above.
