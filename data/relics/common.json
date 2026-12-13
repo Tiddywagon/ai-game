@@ -1,0 +1,21 @@
+{
+  "_comment": "Common relics (DESIGN.md §6.10; read by RelicTable, checked when the items load: RelicTable.problems()). The fields are described in data/config/relics.json.",
+  "rarity": "common",
+  "relics": [
+    {"id": "lucky_bullet", "name": "Lucky Bullet", "text": "+5% damage.", "stats": {"damage": 0.05}, "look": {"shape": "drop", "color": "#e3b04f"}},
+    {"id": "running_shoes", "name": "Running Shoes", "text": "+8% move speed.", "stats": {"move_speed": 0.08}, "look": {"shape": "triangle", "color": "#58c7e8"}},
+    {"id": "extra_pouch", "name": "Extra Pouch", "text": "+20% ammo capacity: magazines hold a fifth more, special weapons' pools too.", "stats": {"ammo": 0.2}, "look": {"shape": "square", "color": "#8f9b5c"}},
+    {"id": "duct_tape_wrap", "name": "Duct Tape Wrap", "text": "Reloads 12% faster.", "stats": {"reload": 0.12}, "look": {"shape": "ring", "color": "#a6a8ab"}},
+    {"id": "gun_oil_rag", "name": "Gun Oil Rag", "text": "+6% fire rate.", "stats": {"fire_rate": 0.06}, "look": {"shape": "drop", "color": "#6b5a3a"}},
+    {"id": "granola_wrapper", "name": "Granola Wrapper", "text": "Stamina comes back 25% faster.", "stats": {"stamina_regen": 0.25}, "look": {"shape": "square", "color": "#d98b3a"}},
+    {"id": "knee_pads", "name": "Knee Pads", "text": "Rolls cost 15% less stamina.", "stats": {"roll_cost": 0.15}, "look": {"shape": "shield", "color": "#5d6670"}},
+    {"id": "pocket_mirror", "name": "Pocket Mirror", "text": "+10% vision range.", "stats": {"vision": 0.1}, "look": {"shape": "circle", "color": "#c8e4f0"}},
+    {"id": "grip_tape", "name": "Grip Tape", "text": "+8% accuracy.", "stats": {"accuracy": 0.08}, "look": {"shape": "hex", "color": "#3c3f45"}},
+    {"id": "packing_straps", "name": "Packing Straps", "text": "Carry 5 kg more before it slows you.", "stats": {"carry": 5}, "look": {"shape": "cross", "color": "#b5874f"}},
+    {"id": "rabbit_foot", "name": "Rabbit's Foot", "text": "Every kill pays RUB 150.", "effects": {"on_kill": {"money": 150}}, "look": {"shape": "heart", "color": "#e9e1d0"}},
+    {"id": "bandage_roll", "name": "Bandage Roll", "text": "Clearing a room heals 10 HP.", "effects": {"on_room_clear": {"heal": 10}}, "look": {"shape": "cross", "color": "#f2f2ec"}},
+    {"id": "kevlar_patch", "name": "Kevlar Patch", "text": "Your armor wears 10% slower.", "stats": {"armor": 0.1}, "look": {"shape": "shield", "color": "#c9b46a"}},
+    {"id": "matchbook", "name": "Matchbook", "text": "5% chance a hit sets the target burning.", "effects": {"status": {"burn": 0.05}}, "look": {"shape": "triangle", "color": "#e0582c"}},
+    {"id": "energy_gum", "name": "Energy Gum", "text": "+15 stamina.", "stats": {"stamina": 15}, "look": {"shape": "hex", "color": "#7fe08a"}}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "_comment": "Legendary relics (DESIGN.md §6.10; read by RelicTable, checked when the items load). The fields are described in data/config/relics.json.",
+  "rarity": "legendary",
+  "relics": [
+    {"id": "extraction_compass", "name": "Extraction Compass", "text": "Reveals the whole floor map and the Treasure room (not the secret ones), on this floor and every floor after.", "stats": {"reveal": 1}, "look": {"shape": "star", "color": "#ffd24a"}},
+    {"id": "crown_of_the_deep", "name": "Crown of the Deep", "text": "+10% damage for every floor you descend this raid.", "stats": {"damage_per_floor": 0.1}, "look": {"shape": "diamond", "color": "#3a6aff"}},
+    {"id": "mountain_heart", "name": "Heart of the Mountain", "text": "Armor wears 50% slower, +2 hits before it wears, carry 10 kg more.", "stats": {"armor": 0.5, "armor_hits": 2, "carry": 10}, "look": {"shape": "shield", "color": "#a87a4a"}},
+    {"id": "infinity_loop", "name": "Infinity Loop", "text": "Rounds pierce 3 bodies and bounce twice.", "effects": {"pierce": 3, "bounce": 2}, "look": {"shape": "ring", "color": "#ff5a8a"}},
+    {"id": "dragon_scale", "name": "Dragon Scale", "text": "35% chance a hit burns, burns deal 60% more, every kill heals 4 HP.", "effects": {"status": {"burn": 0.35}, "on_kill": {"heal": 4}}, "stats": {"burn_damage": 0.6}, "look": {"shape": "hex", "color": "#e02a10"}},
+    {"id": "collectors_chain", "name": "Collector's Chain", "text": "+2 relic slots.", "stats": {"slots": 2}, "look": {"shape": "cross", "color": "#f0e8c0"}}
+  ]
+}

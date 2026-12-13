@@ -1,0 +1,23 @@
+{
+  "_comment": "Relics (DESIGN.md §6.10; read by RelicTable and RelicBar, checked when the items load: RelicTable.problems()). The relics themselves are in data/relics/<rarity>.json: each {id, name, text (what it does, shown on its tooltip), stats (numbers below), effects (effect modules: EffectModules, as on special weapons, but never a weapon-only one), look {shape, color}}. bar: slots (the Relic bar's slots at the start of a raid), max_slots (the most a 'slots' relic can take it to). stats: what each stat does and its cap (the most the bar's relics and synergies add up to, either way; a negative value is a drawback): damage (share more damage, every gun), damage_per_floor (share more damage per floor below the floor the raid started on), fire_rate (share more shots a second), reload (share faster reloads), accuracy (share less spread), move_speed (share faster), stamina (more stamina, points), stamina_regen (share faster stamina back), roll_cost (share less stamina a roll: the roll has no cooldown but its stamina), armor (share less durability lost per hit), armor_hits (hits each armor piece takes on each floor before it wears), carry (kg more before weight slows you), vision (share longer vision cone: the camera pulls out with it; the fog of war stays), ammo (share more magazine for realistic guns, more pool for special weapons), regen (HP a second while you haven't fired for regen_delay seconds), chest_value (share of the base value of found-in-raid loot taken from containers this raid paid again on extraction), slots (more relic slots), reveal (1: the floor's map and Treasure room revealed), burn_damage / poison_damage / shock_damage (share more from that status). twin: a Twin Barrel shot's second round: damage (share of the first) and angle (degrees off it). shockwave: radius (m) of an on_roll shockwave. dodge_window: seconds a roll's dodge counts as one 'on_dodge' (once a roll). drops: relic_share (the chance a special drop from a Treasure chest, a Challenge reward chest or a floor boss is a relic instead of a special weapon, until loot rooms: E21c), pickup_radius (m from a relic on the ground you can take it with F). conversion: per rarity (Common to Legendary) the roubles and Drip a relic in the bar is worth when you extract (relics never reach the stash). trophy_chance: the chance each extracted relic is also kept as a found-in-raid trophy for the Collectors Shelf.",
+  "bar": {"slots": 6, "max_slots": 9},
+  "stats": {
+    "damage": 1.5, "damage_per_floor": 0.2, "fire_rate": 0.6, "reload": 0.8, "accuracy": 0.6, "move_speed": 0.4, "stamina": 80,
+    "stamina_regen": 1.5, "roll_cost": 0.6, "armor": 0.75, "armor_hits": 3, "carry": 30, "vision": 0.5, "ammo": 1.0, "regen": 2.0,
+    "chest_value": 0.5, "slots": 3, "reveal": 1, "burn_damage": 1.5, "poison_damage": 1.5, "shock_damage": 1.5
+  },
+  "regen_delay": 3.0,
+  "twin": {"damage": 0.6, "angle": 3.0},
+  "shockwave": {"radius": 3.0},
+  "dodge_window": 0.6,
+  "drops": {"relic_share": 0.5, "pickup_radius": 1.6},
+  "conversion": [
+    {"roubles": 5000, "drip": 2},
+    {"roubles": 10000, "drip": 4},
+    {"roubles": 20000, "drip": 8},
+    {"roubles": 40000, "drip": 15},
+    {"roubles": 75000, "drip": 25},
+    {"roubles": 140000, "drip": 50}
+  ],
+  "trophy_chance": 0.05
+}

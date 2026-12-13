@@ -1,0 +1,15 @@
+{
+  "_comment": "Epic relics (DESIGN.md §6.10; read by RelicTable, checked when the items load). The fields are described in data/config/relics.json.",
+  "rarity": "epic",
+  "relics": [
+    {"id": "bullet_time_watch", "name": "Bullet Time Watch", "text": "Dodging a round with a roll slows enemies and their rounds for 1.5 s.", "effects": {"on_dodge": {"slow_time": 1.5}}, "look": {"shape": "circle", "color": "#c07af0"}},
+    {"id": "gold_tooth", "name": "Gold Tooth", "text": "+25% loot value from chests: extract and the found-in-raid loot you took from containers this raid pays a quarter of its value again.", "stats": {"chest_value": 0.25}, "look": {"shape": "diamond", "color": "#f0c030"}},
+    {"id": "twin_barrel_charm", "name": "Twin Barrel Charm", "text": "Every shot fires a second bullet (60% of the damage).", "effects": {"twin": 1}, "look": {"shape": "cross", "color": "#a06a3a"}},
+    {"id": "hydra_tooth", "name": "Hydra Tooth", "text": "Rounds split in three after 6 m.", "effects": {"split": {"count": 3, "after": 6, "angle": 24}}, "look": {"shape": "triangle", "color": "#2aa890"}},
+    {"id": "phoenix_feather", "name": "Phoenix Feather", "text": "20% chance a hit burns; going down a floor heals 30 HP.", "effects": {"status": {"burn": 0.2}, "on_descend": {"heal": 30}}, "look": {"shape": "star", "color": "#ff8a2a"}},
+    {"id": "executioner_coin", "name": "Executioner's Coin", "text": "+35% damage.", "stats": {"damage": 0.35}, "look": {"shape": "circle", "color": "#3a2a30"}},
+    {"id": "glacier_heart", "name": "Glacier Heart", "text": "30% chance a hit chills (5 stacks freeze).", "effects": {"status": {"chill": 0.3}}, "look": {"shape": "heart", "color": "#a8e8ff"}},
+    {"id": "iron_lung", "name": "Iron Lung", "text": "+40 stamina, and it comes back 50% faster.", "stats": {"stamina": 40, "stamina_regen": 0.5}, "look": {"shape": "shield", "color": "#7a8088"}},
+    {"id": "reflex_booster", "name": "Reflex Booster", "text": "Rolls cost 40% less; dodging a round with a roll reloads the magazine.", "stats": {"roll_cost": 0.4}, "effects": {"on_dodge": {"reload": 0}}, "look": {"shape": "bolt", "color": "#40f0ff"}}
+  ]
+}

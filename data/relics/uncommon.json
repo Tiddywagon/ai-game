@@ -1,0 +1,21 @@
+{
+  "_comment": "Uncommon relics (DESIGN.md §6.10; read by RelicTable, checked when the items load). The fields are described in data/config/relics.json.",
+  "rarity": "uncommon",
+  "relics": [
+    {"id": "bandolier", "name": "Bandolier", "text": "Reloads 25% faster.", "stats": {"reload": 0.25}, "look": {"shape": "cross", "color": "#8a5a2b"}},
+    {"id": "steel_plate_insert", "name": "Steel Plate Insert", "text": "+1 hit before armor durability drops: the first hit each armor piece takes on each floor doesn't wear it.", "stats": {"armor_hits": 1}, "look": {"shape": "shield", "color": "#8d99a6"}},
+    {"id": "coffee_thermos", "name": "Coffee Thermos", "text": "Stamina comes back 30% faster and rolls cost 25% less (the roll's cooldown is its stamina).", "stats": {"stamina_regen": 0.3, "roll_cost": 0.25}, "look": {"shape": "square", "color": "#5a3a24"}},
+    {"id": "rubber_bullets", "name": "Rubber Bullets", "text": "All bullets bounce off a wall once.", "effects": {"bounce": 1}, "look": {"shape": "circle", "color": "#e04f8a"}},
+    {"id": "whetstone", "name": "Whetstone", "text": "Rounds pierce one body.", "effects": {"pierce": 1}, "look": {"shape": "diamond", "color": "#7d8a99"}},
+    {"id": "magnet_charm", "name": "Magnet Charm", "text": "Rounds curve a little toward enemies.", "effects": {"home": 60}, "look": {"shape": "ring", "color": "#d6404a"}},
+    {"id": "cracked_gyro", "name": "Cracked Gyro", "text": "+12% accuracy and +5% fire rate.", "stats": {"accuracy": 0.12, "fire_rate": 0.05}, "look": {"shape": "circle", "color": "#4f86c6"}},
+    {"id": "vampire_fang", "name": "Vampire Fang", "text": "Every hit heals 1 HP.", "effects": {"on_hit": {"heal": 1}}, "look": {"shape": "triangle", "color": "#9e1b32"}},
+    {"id": "venom_vial", "name": "Venom Vial", "text": "10% chance a hit poisons.", "effects": {"status": {"poison": 0.1}}, "look": {"shape": "drop", "color": "#6fd23a"}},
+    {"id": "snow_globe", "name": "Snow Globe", "text": "8% chance a hit chills.", "effects": {"status": {"chill": 0.08}}, "look": {"shape": "circle", "color": "#bfe6ff"}},
+    {"id": "static_sock", "name": "Static Sock", "text": "10% chance a hit shocks.", "effects": {"status": {"shock": 0.1}}, "look": {"shape": "bolt", "color": "#f0e05a"}},
+    {"id": "hip_flask", "name": "Hip Flask", "text": "Clearing a room gives back 40 stamina and heals 5 HP.", "effects": {"on_room_clear": {"stamina": 40, "heal": 5}}, "look": {"shape": "drop", "color": "#b0b7bd"}},
+    {"id": "lucky_coin", "name": "Lucky Coin", "text": "Clearing a room pays RUB 500.", "effects": {"on_room_clear": {"money": 500}}, "look": {"shape": "circle", "color": "#e8c64a"}},
+    {"id": "lifting_belt", "name": "Lifting Belt", "text": "Carry 10 kg more before it slows you.", "stats": {"carry": 10}, "look": {"shape": "square", "color": "#3d2b1f"}},
+    {"id": "adrenaline_tab", "name": "Adrenaline Tab", "text": "Every kill gives back 20 stamina.", "effects": {"on_kill": {"stamina": 20}}, "look": {"shape": "bolt", "color": "#ff7a3d"}}
+  ]
+}

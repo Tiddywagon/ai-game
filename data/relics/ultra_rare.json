@@ -1,0 +1,17 @@
+{
+  "_comment": "Ultra Rare relics (DESIGN.md §6.10; read by RelicTable, checked when the items load). The fields are described in data/config/relics.json.",
+  "rarity": "ultra_rare",
+  "relics": [
+    {"id": "ghost_rounds", "name": "Ghost Rounds", "text": "Bullets pass through cover (crates, tables, containers, flipped cover; never walls or doors).", "effects": {"ghost": true}, "look": {"shape": "circle", "color": "#d8e8ff"}},
+    {"id": "combat_medic_patch", "name": "Combat Medic Patch", "text": "Slowly heals 1 HP a second after 3 s without shooting.", "stats": {"regen": 1.0}, "look": {"shape": "cross", "color": "#e8403a"}},
+    {"id": "roll_master", "name": "Roll Master", "text": "Rolling leaves a damaging shockwave: 25 damage around you.", "effects": {"on_roll": {"shockwave": 25}}, "look": {"shape": "ring", "color": "#f09a3a"}},
+    {"id": "blood_bank_card", "name": "Blood Bank Card", "text": "Every kill heals 6 HP.", "effects": {"on_kill": {"heal": 6}}, "look": {"shape": "square", "color": "#b8202a"}},
+    {"id": "plague_charm", "name": "Plague Charm", "text": "25% chance a hit poisons; poison deals 30% more.", "effects": {"status": {"poison": 0.25}}, "stats": {"poison_damage": 0.3}, "look": {"shape": "hex", "color": "#4fa82a"}},
+    {"id": "kinetic_coil", "name": "Kinetic Coil", "text": "Rounds bounce twice and deal 10% more.", "effects": {"bounce": 2}, "stats": {"damage": 0.1}, "look": {"shape": "bolt", "color": "#5ae0c0"}},
+    {"id": "overclock_chip", "name": "Overclock Chip", "text": "+20% fire rate.", "stats": {"fire_rate": 0.2}, "look": {"shape": "square", "color": "#3ad06a"}},
+    {"id": "lead_heart", "name": "Lead Heart", "text": "+20% damage, but 5% slower.", "stats": {"damage": 0.2, "move_speed": -0.05}, "look": {"shape": "heart", "color": "#5a5e66"}},
+    {"id": "seeker_feather", "name": "Seeker Feather", "text": "Rounds home in on enemies.", "effects": {"home": 120}, "look": {"shape": "triangle", "color": "#f4f0e0"}},
+    {"id": "thunder_jar", "name": "Thunder Jar", "text": "Hits arc lightning to 1 nearby enemy.", "effects": {"chain": {"count": 1, "range": 5, "share": 0.4}}, "look": {"shape": "hex", "color": "#d0c040"}},
+    {"id": "quicksilver_mag", "name": "Quicksilver Mag", "text": "Reloads 40% faster; clearing a room refills the magazine.", "stats": {"reload": 0.4}, "effects": {"on_room_clear": {"reload": 0}}, "look": {"shape": "diamond", "color": "#d0d8e0"}}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "_comment": "Rare relics (DESIGN.md §6.10; read by RelicTable, checked when the items load). The fields are described in data/config/relics.json.",
+  "rarity": "rare",
+  "relics": [
+    {"id": "scope_polisher", "name": "Scope Polisher", "text": "+15% accuracy and a 20% longer vision cone (the fog of war stays: you see further into it).", "stats": {"accuracy": 0.15, "vision": 0.2}, "look": {"shape": "ring", "color": "#7fd6c8"}},
+    {"id": "hot_lead", "name": "Hot Lead", "text": "15% chance a hit sets the target burning.", "effects": {"status": {"burn": 0.15}}, "look": {"shape": "drop", "color": "#ff6a1f"}},
+    {"id": "ice_pack", "name": "Ice Pack", "text": "15% chance a hit chills.", "effects": {"status": {"chill": 0.15}}, "look": {"shape": "square", "color": "#8fd0ff"}},
+    {"id": "battery_pack", "name": "Battery Pack", "text": "Shock effects chain to 1 more enemy: a chain jumps once more, and a shocking round arcs on to one.", "effects": {"chain_plus": 1}, "look": {"shape": "square", "color": "#e8e04a"}},
+    {"id": "charm_bracelet", "name": "Charm Bracelet", "text": "+1 relic slot.", "stats": {"slots": 1}, "look": {"shape": "ring", "color": "#e0a8d8"}},
+    {"id": "sledge_slug", "name": "Sledge Slug", "text": "Rounds knock enemies back.", "effects": {"knockback": 4}, "look": {"shape": "hex", "color": "#6e5c4e"}},
+    {"id": "serrated_jacket", "name": "Serrated Jacket", "text": "15% chance a hit makes the target bleed.", "effects": {"status": {"bleed": 0.15}}, "look": {"shape": "star", "color": "#c22a3a"}},
+    {"id": "fork_bullet", "name": "Fork Bullet", "text": "Rounds split in two after 8 m.", "effects": {"split": {"count": 2, "after": 8, "angle": 14}}, "look": {"shape": "triangle", "color": "#9ad14f"}},
+    {"id": "pickpocket_glove", "name": "Pickpocket's Glove", "text": "Every kill pays RUB 400.", "effects": {"on_kill": {"money": 400}}, "look": {"shape": "heart", "color": "#4a4058"}},
+    {"id": "second_wind_inhaler", "name": "Second Wind Inhaler", "text": "Dodging a round with a roll gives back 30 stamina.", "effects": {"on_dodge": {"stamina": 30}}, "look": {"shape": "circle", "color": "#5ab0ff"}},
+    {"id": "mercury_capsule", "name": "Mercury Capsule", "text": "+12% move speed and rolls cost 20% less stamina.", "stats": {"move_speed": 0.12, "roll_cost": 0.2}, "look": {"shape": "drop", "color": "#c0c6cc"}},
+    {"id": "popcorn_primer", "name": "Popcorn Primer", "text": "Rounds pop on contact: a small blast.", "effects": {"explode": {"radius": 1.2, "damage": 6, "on": "hit"}}, "look": {"shape": "star", "color": "#f5e6a8"}},
+    {"id": "tracer_paint", "name": "Tracer Paint", "text": "A round that kills flies on to the next enemy.", "effects": {"ricochet": 1}, "look": {"shape": "bolt", "color": "#ff4fd8"}}
+  ]
+}

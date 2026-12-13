@@ -21,7 +21,20 @@ extends RefCounted
 ## ({multiplier, pierce}: a 360 trick shot's own rule, the Golden 360's).
 ## Statuses: status ({kind: chance 0-1 a hit puts a stack on}: StatusEffects).
 ## Triggers: on_hit and on_kill ({action: value}: heal HP, money roubles, slow_time seconds, reload
-## rounds (0: the whole magazine)); E21b adds on_roll, on_room_clear and on_descend with the same actions.
+## rounds (0: the whole magazine), shockwave damage around you, stamina points); relics and synergies (E21b,
+## DESIGN.md §6.10) add on_roll (a roll starts), on_dodge (a roll's i-frames let a round through, once a
+## roll), on_room_clear (a floor room you're in is cleared) and on_descend (you go down a floor), which the
+## holder runs (Player.on_effect_trigger()), not the rounds.
+## Relics' and synergies' own (BOOSTS): chain_plus (a chain jumps to that many more; a round without a
+## chain arcs to that many when its shock lands), ghost (rounds pass through cover: CoverBox, flipped cover,
+## containers; never walls or doors), phase (a ricochet flies through walls), twin (more rounds a shot, at
+## relics.json twin damage), pellets (× a shot's pellets), crit ({chance, multiplier}: a shot's damage),
+## spread ({status kind: metres}: a hit on a target with that status spreads a stack to enemies that near),
+## shatter ({damage, radius}: a frozen enemy killed bursts, hurting its neighbours), bounce_window (seconds
+## of flight a round's wall bounces are free) and bounce_damage (share more damage per bounce), charge_speed
+## (× how fast a gun charges), slow_scale (× a slow_time trigger's seconds), slowmo_damage (share more damage
+## while time is slowed), money_scale (× money a trigger pays), roll_spin (degrees a roll adds to a 360
+## trick shot's spin).
 ##
 ## Stacking (combine()): counts add (bounce, pierce, ricochet, split's and chain's counts, knockback,
 ## home), with "all" (-1) piercing beating any count, each up to its cap; for the rest each number takes
@@ -34,13 +47,19 @@ const PATH := "res://data/config/special_weapons.json"
 const BEHAVIOURS: Array[String] = ["bounce", "pierce", "home", "split", "chain", "boomerang", "charge", "beam", "orbit", "explode"]
 const EXTRAS: Array[String] = ["stick", "pull", "reflect", "ricochet", "knockback", "trail", "puddle", "light", "every", "spiral",
 	"no_reload", "gold", "trick"]
-const TRIGGERS: Array[String] = ["on_hit", "on_kill", "on_roll", "on_room_clear", "on_descend"]
+const TRIGGERS: Array[String] = ["on_hit", "on_kill", "on_roll", "on_dodge", "on_room_clear", "on_descend"]
 ## The triggers a weapon's rounds fire (the rest are E21b's: relics and synergies).
 const ROUND_TRIGGERS: Array[String] = ["on_hit", "on_kill"]
-const ACTIONS: Array[String] = ["heal", "money", "slow_time", "reload"]
+const ACTIONS: Array[String] = ["heal", "money", "slow_time", "reload", "shockwave", "stamina"]
 const WEAPON_ONLY: Array[String] = ["boomerang", "charge", "beam", "orbit", "every", "spiral", "no_reload", "trick"]
+## Relics' and synergies' modules (E21b).
+const BOOSTS: Array[String] = ["chain_plus", "ghost", "phase", "twin", "pellets", "crit", "spread", "shatter", "bounce_window",
+	"bounce_damage", "charge_speed", "slow_scale", "slowmo_damage", "money_scale", "roll_spin"]
+## What the gun or the holder does, never a round (for_rounds() leaves them out).
+const NOT_ROUNDS: Array[String] = ["on_roll", "on_dodge", "on_room_clear", "on_descend", "twin", "pellets", "crit", "charge_speed",
+	"slow_scale", "slowmo_damage", "money_scale", "roll_spin", "stats"]
 ## Counts that add up (capped).
-const ADDED: Array[String] = ["bounce", "pierce", "home", "ricochet", "knockback"]
+const ADDED: Array[String] = ["bounce", "pierce", "home", "ricochet", "knockback", "chain_plus", "twin"]
 
 static var _data := {}
 
@@ -133,8 +152,19 @@ static func combine(sources: Array) -> Dictionary:
 	return result
 
 
+## `modules` without what only the gun or its holder uses (NOT_ROUNDS): what a round carries.
+static func for_rounds(modules: Dictionary) -> Dictionary:
+	var result := {}
+	for key: String in modules:
+		if not key in NOT_ROUNDS:
+			result[key] = modules[key]
+	return result
+
+
 static func _cap(result: Dictionary) -> void:
-	for key in ["bounce", "home", "ricochet", "knockback"]:
+	if result.has("chain_plus") and result.has("chain"):
+		result.chain.count = float(result.chain.get("count", 0)) + float(result.chain_plus)  # Battery Pack: one more jump.
+	for key in ["bounce", "home", "ricochet", "knockback", "chain_plus", "twin"]:
 		if result.has(key):
 			result[key] = minf(float(result[key]), cap(key))
 	if result.has("pierce") and int(result.pierce) >= 0:
@@ -144,6 +174,8 @@ static func _cap(result: Dictionary) -> void:
 			result[key].count = minf(float(result[key].get("count", 1)), cap(key))
 	if result.has("explode"):
 		result.explode.radius = minf(float(result.explode.radius), cap("explode_radius"))
+	if result.has("pellets"):
+		result.pellets = minf(float(result.pellets), cap("pellets"))
 	if result.has("status"):
 		for kind: String in result.status:
 			result.status[kind] = clampf(float(result.status[kind]), 0.0, cap("status_chance", 1.0))
@@ -212,18 +244,63 @@ static func lines(modules: Dictionary) -> Array[String]:
 				result.append("More damage the more roubles you have (up to +%d%%)" % roundi(float(entry.get("max", 0.3)) * 100.0))
 			"trick":
 				result.append("360 trick shots deal ×%s damage%s" % [_short(entry.get("multiplier", 3)), " and pierce" if bool(entry.get("pierce", false)) else ""])
+	for key: String in BOOSTS:
+		if not modules.has(key):
+			continue
+		var value: Variant = modules[key]
+		var entry := PmcAi.dict(value)
+		match key:
+			"chain_plus":
+				result.append("Shock chains to %d more enem%s" % [int(value), "y" if int(value) == 1 else "ies"])
+			"ghost":
+				result.append("Rounds pass through cover")
+			"phase":
+				result.append("Ricochets fly through walls")
+			"twin":
+				result.append("Every shot fires %d more bullet%s" % [int(value), "" if int(value) == 1 else "s"])
+			"pellets":
+				result.append("×%s pellets" % _short(value))
+			"crit":
+				result.append("%s crit for ×%s damage" % ["Shots" if PmcAi.number(entry, "chance") >= 0.999 else "%d%% of shots" % roundi(PmcAi.number(entry, "chance") * 100.0),
+					_short(entry.get("multiplier", 2))])
+			"spread":
+				for kind: String in entry:
+					result.append("%s spreads to enemies within %s m" % [StatusEffects.title(kind), _short(entry[kind])])
+			"shatter":
+				result.append("Frozen enemies shatter when killed (%s m)" % _short(entry.get("radius", 3)))
+			"bounce_window":
+				result.append("Unlimited bounces for %s s" % _short(value))
+			"bounce_damage":
+				result.append("+%d%% damage per bounce" % roundi(float(value) * 100.0))
+			"charge_speed":
+				result.append("Charges ×%s faster" % _short(value))
+			"slow_scale":
+				result.append("Slow-mo lasts ×%s" % _short(value))
+			"slowmo_damage":
+				result.append("+%d%% damage during slow-mo" % roundi(float(value) * 100.0))
+			"money_scale":
+				result.append("×%s roubles from triggers" % _short(value))
+			"roll_spin":
+				result.append("A roll counts as %d° of a 360 spin" % int(value))
 	for kind: String in PmcAi.dict(modules.get("status")):
 		var chance := float(modules.status[kind])
 		result.append("%s%s" % [StatusEffects.title(kind), "" if chance >= 0.999 else " (%d%% a hit)" % roundi(chance * 100.0)])
 	for trigger in TRIGGERS:
 		for action: String in PmcAi.dict(modules.get(trigger)):
-			result.append("%s: %s" % [trigger.trim_prefix("on_").replace("_", " ").capitalize().replace("Hit", "On a hit").replace("Kill", "On a kill"),
-				_action_text(action, float(modules[trigger][action]))])
+			result.append("%s: %s" % [TRIGGER_TEXT.get(trigger, trigger), _action_text(action, float(modules[trigger][action]))])
 	return result
+
+
+const TRIGGER_TEXT := {"on_hit": "On a hit", "on_kill": "On a kill", "on_roll": "On a roll", "on_dodge": "On a dodge",
+	"on_room_clear": "Room cleared", "on_descend": "Down a floor"}
 
 
 static func _action_text(action: String, value: float) -> String:
 	match action:
+		"shockwave":
+			return "a %s-damage shockwave around you" % _short(value)
+		"stamina":
+			return "+%s stamina" % _short(value)
 		"heal":
 			return "heal %s HP" % _short(value)
 		"money":
@@ -307,6 +384,25 @@ static func problems_of(modules: Dictionary, label: String) -> Array[String]:
 					bad = "kinds of status with a chance above 0 up to 1"
 			"stats":
 				bad = "" if value is Dictionary else "stat changes"
+			"chain_plus", "twin":
+				bad = "" if PmcAi.is_number(value) and int(value) >= 1 else "a count of 1 or more"
+			"ghost", "phase":
+				bad = "" if value is bool and value else "true"
+			"pellets", "charge_speed", "slow_scale", "money_scale":
+				bad = "" if PmcAi.is_number(value) and float(value) > 1.0 else "a multiplier above 1"
+			"bounce_window", "bounce_damage", "slowmo_damage", "roll_spin":
+				bad = "" if PmcAi.is_number(value) and float(value) > 0.0 else "a number above 0"
+			"crit":
+				bad = "" if PmcAi.number(entry, "chance") > 0.0 and PmcAi.number(entry, "chance") <= 1.0 and PmcAi.number(entry, "multiplier") > 1.0 \
+					else "chance (0-1) and multiplier (above 1)"
+			"spread":
+				for kind: String in entry:
+					if not kind in StatusEffects.KINDS or not PmcAi.is_number(entry[kind]) or float(entry[kind]) <= 0.0:
+						bad = "status kinds with a reach in metres"
+				if entry.is_empty():
+					bad = "status kinds with a reach in metres"
+			"shatter":
+				bad = "" if PmcAi.number(entry, "damage") > 0.0 and PmcAi.number(entry, "radius") > 0.0 else "damage and radius"
 			_:
 				if key in TRIGGERS:
 					for action: String in entry:
@@ -315,7 +411,7 @@ static func problems_of(modules: Dictionary, label: String) -> Array[String]:
 					if not value is Dictionary or entry.is_empty():
 						bad = "actions (%s) with values of 0 or more" % ", ".join(ACTIONS)
 				else:
-					bad = "a known module (%s)" % ", ".join(BEHAVIOURS + EXTRAS + ["status"] + TRIGGERS)
+					bad = "a known module (%s)" % ", ".join(BEHAVIOURS + EXTRAS + BOOSTS + ["status"] + TRIGGERS)
 		if bad != "":
 			found.append("%s: %s needs %s" % [label, key, bad])
 	if modules.has("beam") and (modules.has("charge") or modules.has("orbit") or modules.has("boomerang")):
@@ -329,7 +425,7 @@ static func config_problems() -> Array[String]:
 	var table := data()
 	if table.is_empty():
 		return ["special_weapons.json: missing or not a JSON object"]
-	for key in ["bounce", "pierce", "home", "split", "chain", "ricochet", "knockback", "explode_radius", "status_chance"]:
+	for key in ["bounce", "pierce", "home", "split", "chain", "ricochet", "knockback", "explode_radius", "status_chance", "chain_plus", "twin", "pellets"]:
 		if cap(key, -1.0) <= 0.0:
 			found.append("special_weapons.json: modules.caps.%s must be above 0" % key)
 	for key in ["home_range", "home_cone", "split_damage", "chain_damage", "chain_range", "ricochet_range", "orbit_rehit", "pull_bullets"]:
