@@ -22,6 +22,10 @@ var fir_pending := false
 ## In a raid only: part of the kit you brought in, so taking it back from a container never makes it
 ## found in raid. Saved only while set ("brought"), like fir_pending.
 var brought_in := false
+## In a raid only: rolled into a container this raid (LootBox), so a Gold Tooth (DESIGN.md §6.10) pays
+## its chest_value share of its value again if you extract with it found in raid. Saved only while set
+## ("chest"), like fir_pending; cleared when the raid settles.
+var from_chest := false
 ## In a raid only: in a container or on a body you haven't searched yet. Drawn as an unknown item; can't
 ## be moved or examined until a search reveals it (LootSearch). Not saved.
 var hidden := false
@@ -153,6 +157,7 @@ func copy_status(from: ItemInstance) -> void:
 	fir = from.fir
 	fir_pending = from.fir_pending
 	brought_in = from.brought_in
+	from_chest = from.from_chest
 
 
 ## This item and everything in it: grid contents (at any depth), the rounds in its magazine and its
@@ -358,6 +363,8 @@ func to_dict() -> Dictionary:
 		result.pending = true
 	if brought_in:
 		result.brought = true
+	if from_chest:
+		result.chest = true
 	return result
 
 
@@ -377,6 +384,7 @@ static func from_dict(entry: Dictionary) -> ItemInstance:
 	instance.fir = bool(entry.get("fir", false))
 	instance.fir_pending = bool(entry.get("pending", false)) and not instance.fir
 	instance.brought_in = bool(entry.get("brought", false))
+	instance.from_chest = bool(entry.get("chest", false))
 	instance.insured = bool(entry.get("insured", false))
 	instance.insurer = str(entry.get("insurer", ""))
 	instance.loaded_ammo = str(entry.get("loaded_ammo", ""))

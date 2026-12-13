@@ -25,6 +25,17 @@ static func material_of(collider: Object) -> CoverBox.CoverMaterial:
 	return CoverBox.CoverMaterial.CONCRETE
 
 
+## True for cover a Ghost Round passes through (DESIGN.md §6.10): a cover box, flippable cover, a
+## container or a floor's prop, anything with a cover material but a door. Walls never are.
+static func is_cover(collider: Object) -> bool:
+	if collider is CoverBox:
+		return true
+	if not collider.has_meta("cover_material") or collider.has_meta(SecretWall.META):
+		return false
+	var node := collider as Node
+	return node == null or node.get_parent() == null or not node.get_parent().get_parent() is Door
+
+
 ## Share of its damage a round keeps after `distance` metres of its `reach`: all of it up to the
 ## falloff start, then less in a straight line down to range_damage_kept at the end of its range.
 static func damage_kept(config: CombatConfig, distance: float, reach: float) -> float:

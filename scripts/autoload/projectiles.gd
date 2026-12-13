@@ -26,11 +26,17 @@ extends Node3D
 ## "slow time" (slow_time()) slows enemy rounds here (and enemies' movement: Actor). The budget holds with
 ## all of it: 400 live rounds, under 3 ms a tick (tests/combat_test.gd and tests/special_weapons_test.gd
 ## measure it, the second with bouncing, homing, splitting, orbiting rounds and beams in the mix).
+## Relics and synergies (DESIGN.md §6.10; plan E21b) add their modules to any gun's rounds the same way,
+## and a few of their own: through cover (ghost), ricochets through walls (phase), a shock that arcs on
+## (chain_plus), a status that spreads (spread), frozen kills that shatter (shatter), free bounces for a
+## while and more damage per bounce (bounce_window, bounce_damage).
 
 ## A round stopped or ran out of range (tests listen; nothing in the game needs it).
 signal round_ended(round: RefCounted)
 ## An effect round exploded at `at` (tests listen).
 signal exploded(at: Vector3, radius: float)
+## A frozen enemy shattered at `at` (EffectModules "shatter").
+signal shattered(at: Vector3, radius: float)
 
 ## A var, not a const, so values changed while the game runs are read as they are (CombatFx.config).
 var config: CombatConfig = preload("res://data/config/combat.tres")
@@ -175,6 +181,12 @@ class Round:
 	## has one), in a phase of its own (so a volley's rounds don't all look on the same tick).
 	var home_phase := 0
 	var home_phased := false
+	## Relics' and synergies' (DESIGN.md §6.10): it passes through cover (ghost), a ricochet flies through
+	## walls (phase; through_walls once it has), and its wall bounces so far (bounce_damage).
+	var ghost := false
+	var phase := false
+	var through_walls := false
+	var bounced := 0
 
 
 ## Rounds fired so far, and the most alive at once (the combat suite reads them).
@@ -208,6 +220,8 @@ var _enemies_frame := -1
 ## Chest points looked up this tick, by actor: 400 homing rounds on a handful of targets ask for the
 ## same few points every tick (Actor.chest_point() reads the body's transform and its hitbox each time).
 var _chests_now := {}
+## The body being hit was frozen before the hit (a round with "shatter": _hit_actor()).
+var _was_frozen := false
 ## EffectModules numbers read once a tick: homing's range and cone (as a cosine), an orbit's re-hit time.
 var _home_range := 16.0
 ## Impact bursts still to show this tick (ImpactEffects keeps POOL_SIZE of each kind: more in one tick
@@ -302,6 +316,8 @@ func arm(shot: Round, fx: Dictionary, color := Color.TRANSPARENT) -> void:
 		shot.home_phase = 1 + _armed % HOME_RETARGET_TICKS
 	shot.pulls = fx.has("pull")
 	shot.grabs = shot.pulls or fx.has("reflect")
+	shot.ghost = fx.has("ghost")
+	shot.phase = fx.has("phase")
 	if shot.grabs:
 		_grabbing = true
 	if shot.trick and bool(PmcAi.dict(fx.get("trick")).get("pierce", false)):
@@ -558,7 +574,7 @@ func _advance(shot: Round, space: PhysicsDirectSpaceState3D, delta: float) -> bo
 	var used := 0.0  # Metres of this tick's step already flown (up to a body it went on through).
 	var from := start
 	var to := from + shot.direction * step
-	var through_walls := shot.returning  # A returning boomerang comes back through anything.
+	var through_walls := shot.returning or shot.through_walls  # A returning boomerang comes back through anything.
 	for i in MAX_SURFACES:
 		_query.from = from
 		_query.to = to
@@ -595,6 +611,10 @@ func _advance(shot: Round, space: PhysicsDirectSpaceState3D, delta: float) -> bo
 			shot.struck.append(target)
 			from = hit.position
 			to = from + shot.direction * maxf(step - used, 0.0)  # A ricochet goes on in its new direction.
+			continue
+		if shot.ghost and Ballistics.is_cover(collider):
+			shot.exclude.append(hit.rid)  # Ghost Rounds: through cover, never walls.
+			from = hit.position
 			continue
 		var material := Ballistics.material_of(collider)
 		if collider.has_meta(FlipCover.META):
@@ -643,6 +663,7 @@ func _flies_on(shot: Round, target: Actor) -> bool:
 		var next := _nearest_enemy(shot.shooter, target.chest_point(), EffectModules.number("ricochet_range", 16.0), shot.struck + [target])
 		if next:
 			shot.ricochets -= 1
+			shot.through_walls = shot.phase  # Phantom: a ricochet ignores walls.
 			shot.direction = (next.chest_point() - target.chest_point()).normalized()
 			shot.reach = shot.travelled + EffectModules.number("ricochet_range", 16.0) + 4.0
 			return true
@@ -657,11 +678,18 @@ func _flies_on(shot: Round, target: Actor) -> bool:
 ## `shot` struck a wall at `hit`: it bounces (one fewer left), turns back (a boomerang), or sticks in it.
 ## False if none of those: it stops.
 func _off_wall(shot: Round, hit: Dictionary) -> bool:
-	if shot.bounces > 0:
+	# Pinball Wizard: its first bounce_window seconds of flight, bounces are free.
+	var free := shot.fx.has("bounce_window") and shot.travelled / maxf(shot.speed, 0.1) < float(shot.fx.bounce_window)
+	if shot.bounces > 0 or free:
 		var normal: Vector3 = hit.normal
 		normal.y = 0.0
 		normal = normal.normalized() if not normal.is_zero_approx() else -shot.direction
-		shot.bounces -= 1
+		if not free:
+			shot.bounces -= 1
+		if shot.fx.has("bounce_damage"):  # +a share of its damage per bounce (added, not compounded).
+			var share := float(shot.fx.bounce_damage)
+			shot.damage *= (1.0 + (shot.bounced + 1) * share) / (1.0 + shot.bounced * share)
+		shot.bounced += 1
 		shot.direction = shot.direction.bounce(normal).normalized()
 		shot.position = (hit.position as Vector3) + normal * 0.05
 		shot.struck.clear()
@@ -855,6 +883,7 @@ func _hit_actor(shot: Round, target: Actor, hit: Dictionary) -> void:
 		arriving *= EnemyPatterns.ai_vs_ai_damage()  # AI against AI: their fights end sooner.
 	var gun := shooter.weapon
 	var was_trick := gun.firing_trick_shot
+	_was_frozen = not shot.fx.is_empty() and shot.fx.has("shatter") and target.statuses.has("freeze")
 	gun.firing_trick_shot = shot.trick
 	var outcome := target.take_hit(arriving, shooter, hit.position, ArmorRules.shot(shot.ammo, shot.penetration))
 	if not outcome.is_empty():
@@ -864,6 +893,8 @@ func _hit_actor(shot: Round, target: Actor, hit: Dictionary) -> void:
 	shot.outcome = outcome
 	shot.hits += 1
 	var stopped: bool = not outcome.get("penetrated", true)
+	if not shot.fx.is_empty() and shot.fx.has("shatter") and _was_frozen and target.is_dead:
+		_shatter(shot, target)
 	_impact(hit.position, hit.normal, ImpactEffects.Kind.METAL if stopped else ImpactEffects.Kind.FLESH)
 	target.flash_white(config.player_flash_strength if target.is_in_group("player") else config.flash_strength)
 	if shooter.is_in_group("player") and not outcome.is_empty():
@@ -884,6 +915,10 @@ func _hit_effects(shot: Round, target: Actor, at: Vector3) -> void:
 	for kind: String in PmcAi.dict(fx.get("status")):
 		if randf() < float(fx.status[kind]):
 			target.statuses.apply(kind, 1, shooter)
+			if kind == "shock" and fx.has("chain_plus") and not fx.has("chain"):
+				_chain(shot, target, int(fx.chain_plus))  # Battery Pack: a shock arcs on.
+	if fx.has("spread"):
+		_spread(shot, target)
 	if fx.has("knockback") and not target.is_dead:
 		var push := shot.direction
 		push.y = 0.0
@@ -902,9 +937,9 @@ func _hit_effects(shot: Round, target: Actor, at: Vector3) -> void:
 ## Chain lightning from `target`: it jumps to the nearest enemy of the shooter within the chain's range,
 ## then on from there, up to its count, each jump dealing chain_damage of the round's damage as a shock
 ## (and a shock status); drawn as a crackling arc.
-func _chain(shot: Round, target: Actor) -> void:
-	var chain: Dictionary = shot.fx.chain
-	var count := int(PmcAi.number(chain, "count", 1.0))
+func _chain(shot: Round, target: Actor, jumps := -1) -> void:
+	var chain := PmcAi.dict(shot.fx.get("chain"))
+	var count := jumps if jumps > 0 else int(PmcAi.number(chain, "count", 1.0))
 	var reach := PmcAi.number(chain, "range", EffectModules.number("chain_range", 6.0))
 	var damage := shot.damage * PmcAi.number(chain, "share", EffectModules.number("chain_damage", 0.6))
 	var done: Array[Actor] = [target]
@@ -923,6 +958,42 @@ func _chain(shot: Round, target: Actor) -> void:
 		next.statuses.apply("shock", 1, shot.shooter)
 		next.flash_white(config.flash_strength)
 		from = to
+
+
+## Wildfire and kin (EffectModules "spread"): a status `target` has (after this hit's) spreads a stack to
+## each of the shooter's enemies within its reach that hasn't got it.
+func _spread(shot: Round, target: Actor) -> void:
+	var spread: Dictionary = shot.fx.spread
+	var at := _chest_now(target)
+	for kind: String in spread:
+		if not target.statuses.has(kind):
+			continue
+		var reach := float(spread[kind])
+		for other in _enemies_of(shot.shooter):
+			if other != target and not other.is_dead and not other.statuses.has(kind) and _chest_now(other).distance_to(at) <= reach:
+				other.statuses.apply(kind, 1, shot.shooter)
+				_add_arc(at, _chest_now(other), StatusEffects.color(kind))
+
+
+## Absolute Zero and kin (EffectModules "shatter"): a frozen enemy `shot` killed bursts, its damage to the
+## shooter's other enemies within its radius (no armor stops it), in ice shards.
+func _shatter(shot: Round, target: Actor) -> void:
+	var shatter: Dictionary = shot.fx.shatter
+	var radius := PmcAi.number(shatter, "radius", 3.0)
+	var damage := PmcAi.number(shatter, "damage", 20.0)
+	var at := target.chest_point()
+	for other: Actor in _enemies_of(shot.shooter).duplicate():
+		if other == target or other.is_dead:
+			continue
+		var chest := other.chest_point()
+		if chest.distance_to(at) > radius:
+			continue
+		other.take_blow(damage, shot.shooter, "explosion", "Shatter", chest)
+		if is_instance_valid(shot.shooter):
+			shot.shooter.on_hit_landed(other, damage, chest)
+		other.flash_white(config.flash_strength)
+	SpecialFx.blast(get_tree(), at, radius, StatusEffects.color("freeze"))
+	shattered.emit(at, radius)
 
 
 ## A blast from `shot` at `at` (EffectModules "explode"): everyone within its radius in the open but its

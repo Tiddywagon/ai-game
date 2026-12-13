@@ -1,0 +1,16 @@
+{
+  "_comment": "Original synergies of two relics, two special weapons, or a relic and a class of gun (DESIGN.md §6.10; read by SynergyTable: the fields are in pack.json's comment).",
+  "synergies": [
+    {"id": "iron_man", "name": "Iron Man", "needs": ["relic:steel_plate_insert", "relic:kevlar_patch"], "text": "Armor wears 20% slower, +1 hit before it wears.", "hint": "Steel and kevlar.", "stats": {"armor": 0.2, "armor_hits": 1}},
+    {"id": "marathon", "name": "Marathon", "needs": ["relic:running_shoes", "relic:energy_gum"], "text": "+30 stamina, it comes back 30% faster.", "hint": "Shoes and gum for the long run.", "stats": {"stamina": 30, "stamina_regen": 0.3}},
+    {"id": "gunsmith", "name": "Gunsmith", "needs": ["relic:gun_oil_rag", "relic:duct_tape_wrap"], "text": "+8% fire rate, reloads 15% faster.", "hint": "Oil and tape fix everything.", "stats": {"fire_rate": 0.08, "reload": 0.15}},
+    {"id": "thermal_shock", "name": "Thermal Shock", "needs": ["relic:hot_lead", "relic:ice_pack"], "text": "10% chance a hit shocks, +10% damage.", "hint": "Hot and cold at once.", "stats": {"damage": 0.1}, "effects": {"status": {"shock": 0.1}}},
+    {"id": "quick_draw", "name": "Quick Draw", "needs": ["class:pistol", "relic:bandolier"], "text": "Pistols reload 25% faster and fire 10% faster.", "hint": "A sidearm and a belt of rounds.", "stats": {"reload": 0.25, "fire_rate": 0.1}},
+    {"id": "snipers_nest", "name": "Sniper's Nest", "needs": ["class:bolt_action", "relic:scope_polisher"], "text": "20% of shots crit for ×1.5.", "hint": "A bolt-action and clean glass.", "effects": {"crit": {"chance": 0.2, "multiplier": 1.5}}},
+    {"id": "spray_and_pray", "name": "Spray and Pray", "needs": ["class:smg", "relic:extra_pouch"], "text": "+30% ammo capacity, +10% fire rate.", "hint": "An SMG and somewhere to keep the rounds.", "stats": {"ammo": 0.3, "fire_rate": 0.1}},
+    {"id": "gilded_age", "name": "Gilded Age", "needs": ["weapon:gold_rush_rifle", "weapon:midas_pistol"], "text": "+20% damage, roubles from kills ×1.5.", "hint": "Two golden guns.", "stats": {"damage": 0.2}, "effects": {"money_scale": 1.5}},
+    {"id": "cold_front", "name": "Cold Front", "needs": ["weapon:frost_carbine", "weapon:frostbite_sniper"], "text": "Frozen kills shatter for 20 damage within 3 m.", "hint": "Two guns that bite with cold.", "effects": {"shatter": {"damage": 20, "radius": 3.0}}},
+    {"id": "steam_burst", "name": "Steam Burst", "needs": ["weapon:dragonbreath_lmg", "weapon:cryo_cannon"], "text": "Rounds burst on contact (2 m, 10 damage).", "hint": "Fire and ice, both in hand.", "effects": {"explode": {"radius": 2.0, "damage": 10, "on": "hit"}}},
+    {"id": "office_supplies", "name": "Office Supplies", "needs": ["weapon:staple_rifle", "weapon:nail_gun"], "text": "+15% fire rate, 20% chance to slow.", "hint": "Staples and nails.", "stats": {"fire_rate": 0.15}, "effects": {"status": {"slow": 0.2}}}
+  ]
+}

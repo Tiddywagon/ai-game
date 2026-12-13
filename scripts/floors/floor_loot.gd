@@ -222,6 +222,25 @@ static func roll_special(rng: RandomNumberGenerator, spot_rules: Dictionary) -> 
 	return ItemInstance.create(id) if id != "" else null
 
 
+## The relic a chest's special drop is instead of a special weapon (DESIGN.md §6.10; until loot rooms,
+## E21c), or "": the drop happens as roll_special() decides (its chance, on its stream), then on a stream
+## of its own relics.json drops relic_share of them are a relic, RelicTable.roll() on the floor's odds.
+## roll_special() is then not used: the chest holds the relic (beside it) or the weapon, never both.
+static func roll_relic(rng: RandomNumberGenerator, spot_rules: Dictionary) -> String:
+	var special := PmcAi.dict(spot_rules.get("special"))
+	if special.is_empty():
+		return ""
+	var drop := RandomNumberGenerator.new()
+	drop.seed = hash([rng.seed, "special"])
+	if drop.randf() >= PmcAi.number(special, "chance", 0.0):
+		return ""
+	var stream := RandomNumberGenerator.new()
+	stream.seed = hash([rng.seed, "relic"])
+	if stream.randf() >= RelicTable.relic_share():
+		return ""
+	return RelicTable.roll(int(special.get("floor", 1)), stream)
+
+
 ## What a loose spot rolls with `rules`, as LootPickup does (a spawn roll first, always there on a floor).
 static func roll_loose(loose: LootTable, rng: RandomNumberGenerator, spot_rules: Dictionary, spawn_chance := 1.0) -> Array[ItemInstance]:
 	if rng.randf() >= spawn_chance or loose == null:
@@ -236,10 +255,21 @@ static func roll_spot(spot_entry: Dictionary) -> Array[ItemInstance]:
 	if spot_entry.kind == "loose":
 		return roll_loose(LootPickup.LOOSE, rng, spot_entry.rules)
 	var items := roll_container(container(str(spot_entry.container)), rng, spot_entry.rules)
+	if roll_relic(rng, spot_entry.rules) != "":
+		return items  # Its special drop is a relic (relic_of_spot()), beside the chest.
 	var special := roll_special(rng, spot_entry.rules)
 	if special:
 		items.append(special)
 	return items
+
+
+## The relic `spot` (spots()) drops beside its chest this run ("" for none: DESIGN.md §6.10).
+static func relic_of_spot(spot_entry: Dictionary) -> String:
+	if spot_entry.kind == "loose":
+		return ""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(spot_entry.seed)
+	return roll_relic(rng, spot_entry.rules)
 
 
 ## How many items of each rarity `spot` gives on average (figures and lottery tickets left out: they

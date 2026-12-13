@@ -30,6 +30,9 @@ var loot_rules := {}
 var room_id := -1
 ## What it was filled with (before you took anything; what didn't fit isn't there), for the loot overlay.
 var rolled_items: Array[ItemInstance] = []
+## A chest's relic (its special drop as a relic, DESIGN.md §6.10: "" for none) and its pickup once it lies.
+var relic_drop := ""
+var relic_pickup: RelicPickup
 
 var grid: InventoryGrid
 var search: LootSearch
@@ -62,6 +65,12 @@ func roll() -> void:
 			if grid.add(item):  # What doesn't fit is skipped, as on the maps.
 				rolled_items.append(item)
 		_roll_figure(rng, rolled_items)
+		_mark_chest(rolled_items)
+		relic_drop = FloorLoot.roll_relic(rng, loot_rules)  # A relic instead of the special weapon (E21b).
+		if relic_drop != "":
+			_drop_relic.call_deferred(relic_drop)
+			search.hide_all()
+			return
 		var special := FloorLoot.roll_special(rng, loot_rules)
 		if special:
 			rolled_items.append(special)
@@ -81,10 +90,24 @@ func roll() -> void:
 	for item in rolled:
 		grid.add(item)
 	_roll_figure(rng, rolled)
+	_mark_chest(rolled)
 	rolled_items = rolled
 	if poi:
 		poi.record(self, "container", true, rolled)
 	search.hide_all()
+
+
+## What it rolled came from a container (ItemInstance.from_chest: a Gold Tooth's bonus, DESIGN.md §6.10).
+static func _mark_chest(items: Array[ItemInstance]) -> void:
+	for item in items:
+		item.from_chest = true
+
+
+## A chest's relic (DESIGN.md §6.10) lies beside it (RelicPickup), glowing.
+func _drop_relic(id: String) -> void:
+	if not is_inside_tree():
+		return
+	relic_pickup = RelicPickup.drop(get_parent(), id, global_position + global_basis.z * 0.9 + global_basis.x * 0.35)
 
 
 ## `item` (a chest's special weapon that didn't fit) on the floor beside it.

@@ -66,7 +66,7 @@ func _ready() -> void:
 		push_warning("Camera: " + problem)
 	for problem in SpecialOdds.problems() + StatusEffects.problems() + EffectModules.config_problems() + SpecialWeapons.problems():
 		push_warning("SpecialWeapons: " + problem)
-	for problem in RelicTable.problems():
+	for problem in RelicTable.problems() + SynergyTable.problems():
 		push_warning("Relics: " + problem)
 
 

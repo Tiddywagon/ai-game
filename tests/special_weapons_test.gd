@@ -1043,8 +1043,8 @@ func as_dict(value: Variant) -> Dictionary:
 
 
 func _save() -> void:
-	section("The save: version 26, special weapons with their pools")
-	check(sm.SAVE_VERSION == 26, "SAVE_VERSION is 26")
+	section("The save: version 26 or later, special weapons with their pools")
+	check(sm.SAVE_VERSION >= 26, "SAVE_VERSION is 26 or later (27: E21b relics and synergies)")
 	fresh_profile()
 	var gun: RefCounted = item("homing_burst_pistol")
 	gun.pool = 77
@@ -1059,8 +1059,8 @@ func _save() -> void:
 	old.version = 25
 	var upgraded: Dictionary = sm.upgrade(old)
 	var same: Dictionary = old.duplicate(true)
-	same.version = 26
-	check(JSON.stringify(upgraded) == JSON.stringify(same), "a version 25 save loads unchanged (only its version stamped 26)")
+	same.version = sm.SAVE_VERSION
+	check(JSON.stringify(upgraded) == JSON.stringify(same), "a version 25 save loads unchanged (only its version stamped the current one)")
 	sm.delete_save()
 
 
@@ -1074,6 +1074,7 @@ func _drops() -> void:
 	var pinned := true
 	var one_each := true
 	var counted := true
+	var relics_seen := 0
 	var rarities := [0, 0, 0, 0, 0, 0]
 	for i in 48:
 		var plan: RefCounted = generator.plan(7000 + i, 1 + i % 12, "pmc")
@@ -1086,13 +1087,16 @@ func _drops() -> void:
 			without.rules.erase("special")
 			var before: Array = floor_loot.roll_spot(without).map(func(each: RefCounted) -> String: return each.data.id)
 			var specials_in: Array = rolled.filter(func(each: RefCounted) -> bool: return specials.is_special(each.data))
-			one_each = one_each and specials_in.size() == 1
+			var relic: String = floor_loot.relic_of_spot(spot)  # E21b: half the special drops are a relic instead.
+			relics_seen += 1 if relic != "" else 0
+			one_each = one_each and specials_in.size() == (0 if relic != "" else 1)
 			pinned = pinned and rolled.filter(func(each: RefCounted) -> bool: return not specials.is_special(each.data)).map(func(each: RefCounted) -> String: return each.data.id) == before
 			counted = counted and floor_loot.expected(spot) == floor_loot.expected(without)
 			if specials_in.size() == 1:
 				rarities[specials_in[0].data.rarity] += 1
-	check(chests.chest >= 4 and chests.reward >= 4 and one_each,
-		"every Treasure chest (%d) and Challenge reward (%d) holds one special weapon (rarities %s)" % [chests.chest, chests.reward, rarities])
+	check(chests.chest >= 4 and chests.reward >= 4 and one_each and relics_seen > 0 and relics_seen < chests.chest + chests.reward,
+		"every Treasure chest (%d) and Challenge reward (%d) holds one special weapon (rarities %s) or, from E21b, a relic beside it (%d)" % [chests.chest,
+			chests.reward, rarities, relics_seen])
 	check(pinned, "what else they hold is what they held before E21a (the special weapon rolls on its own stream)")
 	check(counted, "special weapons don't count in DESIGN §5.6's Legendary table (expected() leaves them out)")
 	# Floor bosses: their chance by floor; on the ground beside the body when it dies.
@@ -1109,7 +1113,7 @@ func _drops() -> void:
 			spawn.special_floor = floor_number
 			spawn.spawn_seed = 9000 + i
 			spawn._roll_special()
-			if spawn.special_drop != "":
+			if spawn.special_drop != "" or spawn.relic_drop != "":  # E21b: a weapon or a relic.
 				dropped += 1
 				boss.died.disconnect(spawn._drop_special)
 		shares.append(float(dropped) / trials)
@@ -1117,6 +1121,7 @@ func _drops() -> void:
 		"a boss drops one in %.0f%% of %d fights on floor 1 (odds %.0f%%), %.0f%% on floor 12 (odds %.0f%%)" % [shares[0] * 100.0, 400, odds.boss_chance(1) * 100.0, shares[1] * 100.0, odds.boss_chance(12) * 100.0])
 	spawn.special_floor = 6
 	spawn.special_drop = "bouncer_smg"
+	spawn.relic_drop = ""
 	boss.died.connect(spawn._drop_special, CONNECT_ONE_SHOT)
 	boss.die()
 	await frames(3)

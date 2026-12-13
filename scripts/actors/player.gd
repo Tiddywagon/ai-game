@@ -53,6 +53,8 @@ signal item_use_started(item: ItemInstance, seconds: float)
 signal item_use_ended(item: ItemInstance, finished: bool, text: String)
 ## A trick shot hit `target` (and killed it, if `killed`).
 signal trick_shot_hit(target: Actor, damage: float, position: Vector3, killed: bool)
+## Synergy `id` turned active (DESIGN.md §6.10): the SYNERGY! popup.
+signal synergy_found(id: String)
 
 ## The slots "Auto-equip on pickup" fills (gear only: never what is in hand).
 const AUTO_EQUIP_SLOTS: Array[String] = ["helmet", "headset", "face_cover", "armor", "rig", "backpack"]
@@ -157,6 +159,17 @@ var _last_spot := Vector2.INF
 ## This raid's lifetime-stat counts (Stats.record_raid()): rounds fired, bullet hits, damage dealt and
 ## taken, metres moved.
 var raid_stats := {"shots": 0, "hits": 0, "damage_dealt": 0.0, "damage_taken": 0.0, "distance": 0.0}
+## The Relic bar (DESIGN.md §6.10): this raid's relics and the synergies they make with the guns you hold.
+var relics := RelicBar.new()
+## Seconds since your last shot (Combat Medic Patch heals after relics.json regen_delay).
+var since_shot := 999.0
+var _regen_owed := 0.0
+## The roll whose dodge already fired on_dodge (once a roll).
+var _dodge_roll := -1
+## Free armor hits used on this floor, per armor piece (Steel Plate Insert: armor_hits).
+var _armor_hits := {}
+## The ammo capacity bonus the gun in hand was built with (relics: ammo).
+var _ammo_bonus := 0.0
 var _covert_check := 0.0
 var _covert_near := false
 var use_time_left := 0.0
@@ -175,7 +188,10 @@ func _ready() -> void:
 	roll_finished.connect(_on_roll_finished)
 	projectile_dodged.connect(func(_shooter: Actor) -> void:
 		if Skills.in_raid:
-			Skills.train("dodge", "dodge"))
+			Skills.train("dodge", "dodge")
+		_on_dodged())
+	relics.changed.connect(_on_relics_changed)
+	relics.synergy_found.connect(_on_synergy_found)
 	cursor_position = get_viewport().get_visible_rect().size * Vector2(0.5, 0.38)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_flashlight = SpotLight3D.new()
@@ -293,6 +309,7 @@ func _aim_assist(camera: Camera3D, aim_at: Vector2, delta: float) -> Vector2:
 
 func _think(delta: float) -> void:
 	_train_movement(delta)
+	_update_regen(delta)
 	_update_focus()
 	_throw_cooldown = maxf(_throw_cooldown - delta, 0.0)
 	if _melee_held >= 0.0:
@@ -352,10 +369,151 @@ func skill_bonus(id: String, name: String) -> float:
 	return Skills.bonus(id, name)
 
 
-## Dodge (DESIGN.md §12.3) trains with every roll in a raid.
+## Dodge (DESIGN.md §12.3) trains with every roll in a raid. Relics (DESIGN.md §6.10): the on_roll
+## trigger, and Spin Doctor's roll counts toward a 360 trick shot.
 func _on_roll_started() -> void:
 	if Skills.in_raid:
 		Skills.train("dodge", "roll")
+	var fx := relics.combined()
+	if fx.has("on_roll"):
+		on_effect_trigger("on_roll", fx.on_roll, null)
+	if fx.has("roll_spin") and can_trick_shot() and _spin.boost(deg_to_rad(float(fx.roll_spin))):
+		_open_trick_window()
+
+
+## A round passed through your roll's i-frames: on_dodge, once a roll.
+func _on_dodged() -> void:
+	var fx := relics.combined()
+	if fx.has("on_dodge") and _dodge_roll != rolls:
+		_dodge_roll = rolls
+		on_effect_trigger("on_dodge", fx.on_dodge, null)
+
+
+## A floor room was cleared (FloorLevel): on_room_clear.
+func on_room_cleared() -> void:
+	var fx := relics.combined()
+	if fx.has("on_room_clear") and not is_dead:
+		on_effect_trigger("on_room_clear", fx.on_room_clear, null)
+
+
+## You're going down a floor (FloorLevel.descend(), before the run is saved): on_descend.
+func on_descend() -> void:
+	var fx := relics.combined()
+	if fx.has("on_descend") and not is_dead:
+		on_effect_trigger("on_descend", fx.on_descend, null)
+
+
+# --- Relics (DESIGN.md §6.10) ---------------------------------------------------------------------------
+
+func relic_stat(key: String) -> float:
+	return relics.stat(key)
+
+
+## Picks relic `id` up into a free slot of the Relic bar. False if the bar is full (RelicPickup offers a swap).
+func take_relic(id: String) -> bool:
+	if not relics.add(id):
+		return false
+	action_blocked.emit("Picked up %s" % RelicTable.name_of(id))
+	return true
+
+
+## The bar changed (a relic in or out, a gun in or out of a slot, the gun in hand): the gun gets the new
+## stats and modules, a magazine built for another ammo capacity is rebuilt (rounds over the smaller one
+## go back to the bags: trim_to_capacity()), and the Extraction Compass shows the floor.
+func _on_relics_changed() -> void:
+	weapon.set_relics(relics.stats(), relics.modules())
+	var ammo := relics.stat("ammo")
+	if not is_equal_approx(ammo, _ammo_bonus):
+		var smaller := ammo < _ammo_bonus
+		_ammo_bonus = ammo
+		if smaller:
+			trim_to_capacity()
+		if _weapon_item:
+			_sync_weapon(true)
+
+
+## A synergy turned active: into the Codex (in a raid that counts for the profile) and the popup.
+func _on_synergy_found(id: String) -> void:
+	if Skills.in_raid and Skills.raid_counts and GameState.has_profile():
+		GameState.discover_synergy(id)
+	synergy_found.emit(id)
+
+
+## A magazine's capacity with the relics' ammo bonus.
+func magazine_capacity(base: int) -> int:
+	return base + roundi(base * maxf(relic_stat("ammo"), 0.0))
+
+
+## Every gun you carry back to what its magazine (and a special weapon's pool) holds with the relics' ammo
+## bonus now: rounds over it come out (trim_magazine()) and go into the bags, or onto the ground at your
+## feet if they don't fit. Nothing is lost.
+func trim_to_capacity() -> void:
+	if inventory == null:
+		return
+	_loading_rounds = true
+	var spare: Array[ItemInstance] = []
+	for gun in inventory.all_items():
+		if gun.data.weapon == null:
+			continue
+		if SpecialWeapons.is_special(gun.data):
+			SpecialWeapons.trim_pool(gun, maxf(relic_stat("ammo"), 0.0))
+		else:
+			spare.append_array(gun.trim_magazine(magazine_capacity(WeaponMods.capacity(gun))))
+	_loading_rounds = false
+	for rounds in spare:
+		if not inventory.add(rounds):
+			_drop_at_feet(rounds)
+	if not spare.is_empty():
+		inventory.changed.emit()
+
+
+## `item` on the ground at your feet (LootPickup).
+func _drop_at_feet(item: ItemInstance) -> void:
+	var scene := get_tree().current_scene if is_inside_tree() else null
+	if scene == null:
+		return
+	var pickup := LootPickup.new()
+	pickup.name = "Dropped"
+	pickup.item = item
+	scene.add_child(pickup)
+	pickup.global_position = global_position + Vector3(randf_range(-0.4, 0.4), 0.0, randf_range(-0.4, 0.4))
+
+
+## Combat Medic Patch (relics: regen): HP back on the worst damaged part while you haven't fired for
+## relics.json regen_delay seconds.
+func _update_regen(delta: float) -> void:
+	since_shot += delta
+	var rate := relic_stat("regen")
+	if rate <= 0.0 or is_dead or since_shot < RelicTable.number("", "regen_delay", 3.0):
+		_regen_owed = 0.0
+		return
+	_regen_owed += rate * delta
+	if _regen_owed < 1.0:
+		return
+	var worst := -1
+	for part in BodyHealth.Part.size():
+		if health.is_damaged(part) and not health.is_blacked(part) and (worst < 0 or health.hp[part] / health.max_hp(part) < health.hp[worst] / health.max_hp(worst)):
+			worst = part
+	if worst >= 0:
+		health.heal(worst, floorf(_regen_owed))
+	_regen_owed -= floorf(_regen_owed)
+
+
+## A shockwave around you (Roll Master's on_roll): every enemy within relics.json shockwave radius takes
+## `damage` (no armor, like a blast; never you).
+func _shockwave(damage: float) -> void:
+	var radius := RelicTable.number("shockwave", "radius", 3.0)
+	var centre := global_position + Vector3.UP * gun_height()
+	for node in get_tree().get_nodes_in_group("actors"):
+		var actor := node as Actor
+		if actor == null or actor == self or actor.is_dead or not is_hostile(actor):
+			continue
+		var chest := actor.chest_point()
+		if chest.distance_to(centre) > radius:
+			continue
+		actor.take_blow(damage, self, "explosion", "Shockwave", chest)
+		on_hit_landed(actor, damage, chest)
+	SpecialFx.blast(get_tree(), centre, radius, Color(1.0, 0.62, 0.25))
 
 
 ## Skills trained by moving, in a raid (Skills.in_raid): Endurance by metres sprinted, Strength by metres
@@ -518,9 +676,13 @@ func _update_trick_shot(delta: float) -> void:
 		return
 	_spin.spin_time = weapon.data.trick_spin_time if weapon.data else 1.5
 	if _spin.feed(atan2(to_aim.x, to_aim.z), delta) and can_trick_shot():
-		trick_window_left = weapon.data.trick_window
-		weapon.trick_armed = true
-		trick_shot_ready.emit()
+		_open_trick_window()
+
+
+func _open_trick_window() -> void:
+	trick_window_left = weapon.data.trick_window
+	weapon.trick_armed = true
+	trick_shot_ready.emit()
 
 
 # --- Using items (DESIGN.md §13.7) ---------------------------------------------------------------
@@ -789,6 +951,7 @@ func _sync_weapon(force := false) -> void:
 		else:
 			trick_window_left = 0.0
 			var stats := WeaponStats.build(item, GameState.skills)
+			stats.magazine_size = magazine_capacity(stats.magazine_size)  # Relics: ammo capacity.
 			equip_weapon(item.data.id, item.loaded_ammo, inventory.count_of(item.loaded_ammo), stats)
 			weapon.optic = stats.optic
 			weapon.durability = item.durability
@@ -799,6 +962,19 @@ func _sync_weapon(force := false) -> void:
 		weapon.rounds = mini(_weapon_item.rounds_loaded(), weapon.data.magazine_size)
 		weapon.spare_rounds = inventory.count_of(ammo_id)
 	weapon.visible = weapon.has_gun() and not using_binoculars
+	_tell_relics()
+
+
+## The Relic bar hears which guns are in the weapon slots and which is in hand (synergies).
+func _tell_relics() -> void:
+	var guns: Array[ItemData] = []
+	for slot in ["primary", "secondary", "pistol"]:
+		var gun: ItemInstance = inventory.equipment.get(slot) if inventory else null
+		if gun and gun.data.weapon:
+			guns.append(gun.data)
+	relics.set_guns(guns, _weapon_item.data if _weapon_item else null)
+	if weapon.boosts != relics.stats() or weapon.effects.is_empty() != relics.modules().is_empty():
+		weapon.set_relics(relics.stats(), relics.modules())
 
 
 ## The inventory item of the gun in hand, or null.
@@ -823,6 +999,7 @@ func _sync_special(item: ItemInstance, force: bool) -> void:
 	weapon.rounds = mini(item.loaded, weapon.data.magazine_size)
 	weapon.spare_rounds = item.pool
 	weapon.visible = weapon.has_gun() and not using_binoculars
+	_tell_relics()
 
 
 ## A special weapon's magazine and pool back on its item after a shot or a reload.
@@ -876,6 +1053,7 @@ func set_ammo(id: String) -> void:
 
 func _on_round_fired() -> void:
 	raid_stats.shots += 1
+	since_shot = 0.0
 	if weapon.firing_trick_shot:
 		trick_window_left = 0.0  # Only the first shot in the window is a trick shot.
 	if _weapon_item and SpecialWeapons.is_special(_weapon_item.data):
@@ -955,7 +1133,7 @@ func _move_multiplier() -> float:
 	var multiplier := lerpf(1.0, optic.move_multiplier, optic_blend) if optic else 1.0
 	if using_item:
 		multiplier *= Consumables.move_multiplier(using_item.data)
-	return multiplier
+	return multiplier * maxf(1.0 + relic_stat("move_speed"), 0.3)  # Relics: move speed.
 
 
 ## No sprinting while looking through a sight (iron sights don't count) or using an item.
@@ -1024,11 +1202,17 @@ func on_hit_landed(target: Actor, damage: float, hit_position: Vector3, outcome:
 ## whatever happens after), slow time slows enemies and their rounds (Projectiles.slow_time()), reload
 ## puts that many rounds back in the magazine from the pool (0: tops it up at once). Each shows over
 ## the target.
-func on_effect_trigger(_trigger: String, actions: Dictionary, target: Actor) -> void:
+func on_effect_trigger(trigger: String, actions: Dictionary, target: Actor) -> void:
 	var at := target.chest_point() if is_instance_valid(target) else chest_point()
+	var scales := relics.combined()
 	for action: String in actions:
 		var value := float(actions[action])
 		match action:
+			"shockwave":
+				_shockwave(value)
+			"stamina":
+				stamina = minf(stamina + value, stamina_cap())
+				_spawn_effect_popup(chest_point(), "+%d STAMINA" % roundi(value), Color(0.55, 0.85, 1.0))
 			"heal":
 				var damaged: Array[int] = []
 				for part in BodyHealth.Part.size():
@@ -1039,13 +1223,13 @@ func on_effect_trigger(_trigger: String, actions: Dictionary, target: Actor) -> 
 					if healed > 0.0:
 						_spawn_effect_popup(chest_point(), "+%d HP" % ceili(healed), Color(0.45, 1.0, 0.55))
 			"money":
-				var paid := roundi(value)
+				var paid := roundi(value * (float(scales.get("money_scale", 1.0)) if trigger == "on_kill" else 1.0))
 				if paid > 0:
 					GameState.roubles += paid
 					Stats.earned(paid)
 					_spawn_effect_popup(at, "+" + UiFormat.money(paid), Color(1.0, 0.86, 0.35))
 			"slow_time":
-				Projectiles.slow_time(value)
+				Projectiles.slow_time(value * float(scales.get("slow_scale", 1.0)))
 				_spawn_effect_popup(chest_point(), "SLOW", StatusEffects.color("chill"))
 			"reload":
 				var before := weapon.rounds
@@ -1095,6 +1279,7 @@ func _spawn_effect_popup(at: Vector3, text: String, color: Color) -> void:
 func take_hit(damage: float, from: Actor, hit_position: Vector3, shot: Dictionary = {}) -> Dictionary:
 	_note_attacker(from)
 	var outcome := super(damage, from, hit_position, shot)
+	_spare_armor(outcome)
 	var taken := float(outcome.get("damage", 0.0))
 	_shake_camera(minf(config.hit_shake + config.hit_shake_per_damage * taken, config.hit_shake_max))
 	if taken >= config.hit_stop_heavy_damage:
@@ -1107,6 +1292,26 @@ func take_hit(damage: float, from: Actor, hit_position: Vector3, shot: Dictionar
 func take_blow(damage: float, from: Actor, kind: String, weapon_name: String, at: Vector3) -> Dictionary:
 	_note_attacker(from)
 	return super(damage, from, kind, weapon_name, at)
+
+
+## Relics and armor (DESIGN.md §6.10): the first armor_hits hits each armor piece takes on this floor
+## don't wear it (Steel Plate Insert: "+1 hit before armor durability drops"); after those, armor gives
+## back its share of the wear.
+func _spare_armor(outcome: Dictionary) -> void:
+	var piece := outcome.get("armor") as ItemInstance
+	var loss := float(outcome.get("armor_loss", 0.0))
+	if piece == null or loss <= 0.0:
+		return
+	var used := int(_armor_hits.get(piece, 0))
+	var back := 0.0
+	if used < roundi(relic_stat("armor_hits")):
+		_armor_hits[piece] = used + 1
+		back = loss
+	elif relic_stat("armor") > 0.0:
+		back = loss * minf(relic_stat("armor"), 1.0)
+	if back > 0.0:
+		piece.durability = minf(piece.durability + back, piece.max_durability)
+		outcome.armor_loss = loss - back
 
 
 ## A round from `shooter` passed close: if it was shooting at you, it attacked you.

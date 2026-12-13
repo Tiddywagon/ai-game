@@ -103,10 +103,17 @@ var _rng := RandomNumberGenerator.new()
 ## (clear: the side's), the shots fired since it came into hand (for "every") and, for a charging gun,
 ## how charged it is (0-1).
 var effects := {}
+## The relics' and synergies' (DESIGN.md §6.10; RelicBar, set by the holder: set_relics()): their stats
+## (damage, fire_rate, reload, accuracy, ...) and their module sets, stacked on the gun's own in `effects`.
+var boosts := {}
 var bullet_color := Color.TRANSPARENT
 var shots_fired := 0
 var charge_level := 0.0
 var _spiral_turn := 0.0
+var _own_effects := {}
+var _relic_modules: Array = []
+## `effects` without what only the gun or its holder uses (EffectModules.for_rounds()): what rounds carry.
+var _round_fx := {}
 var _sound: AudioStreamPlayer3D
 var _look: Node3D
 var _box_mesh: Mesh
@@ -142,13 +149,32 @@ func equip(gun: ItemData, ammo_item: ItemData, spare: int, stats: WeaponData = n
 	shot_bloom = 0.0
 	stance_bloom = 0.0
 	_cooldown = 0.0
-	effects = SpecialWeapons.effects(gun) if gun else {}
+	_own_effects = SpecialWeapons.effects(gun) if gun else {}
+	_combine_effects()
 	bullet_color = SpecialWeapons.color(gun) if gun else Color.TRANSPARENT
 	shots_fired = 0
 	charge_level = 0.0
 	_spiral_turn = 0.0
 	_dress_special(gun)
 	visible = data != null
+
+
+## The relics' and synergies' stats and module sets (RelicBar.stats(), modules()): from now on on top of
+## whatever gun is in hand.
+func set_relics(stats: Dictionary, modules: Array) -> void:
+	boosts = stats
+	_relic_modules = modules
+	_combine_effects()
+
+
+func _combine_effects() -> void:
+	effects = EffectModules.combine([_own_effects] + _relic_modules) if not _relic_modules.is_empty() else _own_effects
+	_round_fx = EffectModules.for_rounds(effects)
+
+
+## A relic stat (0 without one).
+func boost_of(key: String) -> float:
+	return float(boosts.get(key, 0.0))
 
 
 ## Swaps the loaded round type, keeping the counts.
@@ -171,7 +197,8 @@ func display_name() -> String:
 func spread() -> float:
 	if data == null:
 		return 0.0
-	return data.base_spread * ammo_spread(ammo) + WeaponStats.wear_spread(durability) + shot_bloom + stance_bloom
+	var spread_now := data.base_spread * ammo_spread(ammo) + WeaponStats.wear_spread(durability) + shot_bloom + stance_bloom
+	return spread_now * (1.0 - boost_of("accuracy")) if boosts.has("accuracy") else spread_now  # Relics: accuracy.
 
 
 ## How the holder is moving and aiming, every tick: `speed_ratio` 1 = sprint speed, `aim_blend` 1 =
@@ -215,6 +242,8 @@ func pull_trigger(shooter: Actor, origin: Vector3, target: Vector3, extra_spread
 		_burst_left = data.burst_count - 1
 	# Keep the leftover time when firing continuously, so the fire rate is exact at 60 ticks/s.
 	var interval := data.burst_gap() if _burst_left > 0 else data.shot_interval()
+	if boosts.has("fire_rate"):
+		interval /= maxf(1.0 + boost_of("fire_rate"), 0.2)  # Relics: fire rate.
 	_cooldown = (_cooldown if _cooldown > -get_physics_process_delta_time() else 0.0) + interval
 	_trigger_reset = false
 	rounds -= 1
@@ -228,11 +257,18 @@ func pull_trigger(shooter: Actor, origin: Vector3, target: Vector3, extra_spread
 	trick_armed = false
 	var damage_multiplier := 1.0 + data.trick_damage_bonus if firing_trick_shot else 1.0
 	# A special weapon's modules: more damage from roubles, a charge, every nth shot.
-	var fx := effects
+	var fx := _round_fx
 	var boost := 1.0
 	shots_fired += 1
+	if not boosts.is_empty():  # Relics and synergies: more damage, more during slow-mo.
+		boost *= maxf(1.0 + boost_of("damage"), 0.1)
 	if not effects.is_empty():
-		boost = SpecialWeapons.gold_multiplier(effects)
+		boost *= SpecialWeapons.gold_multiplier(effects)
+		if effects.has("slowmo_damage") and Projectiles.is_slowed():
+			boost *= 1.0 + float(effects.slowmo_damage)
+		var crit := PmcAi.dict(effects.get("crit"))
+		if not crit.is_empty() and _rng.randf() < PmcAi.number(crit, "chance"):
+			boost *= PmcAi.number(crit, "multiplier", 2.0)
 		var charge := PmcAi.dict(effects.get("charge"))
 		if not charge.is_empty():
 			boost *= lerpf(1.0, PmcAi.number(charge, "damage", 2.0), charge_level)
@@ -243,10 +279,12 @@ func pull_trigger(shooter: Actor, origin: Vector3, target: Vector3, extra_spread
 		if not every.is_empty() and shots_fired % maxi(int(PmcAi.number(every, "n", 10.0)), 2) == 0:
 			boost *= PmcAi.number(every, "damage", 2.0)
 			size_scale *= PmcAi.number(every, "size", 2.0)
-			fx = EffectModules.combine([effects, PmcAi.dict(every.get("effects"))])
+			fx = EffectModules.combine([_round_fx, PmcAi.dict(every.get("effects"))])
 	# Shot shells fire several pellets, each its own projectile, in the gun's pattern (a fan for
 	# shotguns: chokes narrow it); the first one carries a trick shot's bonus.
 	var pellets := pellet_count(ammo)
+	if effects.has("pellets"):
+		pellets = roundi(pellets * float(effects.pellets))  # Double Trouble.
 	var pellet_spread := float(ammo.stats.get("pellet_spread", 0.0)) * data.pellet_spread_multiplier
 	var kind := ProjectileTable.spread_pattern(data)
 	var arc := ProjectileTable.fan_arc(data, float(ammo.stats.get("pellet_spread", 0.0)))
@@ -266,6 +304,15 @@ func pull_trigger(shooter: Actor, origin: Vector3, target: Vector3, extra_spread
 				(damage_multiplier if first else 1.0) * boost, first, firing_trick_shot and first, maxf(line_scale, 0.3) * speed_scale, size_scale)
 			if not fx.is_empty() or bullet_color.a > 0.0:
 				Projectiles.arm(shot, fx, bullet_color)
+		# Twin Barrel Charm: more rounds a shot, a little off the first, at relics.json twin damage.
+		var twins := int(effects.get("twin", 0))
+		for i in twins:
+			var side := 1.0 if i % 2 == 0 else -1.0
+			var angle := deg_to_rad(RelicTable.number("twin", "angle", 3.0) * side * (1 + floori(i / 2.0)))
+			var twin := Projectiles.fire(shooter, origin, directions[0].rotated(Vector3.UP, angle), ammo, muzzle.global_position, data,
+				boost * RelicTable.number("twin", "damage", 0.6), false, false, speed_scale, size_scale)
+			if not fx.is_empty() or bullet_color.a > 0.0:
+				Projectiles.arm(twin, fx, bullet_color)
 	recoil_kick += WeaponStats.kick(data, _rng) * ammo_recoil(ammo) * (1.0 - clampf(recoil_control, 0.0, 1.0)) * recoil_multiplier
 	shot_bloom = minf(shot_bloom + data.bloom_per_shot, data.max_bloom)
 	_since_shot = 0.0
@@ -326,7 +373,7 @@ func charges() -> bool:
 func charge_up(delta: float) -> void:
 	if not has_gun() or is_reloading or is_clearing or on_hold or rounds == 0 or is_jammed:
 		return
-	charge_level = minf(charge_level + delta / maxf(PmcAi.number(PmcAi.dict(effects.get("charge")), "time", 1.0), 0.05), 1.0)
+	charge_level = minf(charge_level + delta * float(effects.get("charge_speed", 1.0)) / maxf(PmcAi.number(PmcAi.dict(effects.get("charge")), "time", 1.0), 0.05), 1.0)
 
 
 ## True if letting go now fires: charged to at least the charge's minimum.
@@ -483,7 +530,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			stance_bloom = maxf(stance_bloom - data.bloom_recovery * delta, _stance_target)
 	if is_reloading and not on_hold:
-		_reload_left -= delta * reload_speed
+		_reload_left -= delta * reload_speed * (1.0 + boost_of("reload"))
 		if _reload_left <= 0.0:
 			_finish_reload()
 	if is_clearing and not on_hold:

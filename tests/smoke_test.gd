@@ -91,7 +91,7 @@ func _new_profiles() -> void:
 
 func _round_trip() -> void:
 	section("Save and load")
-	check(sm.SAVE_VERSION == 26, "SAVE_VERSION is 26 (E21a: special weapons with their ammo pools)")
+	check(sm.SAVE_VERSION == 27, "SAVE_VERSION is 27 (E21b: relics and synergies, the Synergy Codex and relic trophies)")
 	# The hideout's clock is brought up to now when a save loads (HideoutWork.update()): on the real clock a
 	# second ticking over between saving and loading made the round trip differ. The suite's own clock:
 	var work: GDScript = load("res://scripts/progression/hideout_work.gd")
@@ -161,7 +161,7 @@ func _upgrade() -> void:
 	var original := _text(old)
 	var result: Dictionary = sm.upgrade(old)
 	check(_text(old) == original and int(old.version) == 8, "upgrade() leaves the original untouched")
-	check(int(result.version) == 26, "the result is version 26")
+	check(int(result.version) == 27, "the result is version 27")
 	var loyalty: Dictionary = result.profile.trader_loyalty
 	var ids: Array = loyalty.keys()
 	ids.sort()

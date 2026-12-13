@@ -153,6 +153,12 @@ var _pool_fill: StyleBoxFlat
 var _status_row: HFlowContainer
 var _status_kinds := ""
 var _compass: Compass
+## The Relic bar above the weapon panel (DESIGN.md §6.10) and the SYNERGY! banner.
+var _relic_view: RelicBarView
+var _synergy_banner: Control
+var _synergy_title: Label
+var _synergy_detail: Label
+var _synergy_tween: Tween
 var _loot_toasts: VBoxContainer
 var _roll_ticks: RollTicks
 
@@ -206,6 +212,7 @@ func _ready() -> void:
 	_connect_raid.call_deferred()
 	_build_consumables()
 	_build_special_hud()
+	_build_relic_hud()
 	_extract_ring = Control.new()
 	_extract_ring.name = "ExtractRing"
 	_extract_ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -837,11 +844,109 @@ func _place_message() -> void:
 
 
 ## The HUD's parts by name, for the layout check (DESIGN.md §13.9): the panels, the compass, the tracker,
-## the toasts and prompts in their places.
+## the toasts and prompts in their places, the Relic bar.
 func layout_parts() -> Dictionary:
 	return {"Compass": _compass, "TopRight": %TopRight, "QuestTracker": _tracker, "BottomLeft": _bottom_left, "BottomRight": %BottomRight,
 		"LootToasts": _loot_toasts, "PoiLabel": _poi_box, "SkillToast": _skill_toast, "QuestToast": _quest_toast, "Prompt": _prompt_row,
-		"ExtractCountdown": _extract, "TrickReady": _trick_ready, "UseLabel": _use_label, "UseBar": _use_bar, "Message": _message}
+		"ExtractCountdown": _extract, "TrickReady": _trick_ready, "UseLabel": _use_label, "UseBar": _use_bar, "Message": _message,
+		"RelicBar": _relic_view}
+
+
+# --- Relics (DESIGN.md §6.10) ---------------------------------------------------------------------------
+
+## The Relic bar (above the weapon panel, right-aligned, scaled with it) and the SYNERGY! banner.
+func _build_relic_hud() -> void:
+	_relic_view = RelicBarView.new()
+	_relic_view.anchor_left = 1.0
+	_relic_view.anchor_right = 1.0
+	_relic_view.anchor_top = 1.0
+	_relic_view.anchor_bottom = 1.0
+	_relic_view.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_relic_view.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_root.add_child(_relic_view)
+	_relic_view.visible = player != null
+	if player:
+		_relic_view.show_bar(player.relics)
+		player.synergy_found.connect(show_synergy_banner)
+	_synergy_banner = Control.new()
+	_synergy_banner.name = "SynergyBanner"
+	_synergy_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_synergy_banner.anchor_right = 1.0
+	_synergy_banner.anchor_top = 0.22
+	_synergy_banner.anchor_bottom = 0.22
+	_synergy_banner.offset_bottom = 120.0
+	_synergy_banner.pivot_offset = Vector2(0, 60)
+	_synergy_banner.hide()
+	_root.add_child(_synergy_banner)
+	var band := ColorRect.new()
+	band.color = Color(UiTheme.BG, 0.72)
+	band.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_synergy_banner.add_child(band)
+	for edge in [0.0, 1.0]:
+		var line := ColorRect.new()
+		line.color = RelicLook.SYNERGY_COLOR
+		line.anchor_right = 1.0
+		line.anchor_top = edge
+		line.anchor_bottom = edge
+		line.offset_top = -2.0 if edge > 0.0 else 0.0
+		line.offset_bottom = 0.0 if edge > 0.0 else 2.0
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_synergy_banner.add_child(line)
+	_synergy_title = Label.new()
+	_synergy_title.name = "Title"
+	_synergy_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_synergy_title.anchor_right = 1.0
+	_synergy_title.offset_top = 10.0
+	_synergy_title.offset_bottom = 72.0
+	_synergy_title.add_theme_font_size_override("font_size", 46)
+	_synergy_title.add_theme_color_override("font_color", RelicLook.SYNERGY_COLOR)
+	_synergy_title.add_theme_color_override("font_outline_color", Color(UiTheme.OUTLINE, 0.9))
+	_synergy_title.add_theme_constant_override("outline_size", 10)
+	_synergy_banner.add_child(_synergy_title)
+	_synergy_detail = Label.new()
+	_synergy_detail.name = "Detail"
+	_synergy_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_synergy_detail.anchor_right = 1.0
+	_synergy_detail.offset_top = 74.0
+	_synergy_detail.offset_bottom = 110.0
+	_synergy_detail.add_theme_font_size_override("font_size", 20)
+	_synergy_detail.add_theme_color_override("font_color", UiTheme.TEXT_BRIGHT)
+	_synergy_banner.add_child(_synergy_detail)
+
+
+## "SYNERGY!  WILDFIRE" with what it does, sliding in like the trick-shot banner, then fading.
+func show_synergy_banner(id: String) -> void:
+	_synergy_title.text = "SYNERGY!  %s" % SynergyTable.name_of(id).to_upper()
+	_synergy_detail.text = str(SynergyTable.get_synergy(id).get("text", ""))
+	_banner.hide()
+	_synergy_banner.show()
+	_synergy_banner.modulate.a = 1.0
+	if _synergy_tween:
+		_synergy_tween.kill()
+	var reduced: bool = Settings.get_value("accessibility", "reduce_flashing")
+	_synergy_banner.scale = Vector2(1.0, 0.2 if not reduced else 1.0)
+	_synergy_tween = create_tween()
+	_synergy_tween.tween_property(_synergy_banner, "scale:y", 1.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_synergy_tween.tween_property(_synergy_banner, "modulate:a", 0.0, 0.5).set_delay(BANNER_TIME - 0.5)
+	_synergy_tween.tween_callback(_synergy_banner.hide)
+	_sting.pitch_scale = 1.3
+	_sting.volume_db = -4.0
+	_sting.play()
+
+
+## The SYNERGY! banner's text while it shows ("" when it doesn't).
+func synergy_banner_text() -> String:
+	return _synergy_title.text if _synergy_banner.visible else ""
+
+
+## The Relic bar sits right above the weapon panel (which grows with loot toasts), at its scale.
+func _place_relic_view() -> void:
+	var corner: Control = %BottomRight
+	_relic_view.scale = corner.scale
+	var top := corner.position.y + corner.size.y * (1.0 - corner.scale.y)
+	var right := corner.position.x + corner.size.x
+	_relic_view.position = Vector2(right - _relic_view.size.x * corner.scale.x, top - 6.0 - _relic_view.size.y * corner.scale.y)
 
 
 ## The ticks on the stamina bar, one for each roll's worth of stamina (DESIGN.md §13.2): the bar shows at a
@@ -896,6 +1001,7 @@ func _process(delta: float) -> void:
 	_bottom_left.pivot_offset = Vector2(0.0, _bottom_left.size.y)
 	%TopRight.pivot_offset = Vector2(%TopRight.size.x, 0.0)
 	%BottomRight.pivot_offset = %BottomRight.size
+	_place_relic_view()
 	_message_time -= delta
 	_message.visible = _message_time > 0.0
 	_quest_toast_left -= delta
@@ -915,7 +1021,7 @@ func _process(delta: float) -> void:
 	_update_raid_prompts()
 	_bar.max_value = player.stamina_cap()
 	_bar.value = player.stamina
-	var roll_cost: float = player.config.roll_stamina_cost if player.config else 0.0
+	var roll_cost: float = player.roll_cost() if player.config else 0.0
 	_fill.bg_color = EXHAUSTED_COLOR if player.is_exhausted else (LOW_AMMO_COLOR if player.stamina < roll_cost else NORMAL_COLOR)
 	if _roll_ticks.cost != roll_cost or _roll_ticks.maximum != _bar.max_value:
 		_roll_ticks.cost = roll_cost

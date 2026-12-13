@@ -1097,9 +1097,15 @@ func end_raid(status: RaidOutcome.Status) -> RaidOutcome:
 		if extracted_with_others():
 			_add_karma("extract_with_others")
 		_add_karma("extract")
+	# The Relic bar (DESIGN.md §6.10): its ammo bonus ends with the raid (magazines and pools back to size).
+	var relic_ids := player.relics.ids.duplicate()
+	var chest_share := player.relic_stat("chest_value")
+	player.relics.clear()
+	player.trim_to_capacity()
 	outcome = RaidOutcome.settle(status, side(), player.inventory, own_seconds(), xp,
 		player.kills, counts_for_profile(), {"hits": player.trick_hits, "kills": trick_kills, "drip": drip},
 		{"xp_parts": xp_parts.duplicate(), "kill_list": kill_list.duplicate(), "extract": extracted_at, "looters": looters(),
+			"relics": relic_ids, "chest_value": chest_share,
 			"faction": String(player.faction), "karma": karma_changes.duplicate(true), "map": place(), "theme": theme, "floor": floor_number,
 			"quest_raid": quest_raid, "extract_id": extracted_id, "extract_kind": extracted_kind, "skills": skill_gains, "stats": raid_stats(), "floors": run_floors()})
 	raid_ended.emit(outcome)
@@ -1124,7 +1130,7 @@ func carry_out() -> Dictionary:
 	return {"seconds": own_seconds(), "xp": xp, "xp_parts": xp_parts.duplicate(), "kill_list": kill_list.duplicate(true), "drip": drip,
 		"trick_kills": trick_kills.duplicate(true), "trick_hits": player.trick_hits, "karma": karma_changes.duplicate(true),
 		"quest": quest_raid.to_save(), "skills": Skills.raid_gains.duplicate(true), "stats": raid_stats(), "kills": player.kills,
-		"health": player.health.to_carry(), "faction": String(player.faction)}
+		"health": player.health.to_carry(), "faction": String(player.faction), "relics": player.relics.to_save()}
 
 
 ## Takes up the run's tallies from the floor above (carry_out(), or the floor-entry save on RESUME).
@@ -1149,6 +1155,7 @@ func carry_in(carry: Dictionary) -> void:
 	looted = int(counts.get("looted", 0))
 	player.kills = int(carry.get("kills", 0))
 	player.trick_hits = int(carry.get("trick_hits", 0))
+	player.relics.from_save(PmcAi.dict(carry.get("relics")))  # The Relic bar rides along (DESIGN.md §6.10).
 
 
 ## The raid's lifetime-stat counts (Stats.record_raid()): the player's (Player.raid_stats) and the raid's.

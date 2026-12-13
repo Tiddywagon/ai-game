@@ -205,9 +205,30 @@ static func pool_fraction(item: ItemInstance) -> float:
 	return 1.0 if most <= 0 or item.pool < 0 else clampf(float(rounds_left(item)) / most, 0.0, 1.0)
 
 
-## Gives `item` back `share` of its pool (an ammo canister), up to full. Returns the rounds added.
-static func refill(item: ItemInstance, share: float) -> int:
-	var most := pool_max(item.data)
+## The rounds its pool holds when full with a relic ammo bonus of `bonus` (a share: Extra Pouch's 0.2
+## holds a fifth more; DESIGN.md §6.10).
+static func pool_most(data: ItemData, bonus := 0.0) -> int:
+	var most := pool_max(data)
+	return most if most <= 0 else most + roundi(most * maxf(bonus, 0.0))
+
+
+## Takes `item`'s pool back down to what it holds with a relic ammo bonus of `bonus` (the relic is gone).
+## Returns the rounds taken (a pool's own: never items).
+static func trim_pool(item: ItemInstance, bonus := 0.0) -> int:
+	if not is_special(item.data) or item.pool < 0:
+		return 0
+	var over := rounds_left(item) - pool_most(item.data, bonus)
+	if over <= 0:
+		return 0
+	var taken := mini(over, item.pool)
+	item.pool -= taken
+	return taken
+
+
+## Gives `item` back `share` of its pool (an ammo canister), up to full (with a relic ammo bonus of
+## `bonus`: the pool holds more). Returns the rounds added.
+static func refill(item: ItemInstance, share: float, bonus := 0.0) -> int:
+	var most := pool_most(item.data, bonus)
 	if not is_special(item.data) or most <= 0 or item.pool < 0:
 		return 0
 	var room := most - rounds_left(item)

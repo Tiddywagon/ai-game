@@ -69,6 +69,24 @@ func feed(yaw: float, delta: float) -> bool:
 	return false
 
 
+## Counts `radians` as turned in the spin's direction (Spin Doctor, DESIGN.md §6.10: a roll counts as half
+## a spin). True when that completes a full turn within `spin_time` (and starts over), as feed().
+func boost(radians: float) -> bool:
+	if _direction == 0:
+		_direction = 1
+	_angle += radians
+	_samples.append(Vector2(_time, _angle))
+	if turned() >= TAU:
+		var direction := _direction
+		var yaw := _last_yaw
+		reset()
+		_last_yaw = yaw
+		_samples = [Vector2(_time, 0.0)]
+		_direction = direction
+		return true
+	return false
+
+
 ## How far the aim has turned one way within the last `spin_time`, in radians.
 func turned() -> float:
 	if _samples.is_empty():

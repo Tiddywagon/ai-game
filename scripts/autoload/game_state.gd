@@ -109,6 +109,9 @@ var cosmetics: Dictionary = Cosmetics.blank()
 ## Scratch-off lottery tickets (DESIGN.md §6.8, Lottery): {"seed" (the profile's roll seed), "cards" (the
 ## next card's number), "card" (the last card rolled: its prize, panels and whether it's paid)}.
 var lottery: Dictionary = Lottery.blank()
+## Relics and synergies (DESIGN.md §6.10, RelicRecords): {"codex": [synergy ids found], "trophies":
+## [{"id", "floor", "time"}] (relic trophies for the Collectors Shelf)}. Relics themselves are raid-only.
+var relics: Dictionary = RelicRecords.blank()
 ## Scav runs (DESIGN.md §2, ScavRuns): your Scav karma (Mole's standing, -6 to +6), the unix time the
 ## next Scav run is ready (0: ready), and this cooldown cycle's Scav kit (null until it's rolled; used up
 ## when you deploy).
@@ -143,6 +146,11 @@ func new_profile(new_faction: Faction) -> void:
 
 
 ## True once the player has picked a faction (or loaded a save).
+## Synergy `id` found (the Synergy Codex, DESIGN.md §6.10). True the first time.
+func discover_synergy(id: String) -> bool:
+	return RelicRecords.discover(id)
+
+
 func has_profile() -> bool:
 	return faction != Faction.NONE
 
@@ -248,6 +256,7 @@ func _reset(new_faction: Faction) -> void:
 	operations = Operations.blank()
 	cosmetics = Cosmetics.blank()
 	lottery = Lottery.blank()
+	relics = RelicRecords.blank()
 	scav_karma = ScavRuns.start_karma()
 	scav_ready_at = 0.0
 	scav_kit = null
@@ -294,6 +303,7 @@ func to_dict() -> Dictionary:
 			"operations": Operations.to_save(),
 			"cosmetics": Cosmetics.to_save(),
 			"lottery": Lottery.to_save(),
+			"relics": RelicRecords.to_save(),
 			"scav": {"karma": scav_karma, "ready_at": scav_ready_at, "kit": scav_kit.to_dict() if scav_kit else null},
 			"run": run.duplicate(true),
 		},
@@ -434,3 +444,5 @@ func from_dict(data: Dictionary) -> void:
 	# unpaid only until the next save.
 	lottery = Lottery.from_save(profile.get("lottery"), ("tickets:" + JSON.stringify(profile)).hash())
 	Lottery.settle()
+	# Before version 27 there were no relics: nothing found in the Synergy Codex, no relic trophies.
+	relics = RelicRecords.from_save(profile.get("relics"))

@@ -370,7 +370,22 @@ func is_encumbered() -> bool:
 ## The weight that counts against the thresholds: what you carry, less what stims and Strength let you
 ## carry.
 func load_weight() -> float:
-	return maxf(carried_weight_kg - health.carry_bonus() - skill_bonus("strength", "carry"), 0.0)
+	return maxf(carried_weight_kg - health.carry_bonus() - skill_bonus("strength", "carry") - relic_stat("carry"), 0.0)
+
+
+## Relic stat `key` (RelicBar.stat(): the player's relics and synergies, DESIGN.md §6.10); the AI has none.
+func relic_stat(_key: String) -> float:
+	return 0.0
+
+
+## The stamina a roll costs: less with relics (roll_cost).
+func roll_cost() -> float:
+	return config.roll_stamina_cost * maxf(1.0 - relic_stat("roll_cost"), 0.1)
+
+
+## Damage × of status `kind` this actor puts on others (relics: burn_damage, poison_damage, shock_damage).
+func status_damage_multiplier(kind: String) -> float:
+	return maxf(1.0 + relic_stat(kind + "_damage"), 0.0)
 
 
 ## Why a roll isn't possible right now, or "" if it is.
@@ -382,7 +397,7 @@ func roll_block_reason() -> String:
 		return legs
 	if is_overweight():
 		return "overweight"
-	if is_exhausted or stamina < config.roll_stamina_cost:
+	if is_exhausted or stamina < roll_cost():
 		return "not enough stamina"
 	if not statuses.can_act():
 		return "frozen" if statuses.has("freeze") else "stunned"
@@ -412,7 +427,7 @@ func try_roll(direction: Vector3) -> bool:
 		add_collision_exception_with(_vault_box)
 		_roll_distance = maxf(_roll_distance, float(vault.clear))
 	weapon.cancel_burst()
-	stamina -= config.roll_stamina_cost
+	stamina -= roll_cost()
 	_regen_cooldown = regen_delay
 	rotation.y = _yaw_toward(_roll_direction)
 	NoiseSystem.emit_noise(global_position, config.roll_noise * health.noise_multiplier(), self, &"roll")
@@ -600,7 +615,7 @@ func metabolism_exertion() -> float:
 
 ## Max stamina right now: more with Endurance (the player's) and on some stims.
 func stamina_cap() -> float:
-	return max_stamina * (1.0 + skill_bonus("endurance", "stamina")) + health.stamina_bonus()
+	return max_stamina * (1.0 + skill_bonus("endurance", "stamina")) + health.stamina_bonus() + relic_stat("stamina")
 
 
 ## Footsteps (walking, sprinting, crouching) are this much as loud: quieter with Covert movement.
@@ -915,9 +930,9 @@ func has_light_on() -> bool:
 	return false
 
 
-## Vision range ×: further on some stims (DESIGN.md §13.8).
+## Vision range ×: further on some stims (DESIGN.md §13.8) and with relics (vision: a longer cone).
 func status_range_multiplier() -> float:
-	return health.vision_range_multiplier()
+	return health.vision_range_multiplier() * maxf(1.0 + relic_stat("vision"), 0.5)
 
 
 ## Pain and head injuries narrow the vision cone (DESIGN.md §13.6), and so do Exhaustion,
@@ -1157,7 +1172,8 @@ func _update_stamina(sprinting: bool, delta: float) -> void:
 	elif _regen_cooldown > 0.0:
 		_regen_cooldown -= delta
 	else:
-		stamina = minf(stamina + regen_rate * health.stamina_regen_multiplier() * (1.0 + skill_bonus("endurance", "stamina_regen")) * delta, stamina_cap())
+		stamina = minf(stamina + regen_rate * health.stamina_regen_multiplier() * (1.0 + skill_bonus("endurance", "stamina_regen") + relic_stat("stamina_regen")) * delta,
+			stamina_cap())
 		if is_exhausted and stamina >= recover_threshold:
 			is_exhausted = false
 	if stamina == 0.0:

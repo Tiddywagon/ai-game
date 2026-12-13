@@ -86,6 +86,7 @@ func _ready() -> void:
 	for room in rooms:
 		room.player = _player
 		room.entered.connect(_on_room_entered.bind(room))
+		room.cleared_room.connect(_on_room_cleared)
 		if room.type() == "challenge":
 			room.challenge = FloorChallenge.new()
 			room.challenge.name = "Challenge%d" % room.id()
@@ -93,6 +94,11 @@ func _ready() -> void:
 			room.challenge.room = room
 			add_child(room.challenge)
 	_add_minimap()
+	if _player:  # Relics (DESIGN.md §6.10): Crown of the Deep counts the floors down, the Compass shows the floor.
+		if is_run():
+			_player.relics.set_floors_down(int(GameState.run.get("floor", 1)) - int(GameState.run.get("start", 1)))
+		_player.relics.changed.connect(_reveal_if_compass)
+		_reveal_if_compass()
 	if builder.floor_exit:
 		builder.floor_exit.opened.connect(func() -> void: _raid.floor_cleared = true)
 	if is_run():
@@ -155,6 +161,26 @@ func _way_out_on_screen(room: FloorRoom) -> bool:
 	if room.floor_exit and room.floor_exit.has_stairs:
 		points.append(room.floor_exit.global_position)
 	return points.any(func(point: Vector3) -> bool: return CameraConfig.on_screen(self, point) and not SecretCover.covers(point))
+
+
+## A room was cleared: the player's on_room_clear relics.
+func _on_room_cleared() -> void:
+	if is_instance_valid(_player):
+		_player.on_room_cleared()
+
+
+## With the Extraction Compass in the Relic bar (relics: reveal), the whole floor shows on the maps: every
+## room but the Secret ones, the Treasure room too.
+func _reveal_if_compass() -> void:
+	if is_instance_valid(_player) and _player.relic_stat("reveal") > 0.0:
+		reveal_map()
+
+
+## Every room but the Secret ones is seen (FloorRoom.reveal()).
+func reveal_map() -> void:
+	for room in rooms:
+		if room.type() != "secret":
+			room.reveal()
 
 
 ## You came into `room` for the first time: its enemies and its neighbours' spawn (out of sight behind
@@ -290,6 +316,7 @@ func descend() -> bool:
 	if builder.floor_exit.required_item != "":
 		_player.inventory.remove_item(_find_item(_player.inventory, builder.floor_exit.required_item))
 	_raid.descending = true
+	_player.on_descend()  # Relics' on_descend, before the run is saved (a resume can't run it twice).
 	FloorRun.enter_floor(next, _player.inventory, _raid.carry_out())
 	GameState.raid = FloorRun.raid(_player.inventory)
 	$InventoryLayer.close()

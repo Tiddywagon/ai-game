@@ -124,7 +124,13 @@ const SAVE_PATH := "user://savegame.json"
 ## and its own ammo pool ("loaded", "pool": ItemInstance.to_dict(); -1 for a pool that never runs out). No
 ## older save has one, so older saves load unchanged (upgrade() only stamps the version); a special weapon
 ## saved without them (a hand-edited save) comes in full (SpecialWeapons.fill()).
-const SAVE_VERSION := 26
+## Version 27 adds relics and synergies (DESIGN.md §6.10, plan E21b): the profile's "relics" block
+## (RelicRecords: the Synergy Codex's found synergies, "codex", and the relic trophies for the Collectors
+## Shelf, "trophies"), an item rolled into a container this raid ("chest": ItemInstance.from_chest, a Gold
+## Tooth's bonus) and a descent's floor-entry carry with its Relic bar ("relics": RelicBar.to_save()).
+## No older save has any of them, so older saves load unchanged (upgrade() only stamps the version):
+## nothing found yet, no trophies, an empty bar.
+const SAVE_VERSION := 27
 ## Where upgrade() lists items an old save had somewhere that no longer exists (version 12: headsets
 ## taken off helmets), for GameState.from_dict() to put in the stash. Never saved.
 const LOOSE_KEY := "loose_items"

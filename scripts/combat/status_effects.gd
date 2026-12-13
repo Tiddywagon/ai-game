@@ -216,6 +216,8 @@ func list() -> Array[Dictionary]:
 
 
 func _damage(kind: String, amount: float, source: Variant) -> void:
+	if is_instance_valid(source):
+		amount *= (source as Actor).status_damage_multiplier(kind)  # Relics and synergies: more burn, poison, shock.
 	if amount <= 0.0 or actor.health == null or actor.health.is_dead:
 		return
 	var cause := {"kind": "status", "status": kind, "part": BodyHealth.Part.THORAX, "damage": amount}

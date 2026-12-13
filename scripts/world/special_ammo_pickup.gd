@@ -62,7 +62,7 @@ func collect(player: Player) -> int:
 		return 0
 	var added := 0
 	for item in SpecialWeapons.carried(player.inventory):
-		added += SpecialWeapons.refill(item, share)
+		added += SpecialWeapons.refill(item, share, player.relic_stat("ammo"))  # Relics: a bigger pool.
 	if added <= 0:
 		return 0
 	used = true
