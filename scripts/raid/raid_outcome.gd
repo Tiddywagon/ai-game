@@ -18,6 +18,10 @@ extends RefCounted
 ##   items you no longer have are lost, bound ones back to the collection (Cosmetics.reconcile()); in a PMC raid the raid's quest progress
 ##   (QuestRaid, counted live) is settled: survive-only progress and extract objectives count only when
 ##   you SURVIVED (DESIGN.md §11). Then the game is saved.
+## - Relics (DESIGN.md §6.10; RelicConversion): extracting (SURVIVED or a Run Through) turns the Relic bar
+##   into roubles and Drip by rarity, each relic with a chance of a found-in-raid trophy for the Collectors
+##   Shelf; dying loses them. Gold Tooth's chest_value pays its share of the loot from containers that
+##   became found in raid, in roubles. The from-a-container marks are cleared either way.
 
 enum Status { SURVIVED, RUN_THROUGH, KILLED, MIA }
 
@@ -76,6 +80,17 @@ var lost_value := 0
 var insurance_returned: Array[ItemInstance] = []
 var insurance_taken: Array[ItemInstance] = []
 var insurance_seconds := 0.0
+## The Relic bar at the end (DESIGN.md §6.10): extracted, each relic's conversion ([{"id", "roubles", "drip",
+## "trophy"}]: RelicConversion.convert_bar()), the roubles paid and the relics kept as trophies; killed or
+## missing, the relics lost (ids). The Drip is drip_parts.relics.
+var relic_lines: Array = []
+var relic_roubles := 0
+var relic_trophies: Array = []
+var relics_lost: Array = []
+## Gold Tooth (relic stat chest_value): the roubles paid for found-in-raid loot from containers, and that
+## loot's base value.
+var chest_bonus := 0
+var chest_loot_value := 0
 ## A descent (FloorRun): {"floor" (where it ended), "start", "deepest", "cleared" (floors whose boss room
 ## you cleared), "bosses" (boss kills), "abandoned" (ABANDON after a crash)}; {} for a fixed-map raid.
 var floors := {}
@@ -114,7 +129,7 @@ func drip_total() -> int:
 ## The summary's Drip line: "+93  (extract 20, loot 25, kills 18, trick shots 25, levels 50)".
 func drip_text() -> String:
 	var parts: Array[String] = []
-	for entry: Array in [["extract", "extract"], ["loot", "loot"], ["kills", "kills"], ["levels", "levels"]]:
+	for entry: Array in [["extract", "extract"], ["loot", "loot"], ["kills", "kills"], ["levels", "levels"], ["relics", "relics"]]:
 		if int(drip_parts.get(entry[0], 0)) > 0:
 			parts.append("%s %d" % [entry[1], int(drip_parts[entry[0]])])
 	if drip > 0:
@@ -183,7 +198,9 @@ func insurance_value() -> int:
 ## `details`: {"xp_parts", "kill_list", "extract", "looters" (hostile AI alive near the body), "faction"
 ## (the player's), "karma" (a Scav run's karma changes), "map" (the place: RaidController.place()),
 ## "theme" and "floor" (where it was, for the quests), "quest_raid" (the live quest count), "extract_kind"
-## (the kind of extract you left by: ExtractZone.quest_kind()), "skills" (the skill gains)} from
+## (the kind of extract you left by: ExtractZone.quest_kind()), "skills" (the skill gains), "relics" (the
+## Relic bar's relic ids at the end), "chest_value" (its Gold Tooth share), "relic_seed" (the trophy
+## rolls' seed; by default one from the raid)} from
 ## the RaidController, for
 ## the summary, insurance, karma and the quests' kill and extract objectives (a PMC raid's:
 ## QuestLog.record_raid()).
@@ -220,8 +237,28 @@ static func settle(end: Status, raid_side: String, inventory: Inventory, raid_se
 	outcome.trick_kills = trick_kill_list.size()
 	outcome.drip = int(tricks.get("drip", 0))
 	outcome.found = FoundInRaid.resolve(inventory.all_items(), end == Status.SURVIVED)
+	var relic_ids: Array = details.get("relics", []) if details.get("relics") is Array else []
+	var relic_drip := 0
+	if outcome.survived():
+		var seed_value: int = int(details.get("relic_seed", hash([relic_ids, raid_seconds, raid_kills, outcome.loot_value])))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_value
+		var converted := RelicConversion.convert_bar(relic_ids, rng)
+		outcome.relic_lines = converted.lines
+		outcome.relic_roubles = converted.roubles
+		outcome.relic_trophies = converted.trophies
+		relic_drip = converted.drip
+		outcome.chest_bonus = RelicConversion.chest_bonus(outcome.found, float(details.get("chest_value", 0.0)))
+		if outcome.chest_bonus > 0:
+			outcome.chest_loot_value = RelicConversion.chest_bonus(outcome.found, 1.0)
+	else:
+		outcome.relics_lost = relic_ids.filter(func(id: Variant) -> bool: return RelicTable.has(str(id)))
+	RelicConversion.clear_marks(inventory.all_items())
 	if not to_profile:
 		return outcome
+	GameState.roubles += outcome.relic_roubles + outcome.chest_bonus
+	for id: Variant in outcome.relic_trophies:
+		RelicRecords.add_trophy(str(id), int(details.get("floor", 0)))
 	if raid_side == "scav":
 		if outcome.survived():
 			outcome._move_to_stash(inventory)
@@ -249,6 +286,8 @@ static func settle(end: Status, raid_side: String, inventory: Inventory, raid_se
 	outcome.drip_parts = Cosmetics.raid_drip(end == Status.SURVIVED, outcome.loot_value, outcome.kill_list)
 	GameState.drip += int(outcome.drip_parts.extract) + int(outcome.drip_parts.loot) + int(outcome.drip_parts.kills)
 	outcome.drip_parts.levels = SkinTable.level_drip() * (outcome.level_after - outcome.level_before)
+	outcome.drip_parts.relics = relic_drip
+	GameState.drip += relic_drip
 	if raid_side != "scav":
 		var skins := Cosmetics.reconcile(true)
 		outcome.skins_lost = skins.lost

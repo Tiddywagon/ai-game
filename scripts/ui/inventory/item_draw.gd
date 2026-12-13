@@ -100,6 +100,19 @@ static func draw_unknown(canvas: CanvasItem, rect: Rect2, progress := -1.0) -> v
 		canvas.draw_arc(centre, radius + 3.0, -PI / 2.0, -PI / 2.0 + TAU * progress, 32, UiTheme.WARNING, 3.0, true)
 
 
+## The hover highlight's ring (DESIGN.md §6.10): `rect` outlined in synergy gold with a soft glow and a
+## small star in its top-left corner: this gun makes a synergy with the gun or relic under the pointer.
+static func draw_synergy_ring(canvas: CanvasItem, rect: Rect2) -> void:
+	canvas.draw_rect(rect.grow(1.0), Color(RelicLook.SYNERGY_COLOR, 0.3), false, 6.0)
+	canvas.draw_rect(rect.grow(-1.0), RelicLook.SYNERGY_COLOR, false, 2.5)
+	var star := RelicLook.outline("star")
+	var at := rect.position + Vector2(10.0, 10.0)
+	var points := PackedVector2Array()
+	for point in star:
+		points.append(at + point * 8.0)
+	canvas.draw_colored_polygon(points, RelicLook.SYNERGY_COLOR)
+
+
 ## Hover text for an item. Food, drinks and stims that change energy or hydration preview it, e.g.
 ## "Energy 62 → 77 (+15)  ·  Hydration 40 → 35 (−5)" (Consumables.preview_text()); anything quests,
 ## the hideout, barters or gear upgrades take says so ("Needed for: 1 quest, 2 barters", ItemUses), and

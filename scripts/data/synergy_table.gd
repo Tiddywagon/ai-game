@@ -166,6 +166,47 @@ static func of_relic(relic_id: String) -> Array[String]:
 	return result
 
 
+# --- The hover highlight (DESIGN.md §6.10) ----------------------------------------------------------------
+
+## The partners of gun `data`: the needs of every synergy it's part of that it doesn't meet itself
+## ({kind, id} each). Hovering it in the stash, the raid inventory or the Relic bar lights those up.
+static func partners_of_gun(data: ItemData) -> Array:
+	var result: Array = []
+	for id in of_gun(data):
+		for need: Dictionary in get_synergy(id).get("parsed", []):
+			if not gun_meets(need, data) and not need in result:
+				result.append(need)
+	return result
+
+
+## The partners of relic `relic_id`: the other needs of every synergy it's part of.
+static func partners_of_relic(relic_id: String) -> Array:
+	var result: Array = []
+	for id in of_relic(relic_id):
+		for need: Dictionary in get_synergy(id).get("parsed", []):
+			if not (str(need.kind) == "relic" and str(need.id) == relic_id) and not need in result:
+				result.append(need)
+	return result
+
+
+## True if gun `data` meets one of `needs` (it lights up).
+static func lights_gun(data: ItemData, needs: Array) -> bool:
+	if data == null or data.weapon == null:
+		return false
+	for need: Dictionary in needs:
+		if gun_meets(need, data):
+			return true
+	return false
+
+
+## True if relic `relic_id` is one of `needs` (it lights up).
+static func lights_relic(relic_id: String, needs: Array) -> bool:
+	for need: Dictionary in needs:
+		if str(need.kind) == "relic" and str(need.id) == relic_id:
+			return true
+	return false
+
+
 ## What a need reads as: "Flare Pistol", "Hot Lead (relic)", "any shotgun".
 static func need_text(need: Dictionary) -> String:
 	match str(need.kind):

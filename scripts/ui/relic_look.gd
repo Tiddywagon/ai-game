@@ -6,12 +6,12 @@ extends RefCounted
 ## a small glowing charm: the shape as a flat gem on a rarity-coloured ring.
 
 ## Synergy gold: the SYNERGY! popup, the HUD's synergy icons and the hover highlight.
-const SYNERGY_COLOR := Color(1.0, 0.78, 0.22)
+const SYNERGY_COLOR := Color(1.0, 0.78, 0.22)  # art: synergy gold
 
 
 ## Relic `id`'s own colour.
 static func color(id: String) -> Color:
-	return Color.from_string(str(PmcAi.dict(RelicTable.get_relic(id).get("look")).get("color", "#cccccc")), Color(0.8, 0.8, 0.8))
+	return Color.from_string(str(PmcAi.dict(RelicTable.get_relic(id).get("look")).get("color", "#cccccc")), Color(0.8, 0.8, 0.8))  # art: a relic's own colour
 
 
 static func shape(id: String) -> String:

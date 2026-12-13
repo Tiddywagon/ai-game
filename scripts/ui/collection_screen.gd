@@ -9,6 +9,9 @@ extends MenuScreen
 ## ones as dark silhouettes (named once you've owned one: Figures.is_seen()), each set's progress and
 ## its bonus with whether it's on. Opened from the Collectors Shelf's panel in the hideout (SHELF) and
 ## from CHARACTER (COLLECTION).
+## Relic trophies (DESIGN.md §6.10; RelicRecords) stand on a board of their own under the figures, one
+## model per relic with how many you've kept, on display by themselves (they take no figure slot), and
+## COLLECTION ends with them: each relic kept with its count, and how many of the relics you have.
 
 const SHELF := 0
 const COLLECTION := 1
@@ -214,12 +217,53 @@ func _layout() -> Vector2i:
 	return Vector2i(columns, maxi(ceili(float(slots) / columns), 1))
 
 
+## The relics with trophies, by rarity then name (RelicRecords.trophy_counts()).
+static func trophy_ids() -> Array[String]:
+	var ids: Array[String] = []
+	ids.assign(RelicRecords.trophy_counts().keys())
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		return RelicTable.rarity_of(a) > RelicTable.rarity_of(b) if RelicTable.rarity_of(a) != RelicTable.rarity_of(b) else RelicTable.name_of(a) < RelicTable.name_of(b))
+	return ids
+
+
+## The relic trophy boards' columns and rows (0 rows without a trophy).
+func _trophy_layout() -> Vector2i:
+	var count := RelicRecords.trophy_counts().size()
+	if count == 0:
+		return Vector2i(1, 0)
+	var columns := clampi(count, 1, maxi(FigureTable.columns(), 1))
+	return Vector2i(columns, ceili(float(count) / columns))
+
+
+## Every board, the figures' and then the trophies'.
+func _boards() -> int:
+	return _layout().y + _trophy_layout().y
+
+
+## The widest board's width (m).
+func _shelf_width() -> float:
+	return maxi(_layout().x, _trophy_layout().x) * SLOT_GAP
+
+
+## The height of board `board` (counted from the top, over all boards).
+func _board_y(board: int) -> float:
+	return ((_boards() - 1) / 2.0 - board) * BOARD_GAP
+
+
 ## Where slot `slot` stands (the middle of its place on the board's top), boards from the top down.
 func slot_position(slot: int) -> Vector3:
 	var shape := _layout()
 	var column := slot % shape.x
 	var board := slot / shape.x
-	return Vector3((column - (shape.x - 1) / 2.0) * SLOT_GAP, ((shape.y - 1) / 2.0 - board) * BOARD_GAP, 0.0)
+	return Vector3((column - (shape.x - 1) / 2.0) * SLOT_GAP, _board_y(board), 0.0)
+
+
+## Where the `index`th relic trophy (trophy_ids() order) stands, on the boards under the figures.
+func trophy_position(index: int) -> Vector3:
+	var shape := _trophy_layout()
+	var column := index % shape.x
+	var in_row := mini(shape.x, RelicRecords.trophy_counts().size() - index / shape.x * shape.x)
+	return Vector3((column - (in_row - 1) / 2.0) * SLOT_GAP, _board_y(_layout().y + index / shape.x), 0.0)
 
 
 ## Builds the boards, the lights over them, a marker on every slot and the figures on display.
@@ -229,28 +273,30 @@ func _build_shelf() -> void:
 		child.queue_free()
 	_markers.clear()
 	var shape := _layout()
-	var width := shape.x * SLOT_GAP + 0.3
+	var width := _shelf_width() + 0.3
 	var wood := StandardMaterial3D.new()
 	wood.albedo_color = Color(0.36, 0.25, 0.16)  # art: the 3D shelf scene
 	wood.roughness = 0.8
 	var back := MeshInstance3D.new()
 	back.name = "Back"
 	var back_mesh := BoxMesh.new()
-	back_mesh.size = Vector3(width + 0.1, shape.y * BOARD_GAP + 0.2, 0.04)
+	back_mesh.size = Vector3(width + 0.1, _boards() * BOARD_GAP + 0.2, 0.04)
 	back.mesh = back_mesh
 	back.position = Vector3(0.0, BOARD_GAP / 2.0 - 0.1, -BOARD_DEPTH / 2.0 - 0.02)
 	var back_material := wood.duplicate()
 	back_material.albedo_color = Color(0.22, 0.16, 0.11)  # art: the 3D shelf scene
 	back.material_override = back_material
 	_world.add_child(back)
-	for board in shape.y:
-		var y := slot_position(board * shape.x).y
+	var velvet := wood.duplicate()
+	velvet.albedo_color = Color(0.3, 0.08, 0.1)  # art: the 3D shelf scene, the relic trophy boards
+	for board in _boards():
+		var y := _board_y(board)
 		var plank := MeshInstance3D.new()
-		plank.name = "Board_%d" % board
+		plank.name = "Board_%d" % board if board < shape.y else "TrophyBoard_%d" % (board - shape.y)
 		var mesh := BoxMesh.new()
 		mesh.size = Vector3(width, 0.05, BOARD_DEPTH)
 		plank.mesh = mesh
-		plank.material_override = wood
+		plank.material_override = wood if board < shape.y else velvet
 		plank.position = Vector3(0.0, y - 0.025, 0.0)
 		_world.add_child(plank)
 		var lamp := OmniLight3D.new()
@@ -279,19 +325,63 @@ func _build_shelf() -> void:
 			var model := FigureModel.create(figure.data)
 			model.position = slot_position(slot) + Vector3(0.0, 0.006, 0.0)
 			_world.add_child(model)
+	_place_trophies()
 	if zoom < 0.0:
 		zoom = fit_zoom()
 	_paint_markers()
 	_place_camera()
 
 
+## The relic trophies on their boards: each relic's model on a little stand, its name and count on a
+## card in front.
+func _place_trophies() -> void:
+	var counts := RelicRecords.trophy_counts()
+	var ids := trophy_ids()
+	var stand_mesh := CylinderMesh.new()
+	stand_mesh.top_radius = 0.03
+	stand_mesh.bottom_radius = 0.07
+	stand_mesh.height = 0.06
+	var stand_material := StandardMaterial3D.new()
+	stand_material.albedo_color = Color(0.75, 0.62, 0.35)  # art: the 3D shelf scene, a brass stand
+	stand_material.metallic = 0.7
+	stand_material.roughness = 0.35
+	for index in ids.size():
+		var id := ids[index]
+		var at := trophy_position(index)
+		var trophy := Node3D.new()
+		trophy.name = "Trophy_" + id
+		trophy.position = at
+		_world.add_child(trophy)
+		var stand := MeshInstance3D.new()
+		stand.mesh = stand_mesh
+		stand.material_override = stand_material
+		stand.position = Vector3(0.0, 0.03, -0.05)
+		trophy.add_child(stand)
+		var model := RelicLook.model(id)
+		model.scale = Vector3.ONE * 0.75
+		model.position = Vector3(0.0, 0.22, -0.05)
+		model.rotation_degrees.y = -12.0
+		trophy.add_child(model)
+		var label := Label3D.new()
+		label.name = "Label"
+		var count := int(counts.get(id, 0))
+		label.text = RelicTable.name_of(id) + ("  ×%d" % count if count > 1 else "")
+		label.font_size = 28
+		label.outline_size = 6
+		label.pixel_size = 0.0013
+		label.modulate = Palette.rarity_color(RelicTable.rarity_of(id))
+		label.width = 330.0
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.position = Vector3(0.0, 0.02, BOARD_DEPTH / 2.0 - 0.06)
+		trophy.add_child(label)
+
+
 ## The distance that shows every board at once.
 func fit_zoom() -> float:
-	var shape := _layout()
 	var aspect := float(_viewport.size.x) / maxf(float(_viewport.size.y), 1.0)
 	var half_v := tan(deg_to_rad(_camera.fov / 2.0))
-	var wide := (shape.x * SLOT_GAP / 2.0 + 0.4) / (half_v * aspect)
-	var tall := (shape.y * BOARD_GAP / 2.0 + 0.5) / half_v
+	var wide := (_shelf_width() / 2.0 + 0.4) / (half_v * aspect)
+	var tall := (_boards() * BOARD_GAP / 2.0 + 0.5) / half_v
 	return clampf(maxf(wide, tall), ZOOM_RANGE.x, ZOOM_RANGE.y)
 
 
@@ -304,8 +394,7 @@ func _paint_markers() -> void:
 
 
 func _place_camera() -> void:
-	var shape := _layout()
-	var half := Vector2(shape.x * SLOT_GAP / 2.0, shape.y * BOARD_GAP / 2.0)
+	var half := Vector2(_shelf_width() / 2.0, _boards() * BOARD_GAP / 2.0)
 	pan = pan.clamp(-half, half)
 	zoom = clampf(zoom, ZOOM_RANGE.x, ZOOM_RANGE.y)
 	_camera.position = Vector3(pan.x, pan.y + 0.35 + zoom * 0.12, zoom)
@@ -597,6 +686,53 @@ func _fill_collection() -> void:
 		for data in FigureTable.in_set(id):
 			cards.add_child(_card(data, int(counts.get(data.id, 0))))
 		_collection.add_child(HSeparator.new())
+	_collection.add_child(_trophy_section())
+
+
+## COLLECTION's relic trophies (DESIGN.md §6.10): how many relics you've kept a trophy of, then each one's
+## tile, name and count.
+func _trophy_section() -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.name = "RelicTrophies"
+	var counts := RelicRecords.trophy_counts()
+	var total := 0
+	for id: String in counts:
+		total += int(counts[id])
+	var title := Label.new()
+	title.name = "Progress"
+	title.text = "Relic trophies  %d / %d  ·  %d kept" % [counts.size(), RelicTable.all().size(), total]
+	title.theme_type_variation = &"HeadingLabel"
+	box.add_child(title)
+	var about := Label.new()
+	about.text = "Relics are lost when a raid ends, but each one you extract with has a %d%% chance of leaving a found-in-raid trophy. They stand on the shelf's bottom boards." % roundi(RelicTable.trophy_chance() * 100.0)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.add_theme_color_override("font_color", OFF)
+	box.add_child(about)
+	var cards := HFlowContainer.new()
+	cards.add_theme_constant_override("h_separation", 10)
+	cards.add_theme_constant_override("v_separation", 10)
+	box.add_child(cards)
+	for id in trophy_ids():
+		var card := VBoxContainer.new()
+		card.name = "Trophy_" + id
+		card.custom_minimum_size.x = 120
+		var icon := RelicIcon.new(id, 64.0)
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		card.add_child(icon)
+		var label := Label.new()
+		label.text = "%s\n×%d" % [RelicTable.name_of(id), int(counts[id])]
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = 120
+		label.add_theme_color_override("font_color", Palette.rarity_color(RelicTable.rarity_of(id)))
+		card.add_child(label)
+		cards.add_child(card)
+	if counts.is_empty():
+		var none := Label.new()
+		none.text = "No relic trophies yet."
+		none.add_theme_color_override("font_color", OFF)
+		cards.add_child(none)
+	return box
 
 
 ## A figure's card: its model lit in a small view (a dark silhouette if you own none), its name (hidden

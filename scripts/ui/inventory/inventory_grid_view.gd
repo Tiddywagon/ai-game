@@ -9,7 +9,8 @@ extends Control
 ## as ever. Items not searched yet (in a container or on a body) are drawn as unknown and can't be moved;
 ## the one being searched shows a ring filling up (`search`). The view follows its grid growing.
 ## Ctrl-click quick-moves an item (to the stash, or back to you). `cell_size` zooms the grid (pinching
-## the stash on a touch screen: zoom()).
+## the stash on a touch screen: zoom()). `synergy_needs` (the hover highlight, DESIGN.md §6.10) rings the
+## guns that make a synergy with the gun or relic under the pointer in synergy gold.
 
 signal examine_requested(item: ItemInstance)
 signal open_requested(item: ItemInstance)
@@ -54,6 +55,14 @@ var filter: Callable:
 	set(value):
 		filter = value
 		queue_redraw()
+
+## The hover highlight: the synergy needs lit ({kind, id}: SynergyTable.partners_of_gun() /
+## partners_of_relic()); the guns meeting one are ringed. Empty: none.
+var synergy_needs: Array = []:
+	set(value):
+		if value != synergy_needs:
+			synergy_needs = value
+			queue_redraw()
 
 var _hover := {}
 ## The item under the pointer when the tooltip was asked for (its name is painted in its rarity colour).
@@ -184,6 +193,8 @@ func _draw() -> void:
 			ItemDraw.draw_unknown(self, _rect_of(item), search.progress() if search and search.current == item else -1.0)
 		else:
 			ItemDraw.draw(self, item, _rect_of(item), item.rotated, alpha)
+			if not synergy_needs.is_empty() and SynergyTable.lights_gun(item.data, synergy_needs):
+				ItemDraw.draw_synergy_ring(self, _rect_of(item))
 	if _hover.is_empty():
 		return
 	var plan: Dictionary = _hover.plan

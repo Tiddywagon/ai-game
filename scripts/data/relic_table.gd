@@ -229,9 +229,8 @@ static func problems() -> Array[String]:
 	for stat in STATS:
 		if stat_cap(stat) <= 0.0:
 			found.append("relics.json: stats.%s must be a cap above 0" % stat)
-	for key in ["regen_delay", "dodge_window"]:
-		if number("", key, -1.0) <= 0.0:
-			found.append("relics.json: %s must be above 0" % key)
+	if number("", "regen_delay", -1.0) <= 0.0:
+		found.append("relics.json: regen_delay must be above 0")
 	if number("twin", "damage", -1.0) <= 0.0 or number("twin", "damage", -1.0) > 1.0 or number("twin", "angle", -1.0) < 0.0:
 		found.append("relics.json: twin needs damage (0-1) and angle (degrees)")
 	if number("shockwave", "radius", -1.0) <= 0.0:

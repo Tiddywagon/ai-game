@@ -7,7 +7,8 @@ extends CanvasLayer
 ## with its checkmark turned solid. A Run Through or MIA explains why nothing gained the checkmark. TO
 ## THE HIDEOUT goes back to the hideout (the profile is already saved: loot, gear, found-in-raid status,
 ## quest progress, level). A Scav run shows its karma changes ("Killed a friendly Scav −1.0  ·  Extracted
-## +0.1 → karma −0.9").
+## +0.1 → karma −0.9"). The Relic bar (DESIGN.md §6.10) shows each relic converted to roubles and Drip, the
+## trophies kept and Gold Tooth's container bonus, or the relics lost.
 ## A descent (RaidOutcome.floors) shows the floor it ended on in place of the map, then floors cleared, the
 ## deepest floor (and where a Scav run started) and the bosses killed, beside the kills, loot value and
 ## experience; an abandoned run (ABANDON after a crash) says so.
@@ -125,6 +126,17 @@ static func summary_lines(outcome: RaidOutcome, raid: RaidController = null) -> 
 		lines.append(["Trick shots", "%d hits, %d kills  ·  +%d Drip" % [outcome.trick_hits, outcome.trick_kills, outcome.drip]])
 	if outcome.drip_total() > 0:
 		lines.append(["Drip", outcome.drip_text()])
+	for i in outcome.relic_lines.size():  # The Relic bar converted on extraction (DESIGN.md §6.10).
+		lines.append(["Relics" if i == 0 else "", RelicConversion.line_text(outcome.relic_lines[i])])
+	if not outcome.relic_lines.is_empty():
+		lines.append(["", "%d relic%s converted: +%s  ·  +%d Drip%s" % [outcome.relic_lines.size(), "" if outcome.relic_lines.size() == 1 else "s",
+			UiFormat.money(outcome.relic_roubles), int(outcome.drip_parts.get("relics", 0)),
+			"  ·  %d trophy for the Collectors Shelf" % outcome.relic_trophies.size() if outcome.relic_trophies.size() == 1
+			else ("  ·  %d trophies for the Collectors Shelf" % outcome.relic_trophies.size() if outcome.relic_trophies.size() > 1 else "")]])
+	if not outcome.relics_lost.is_empty():
+		lines.append(["Relics lost", ", ".join(outcome.relics_lost.map(func(id: Variant) -> String: return RelicTable.name_of(str(id))))])
+	if outcome.chest_bonus > 0:
+		lines.append(["Chest bonus", "+%s  (Gold Tooth: container loot found in raid, %s)" % [UiFormat.money(outcome.chest_bonus), UiFormat.money(outcome.chest_loot_value)]])
 	for entry: Array in [["Skins lost", outcome.skins_lost], ["Skins back", outcome.skins_returned]]:
 		if not (entry[1] as Array).is_empty():
 			lines.append([entry[0], ", ".join((entry[1] as Array).map(func(id: String) -> String: return str(SkinTable.find(id).get("name", id))))

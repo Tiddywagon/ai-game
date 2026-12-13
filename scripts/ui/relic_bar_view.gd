@@ -11,6 +11,12 @@ const PER_ROW := 6
 
 var bar: RelicBar
 var tile_size := 34.0
+## The hover highlight (DESIGN.md §6.10): the synergy needs lit; the relics meeting one are ringed in gold.
+var synergy_needs: Array = []:
+	set(value):
+		synergy_needs = value
+		for tile in _tiles:
+			tile.highlight = tile.relic_id != "" and SynergyTable.lights_relic(tile.relic_id, synergy_needs)
 var _title: Label
 var _slots: GridContainer
 var _synergies: HFlowContainer
@@ -82,6 +88,7 @@ func refresh() -> void:
 		var tile := RelicIcon.new(id, tile_size)
 		tile.name = "Slot%d" % i
 		tile.synergy = in_synergy.has(id)
+		tile.highlight = id != "" and SynergyTable.lights_relic(id, synergy_needs)
 		tile.mouse_filter = mouse_filter
 		_slots.add_child(tile)
 		_tiles.append(tile)
@@ -100,6 +107,15 @@ func chips() -> Array[Node]:
 	return _synergies.get_children().filter(func(child: Node) -> bool: return not child.is_queued_for_deletion())
 
 
+## The relic under the pointer ("" if none).
+func hovered_relic() -> String:
+	var at := get_global_mouse_position()
+	for tile in _tiles:
+		if tile.relic_id != "" and tile.get_global_rect().has_point(at):
+			return tile.relic_id
+	return ""
+
+
 ## The tile under `at` (this view's local position), or null.
 func tile_at(at: Vector2) -> RelicIcon:
 	for tile in _tiles:
@@ -115,7 +131,7 @@ func _chip(id: String, applies: bool) -> Control:
 		"" if applies else "\n(its gun isn't in hand)"]
 	chip.mouse_filter = mouse_filter
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.16, 0.12, 0.03, 0.9)
+	style.bg_color = Color(RelicLook.SYNERGY_COLOR.darkened(0.84), 0.9)
 	style.border_color = RelicLook.SYNERGY_COLOR
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(3)

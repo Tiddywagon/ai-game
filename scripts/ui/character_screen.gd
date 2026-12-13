@@ -5,8 +5,8 @@ extends MenuScreen
 ## (Stats.rows(): raids, survival rate, kills, shots, damage, loot, money, quests). Your gear and the stash
 ## are on the LOADOUT screen (LoadoutScreen, §16.6): LOADOUT (or Tab) opens it over this one (hiding
 ## this one's content meanwhile, so the focus stays on LOADOUT), and closing it saves and brings the
-## stats up to date. "Items in stash" follows the stash (a sort, a
-## delivery). The Scav karma row's cooldown counts down every second.
+## stats up to date. COLLECTION opens the figure collection and CODEX the Synergy Codex over it. "Items in
+## stash" follows the stash (a sort, a delivery). The Scav karma row's cooldown counts down every second.
 
 const DIM := Color(UiTheme.TEXT_BRIGHT, 0.35)
 ## Scav karma low enough that AI Scavs shoot you on sight.
@@ -24,6 +24,7 @@ func _ready() -> void:
 	%BackButton.pressed.connect(close)
 	%LoadoutButton.pressed.connect(open_loadout)
 	%CollectionButton.pressed.connect(open_collection)
+	%CodexButton.pressed.connect(open_codex)
 	var tabs := ButtonGroup.new()
 	for tab: Button in [%SkillsTab, %StatsTab]:
 		tab.button_group = tabs
@@ -52,7 +53,8 @@ func _on_stash_changed() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_inventory") and _loadout_screen == null and not has_node("CollectionScreen"):
+	if event.is_action_pressed("toggle_inventory") and _loadout_screen == null and not has_node("CollectionScreen") \
+			and not has_node("SynergyCodexScreen"):
 		open_loadout()
 		get_viewport().set_input_as_handled()
 		return
@@ -79,6 +81,18 @@ func open_collection() -> CollectionScreen:
 	screen.closed.connect(func() -> void:
 		$Margin.show()
 		%CollectionButton.grab_focus.call_deferred())
+	add_child(screen)
+	return screen
+
+
+## Opens the Synergy Codex (SynergyCodexScreen, DESIGN.md §6.10) over this screen, which hides meanwhile.
+func open_codex() -> SynergyCodexScreen:
+	get_viewport().gui_release_focus()
+	$Margin.hide()
+	var screen := SynergyCodexScreen.new()
+	screen.closed.connect(func() -> void:
+		$Margin.show()
+		%CodexButton.grab_focus.call_deferred())
 	add_child(screen)
 	return screen
 

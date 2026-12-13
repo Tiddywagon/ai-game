@@ -36,11 +36,11 @@ func _draw() -> void:
 	var middle := size / 2.0
 	var radius := minf(size.x, size.y) / 2.0
 	if relic_id == "":
-		draw_rect(box.grow(-2.0), Color(1, 1, 1, 0.05))
-		draw_rect(box.grow(-2.0), Color(1, 1, 1, 0.22), false, 1.5)
+		draw_rect(box.grow(-2.0), Color(UiTheme.TEXT_BRIGHT, 0.05))
+		draw_rect(box.grow(-2.0), Color(UiTheme.TEXT_BRIGHT, 0.22), false, 1.5)
 		return
 	var rim := Palette.rarity_color(RelicTable.rarity_of(relic_id))
-	draw_rect(box.grow(-2.0), Color(0.07, 0.08, 0.1, 0.92))
+	draw_rect(box.grow(-2.0), Color(UiTheme.BG, 0.92))
 	draw_rect(box.grow(-2.0), rim, false, 2.0 + RelicTable.rarity_of(relic_id) * 0.35)
 	var points := RelicLook.outline(RelicLook.shape(relic_id))
 	var scaled := PackedVector2Array()
@@ -59,8 +59,8 @@ func _draw() -> void:
 		var text := RelicLook.initials(relic_id)
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		var at := Vector2(middle.x - width / 2.0, middle.y + font_size * 0.36)
-		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0, 0, 0, 0.85))
-		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1, 1, 1, 0.95))
+		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(UiTheme.OUTLINE, 0.85))
+		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(UiTheme.TEXT_BRIGHT, 0.95))
 	if synergy:
 		var star := PackedVector2Array()
 		for point in RelicLook.outline("star"):

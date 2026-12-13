@@ -20,6 +20,13 @@ var slot := ""
 var title := ""
 
 ## 1 = would equip, 2 = would go inside, -1 = can't, 0 = not dragging over.
+## The hover highlight (DESIGN.md §6.10; InventoryGridView.synergy_needs): the gun here is ringed if it
+## meets one of these needs.
+var synergy_needs: Array = []:
+	set(value):
+		if value != synergy_needs:
+			synergy_needs = value
+			queue_redraw()
 var _hover := 0
 
 
@@ -106,6 +113,8 @@ func _draw() -> void:
 	if equipped:
 		var lifted: bool = InventoryDrag.current != null and InventoryDrag.current.item == equipped and get_viewport().gui_is_dragging()
 		ItemDraw.draw(self, equipped, rect.grow(-2.0), false, 0.3 if lifted else 1.0)
+		if not synergy_needs.is_empty() and SynergyTable.lights_gun(equipped.data, synergy_needs):
+			ItemDraw.draw_synergy_ring(self, rect.grow(-2.0))
 	else:
 		draw_string(get_theme_default_font(), Vector2(0, size.y / 2.0 + 5.0), title.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color(UiTheme.TEXT_BRIGHT, 0.25))
 	if _hover != 0:

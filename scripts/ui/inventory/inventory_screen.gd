@@ -27,6 +27,9 @@ extends MenuScreen
 ## long-press examines, a second finger's tap turns the item being dragged and pinching zooms the
 ## stash (TouchGestures); with a controller, a cursor moves cell by cell and its buttons pick up, turn,
 ## quick-move and examine (GridCursor). The header's hint matches the device.
+## In a raid the Relic bar (RelicBarView) heads the containers. The hover highlight (DESIGN.md §6.10): with a
+## gun (under the pointer or the controller's cursor) or a relic tile under the pointer, every gun and relic
+## that makes a synergy with it is ringed in synergy gold, in every grid, slot and the Relic bar.
 
 ## Equipment slot layout: two columns of [slot, size in cells].
 const SLOT_COLUMNS := [
@@ -79,6 +82,11 @@ var cursor: GridCursor
 var gestures: TouchGestures
 ## Pixels per cell of the pockets' and worn containers' grids (the LOADOUT screen draws them smaller).
 var grid_cell := InventoryGridView.CELL
+## In a raid: the Relic bar shown over the containers (null out of raid).
+var relic_view: RelicBarView
+## The hover highlight's lit needs (SynergyTable.partners_of_gun() / partners_of_relic()), and what lit them.
+var synergy_needs: Array = []
+var _synergy_source := ""
 
 
 func _ready() -> void:
@@ -241,6 +249,7 @@ func _source_of(item: ItemInstance) -> Dictionary:
 
 func _process(delta: float) -> void:
 	_update_body_status(delta)
+	update_synergy_hover()
 	if loot_search == null or get_tree().paused:
 		return
 	var was_done := loot_search.is_done()
@@ -379,6 +388,18 @@ func _build_containers() -> void:
 		%Containers.remove_child(child)  # Now, so the new views get their names.
 		child.queue_free()
 	_shown_grids = inventory.grids()
+	relic_view = null
+	if user and user.relics:
+		var label := Label.new()
+		label.theme_type_variation = &"AccentLabel"
+		label.text = "RELIC BAR  ·  hover a gun or relic: its synergy partners light up"
+		%Containers.add_child(label)
+		relic_view = RelicBarView.new(44.0)
+		relic_view.mouse_filter = Control.MOUSE_FILTER_PASS
+		relic_view.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		%Containers.add_child(relic_view)
+		relic_view.show_bar(user.relics)
+		relic_view.synergy_needs = synergy_needs
 	_add_section("POCKETS", inventory.pockets)
 	var any := false
 	for entry in CONTAINER_SLOTS:
@@ -618,6 +639,35 @@ func hovered_item() -> ItemInstance:
 	return null
 
 
+## The hover highlight (DESIGN.md §6.10): lights the partners of the gun under the pointer (or the
+## controller's cursor) or the relic tile under the pointer, everywhere on this screen. Nothing under it:
+## nothing lit.
+func update_synergy_hover() -> void:
+	var source := ""
+	var needs: Array = []
+	var item := hovered_item()
+	if item == null and cursor and cursor.active:
+		item = cursor.item_under_cursor()
+	if item and item.data.weapon:
+		source = "item:%d" % item.get_instance_id()
+		needs = SynergyTable.partners_of_gun(item.data)
+	elif relic_view and is_instance_valid(relic_view):
+		var relic := relic_view.hovered_relic()
+		if relic != "":
+			source = "relic:" + relic
+			needs = SynergyTable.partners_of_relic(relic)
+	if source == _synergy_source:
+		return
+	_synergy_source = source
+	synergy_needs = needs
+	for view in find_children("*", "InventoryGridView", true, false):
+		(view as InventoryGridView).synergy_needs = needs
+	for view in find_children("*", "EquipmentSlotView", true, false):
+		(view as EquipmentSlotView).synergy_needs = needs
+	if relic_view and is_instance_valid(relic_view):
+		relic_view.synergy_needs = needs
+
+
 func _exit_tree() -> void:
 	if user and Consumables.preview_health == user.health:
 		Consumables.preview_health = null
@@ -708,6 +758,7 @@ func _on_modding_closed() -> void:
 
 
 func _hook_view(view: InventoryGridView) -> void:
+	view.synergy_needs = synergy_needs
 	view.examine_requested.connect(_examine_item)
 	view.open_requested.connect(_open_window)
 	view.quick_move_requested.connect(quick_move)
