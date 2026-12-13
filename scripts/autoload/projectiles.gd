@@ -205,6 +205,9 @@ var _enemies: Array[Actor] = []
 ## Their chest points this tick (homing reads them).
 var _enemy_chests := PackedVector3Array()
 var _enemies_frame := -1
+## Chest points looked up this tick, by actor: 400 homing rounds on a handful of targets ask for the
+## same few points every tick (Actor.chest_point() reads the body's transform and its hitbox each time).
+var _chests_now := {}
 ## EffectModules numbers read once a tick: homing's range and cone (as a cosine), an orbit's re-hit time.
 var _home_range := 16.0
 ## Impact bursts still to show this tick (ImpactEffects keeps POOL_SIZE of each kind: more in one tick
@@ -441,6 +444,7 @@ func _physics_process(delta: float) -> void:
 	var kept: Array[Round] = []
 	var hostile: Array[Round] = []
 	_impacts_left = ImpactEffects.POOL_SIZE
+	_chests_now.clear()
 	_home_range = EffectModules.number("home_range", 16.0)
 	_home_cos = cos(deg_to_rad(EffectModules.number("home_cone", 100.0)))
 	_orbit_rehit = EffectModules.number("orbit_rehit", 0.35)
@@ -700,7 +704,7 @@ func _steer(shot: Round, delta: float) -> void:
 		shot.home_phased = true
 	if shot.home_target == null:
 		return
-	var wanted := shot.home_target.chest_point() - shot.position
+	var wanted := _chest_now(shot.home_target) - shot.position
 	if wanted.is_zero_approx():
 		return
 	wanted = wanted.normalized()
@@ -708,6 +712,16 @@ func _steer(shot: Round, delta: float) -> void:
 	if angle < 0.0001:
 		return
 	shot.direction = shot.direction.slerp(wanted, minf(deg_to_rad(rate) * delta / angle, 1.0)).normalized()
+
+
+## `actor`'s chest point this tick, looked up once a tick (homing steers at it every tick).
+func _chest_now(actor: Actor) -> Vector3:
+	var known: Variant = _chests_now.get(actor)
+	if known != null:
+		return known
+	var point := actor.chest_point()
+	_chests_now[actor] = point
+	return point
 
 
 func _turn_back(shot: Round) -> void:
