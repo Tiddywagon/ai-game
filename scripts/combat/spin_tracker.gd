@@ -18,6 +18,9 @@ var _last_yaw := NAN
 var _time := 0.0
 ## (time, turned so far) samples over the last `spin_time`.
 var _samples: Array[Vector2] = []
+## Turns counted without the aim moving (boost(): Spin Doctor's rolls), (time, radians), over the last
+## `spin_time`: they add to either direction, so a roll's own sideways drift can't undo them.
+var _boosts: Array[Vector2] = []
 
 
 ## Forgets the spin so far.
@@ -27,6 +30,7 @@ func reset() -> void:
 	_reverse = 0.0
 	_last_yaw = NAN
 	_samples.clear()
+	_boosts.clear()
 
 
 ## The aim points at `yaw` (radians around the up axis) `delta` seconds after the last call. Returns
@@ -59,6 +63,8 @@ func feed(yaw: float, delta: float) -> bool:
 	_samples.append(Vector2(_time, _angle))
 	while _samples.size() > 1 and _samples[1].x <= _time - spin_time:
 		_samples.pop_front()
+	while not _boosts.is_empty() and _boosts[0].x <= _time - spin_time:
+		_boosts.pop_front()
 	if turned() >= TAU:
 		var direction := _direction
 		reset()
@@ -69,13 +75,10 @@ func feed(yaw: float, delta: float) -> bool:
 	return false
 
 
-## Counts `radians` as turned in the spin's direction (Spin Doctor, DESIGN.md §6.10: a roll counts as half
-## a spin). True when that completes a full turn within `spin_time` (and starts over), as feed().
+## Counts `radians` as turned (Spin Doctor, DESIGN.md §6.10: a roll counts as half a spin), whichever way
+## the aim is turning, for `spin_time`. True when that completes a full turn (and starts over), as feed().
 func boost(radians: float) -> bool:
-	if _direction == 0:
-		_direction = 1
-	_angle += radians
-	_samples.append(Vector2(_time, _angle))
+	_boosts.append(Vector2(_time, radians))
 	if turned() >= TAU:
 		var direction := _direction
 		var yaw := _last_yaw
@@ -87,16 +90,20 @@ func boost(radians: float) -> bool:
 	return false
 
 
-## How far the aim has turned one way within the last `spin_time`, in radians.
+## How far the aim has turned one way within the last `spin_time`, in radians, with the boosts in it.
 func turned() -> float:
+	var boosted := 0.0
+	for entry in _boosts:
+		if entry.x > _time - spin_time:
+			boosted += entry.y
 	if _samples.is_empty():
-		return 0.0
+		return boosted
 	# Where the aim was `spin_time` ago, between the two samples around that moment.
 	var start := _samples[0].y
 	var window_start := _time - spin_time
 	if _samples.size() > 1 and _samples[0].x < window_start:
 		start = lerpf(_samples[0].y, _samples[1].y, inverse_lerp(_samples[0].x, _samples[1].x, window_start))
-	return maxf(_angle - start, 0.0)
+	return maxf(_angle - start, 0.0) + boosted
 
 
 ## Share of a full turn made within the last `spin_time`, 0-1.
