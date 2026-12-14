@@ -1958,9 +1958,15 @@ static func _undo_pack(move: Dictionary, inventory: Inventory, stash: InventoryG
 	if got.is_empty():
 		return
 	var piece: ItemInstance = got[0][1]
+	var original: ItemInstance = taken.piece
 	for pair: Array in got:
-		if pair[1] == taken.piece:
+		if pair[1] == original:
 			piece = pair[1]
+	if piece != original and original and taken.get("stack") == null:
+		# The whole stack went and merged onto a stack there: what comes back is that very stack again (not
+		# a copy), so an older move of it (a backpack's rounds into the new one) still finds it to undo.
+		original.count = total
+		piece = original
 	piece.count = total
 	if _put_back(taken, piece, inventory, stash) or piece.count <= 0:
 		return

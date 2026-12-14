@@ -566,6 +566,24 @@ func _planner_fuzz() -> void:
 	check(secure_touched == 0, "no run touches the secure container (%d)" % secure_touched)
 	check(over_options == 0, "nothing newly worn is over the budget or Legendary when the options rule it out (%d)" % over_options)
 	check(not_restored == 0, "apply() then undo() always restores the exact state (%d)" % not_restored)
+	# The case the fuzz found once a new item shifted its picks (E21c): rounds moved from the old backpack
+	# into the new one, then sent back to the stash whole, onto a stack there. Undo gives back that very
+	# stack, so the older move still finds it and puts it back in the old backpack.
+	var old_pack := _grid_of(4, 4, &"backpack")
+	var new_pack := _grid_of(4, 4, &"backpack")
+	var stash_grid := _grid_of(6, 6)
+	var there := item("ammo_45_hp", 2)
+	stash_grid.add(there)
+	var rounds := item("ammo_45_hp", 14)
+	new_pack.place(rounds, Vector2i(0, 0), false)
+	var moves := [{"op": "move", "item": rounds, "grid": old_pack, "cell": Vector2i(0, 0), "rotated": false, "to": new_pack, "index": 0}]
+	var taken: Dictionary = planner._taken(rounds, new_pack, rounds.count)
+	new_pack.remove(rounds)
+	moves.append({"op": "pack", "take": taken, "added": [planner._add_tracked(stash_grid, rounds)]})
+	var merged: bool = there.count == 16 and new_pack.items.is_empty()
+	planner.undo({"moves": moves}, inventory_script.new(), stash_grid)
+	check(merged and old_pack.items == [rounds] and rounds.count == 14 and rounds.cell == Vector2i(0, 0) and new_pack.items.is_empty() and there.count == 2,
+		"undo: rounds sent back whole onto a stash stack go back as that stack, into the backpack they came from")
 
 	# A second run. The rigs and packs lying in these stashes hold rounds and meds, which the first run
 	# takes out for the guns, the spares and the meds: a container it empties is worn in that same run.

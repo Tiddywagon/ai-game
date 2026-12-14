@@ -27,7 +27,7 @@ func run() -> void:
 func _items() -> void:
 	section("ItemDB")
 	var all: Array = db.all_items()
-	check(all.size() == 637, "637 items load (E21a: the 66 special weapons) (got %d)" % all.size())
+	check(all.size() == 638, "638 items load (E21a: the 66 special weapons; E21c: the lockpick set) (got %d)" % all.size())
 	var ItemDataScript: GDScript = load("res://scripts/data/item_data.gd")
 	var categories: int = ItemDataScript.Category.size()
 	var bad_category := 0

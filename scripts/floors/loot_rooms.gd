@@ -327,6 +327,17 @@ static func beam_seconds() -> float:
 	return PmcAi.number(locks(), "beam_seconds", 2.5)
 
 
+## A lock sound's parts (locks.sounds: "unlock", "break", "wreck", "curse"; [] for none).
+static func lock_sound(id: String) -> Array:
+	var parts: Variant = PmcAi.dict(locks().get("sounds")).get(id)
+	return parts if parts is Array else []
+
+
+## The lit pedestal under a center chest (pedestal: colours, light, height, float).
+static func pedestal() -> Dictionary:
+	return PmcAi.dict(data().get("pedestal"))
+
+
 ## The floor key a key-locked chest on `floor_number` takes (one use): the tier's key, or on a floor whose
 ## tier has none (the Customs Yard's) the first deeper tier's (locks.keyless "next": the Foundry office key).
 static func floor_key(floor_number: int) -> String:
@@ -481,6 +492,17 @@ static func problems_of(table: Dictionary) -> Array[String]:
 		found.append("loot_rooms.json: locks.keyless must be next or none")
 	if PmcAi.number(lock_rules, "destroy", -1.0) < 0.0 or PmcAi.number(lock_rules, "destroy", -1.0) > 1.0:
 		found.append("loot_rooms.json: locks.destroy must be a chance 0-1")
+	for sound_id in ["unlock", "break", "wreck", "curse"]:
+		var parts: Variant = PmcAi.dict(lock_rules.get("sounds")).get(sound_id)
+		if not parts is Array or (parts as Array).is_empty() or (parts as Array).any(func(part: Variant) -> bool:
+				return not str(PmcAi.dict(part).get("wave", "")) in SpecialSounds.WAVES):
+			found.append("loot_rooms.json: locks.sounds.%s needs parts with a wave" % sound_id)
+	var stand := PmcAi.dict(table.get("pedestal"))
+	for key in ["color", "top", "light"]:
+		if not Color.html_is_valid(str(stand.get(key, ""))):
+			found.append("loot_rooms.json: pedestal.%s must be a colour #rrggbb" % key)
+	if PmcAi.number(stand, "height", 0.0) <= 0.0 or PmcAi.number(stand, "float", 0.0) <= 0.0:
+		found.append("loot_rooms.json: pedestal needs a height and a float above 0")
 	var twists := PmcAi.dict(table.get("twists"))
 	var chances := 0.0
 	for id in TWISTS:
@@ -495,8 +517,13 @@ static func problems_of(table: Dictionary) -> Array[String]:
 		found.append("loot_rooms.json: the twists' chances add up to more than 1")
 	if int(PmcAi.dict(twists.get("mimic")).get("from", 0)) < 4:
 		found.append("loot_rooms.json: mimics come from floor 4")
-	if not ResourceLoader.exists(str(PmcAi.dict(twists.get("mimic")).get("profile", ""))):
+	var mimic := PmcAi.dict(twists.get("mimic"))
+	if not ResourceLoader.exists(str(mimic.get("profile", ""))):
 		found.append("loot_rooms.json: twists.mimic.profile must be a bot profile")
+	var mimic_gun := ItemDB.get_item(str(mimic.get("gun", ""))) if ItemDB.has_item(str(mimic.get("gun", ""))) else null
+	if mimic_gun == null or mimic_gun.weapon == null or SpecialWeapons.is_special(mimic_gun) or not ItemDB.has_item(str(mimic.get("ammo", ""))) \
+			or not ItemDB.has_item(str(mimic.get("melee", ""))) or int(mimic.get("rounds", 0)) < 1:
+		found.append("loot_rooms.json: twists.mimic needs an ordinary gun, its ammo, rounds and a melee weapon")
 	var wave := PmcAi.dict(PmcAi.dict(twists.get("cursed")).get("wave"))
 	var size: Array = PmcAi.pair(wave.get("size"), [0, -1])
 	if float(size[0]) < 1.0 or float(size[1]) < 0.0 or PmcAi.number(wave, "health", 0.0) < 1.0:

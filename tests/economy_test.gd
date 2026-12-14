@@ -335,7 +335,7 @@ func _no_resale_for(faction: int, figures_on := false) -> void:
 				tightest = result[0]
 				tightest_name = "%s (%d bought, %d sold to %s)" % [offer.id, result[1], result[2], result[3]]
 	print("    tightest price / best resale: %.4f for %s" % [tightest, tightest_name])
-	check(offers == 264 + trading.buy_list("mole").size(), "264 offers for money (E11: one quest-gated; E19c: Zoya's five tier keys; E19d: Bulat's two maps and exit key and Zoya's dorm key retired) plus Mole's shelf are checked (%d)" % offers)
+	check(offers == 265 + trading.buy_list("mole").size(), "265 offers for money (E11: one quest-gated; E19c: Zoya's five tier keys; E19d: Bulat's two maps and exit key and Zoya's dorm key retired; E21c: Zoya's lockpick set) plus Mole's shelf are checked (%d)" % offers)
 	check(losing == 0, "no offer, at its least (top loyalty, the faction discount and the quick-buy bundle price), sells on to any trader at top loyalty, whole or in parts, for its price or more")
 	var shelf_losing := 0
 	var shelf := 0

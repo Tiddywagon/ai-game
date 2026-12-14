@@ -21,6 +21,16 @@ static func clip(sound: Dictionary) -> AudioStreamWAV:
 	return _cache[key]
 
 
+## The samples of sound block `sound` (for a clip made of several blocks: ChestLook.sound()).
+static func samples(sound: Dictionary) -> PackedFloat32Array:
+	return _make(sound)
+
+
+## A clip of `samples` (16-bit, RATE).
+static func wav(samples_in: PackedFloat32Array) -> AudioStreamWAV:
+	return _stream(samples_in)
+
+
 static func _make(sound: Dictionary) -> PackedFloat32Array:
 	var seconds := clampf(PmcAi.number(sound, "length", 0.12), 0.02, 1.5)
 	var pitch := clampf(PmcAi.number(sound, "pitch", 400.0), 20.0, 8000.0)
