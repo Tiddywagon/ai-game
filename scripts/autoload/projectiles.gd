@@ -621,6 +621,8 @@ func _advance(shot: Round, space: PhysicsDirectSpaceState3D, delta: float) -> bo
 			(collider.get_meta(FlipCover.META) as FlipCover).struck()  # One of its hits.
 		if collider.has_meta(SecretWall.META):
 			(collider.get_meta(SecretWall.META) as SecretWall).take_damage(shot.damage)  # A floor's cracked wall.
+		if collider.has_meta(CenterChest.META):
+			(collider.get_meta(CenterChest.META) as CenterChest).take_shot(shot.damage, shot.shooter if is_instance_valid(shot.shooter) else null)  # A loot room's lock.
 		_impact(hit.position, hit.normal, ImpactEffects.kind_for(material))
 		if material == CoverBox.CoverMaterial.WOOD and shot.penetration >= config.wood_min_penetration:
 			shot.exclude.append(hit.rid)
@@ -1121,6 +1123,8 @@ func _ray(shot: Round, from: Vector3, to: Vector3, bodies: Array[Actor]) -> Vect
 			continue
 		if collider.has_meta(SecretWall.META):
 			(collider.get_meta(SecretWall.META) as SecretWall).take_damage(shot.damage)
+		if collider.has_meta(CenterChest.META):
+			(collider.get_meta(CenterChest.META) as CenterChest).take_shot(shot.damage, shot.shooter if is_instance_valid(shot.shooter) else null)
 		return hit.position
 	return to
 

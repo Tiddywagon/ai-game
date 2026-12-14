@@ -495,6 +495,10 @@ func _update_raid_prompts() -> void:
 		_prompt.text = target.interact_text()
 	if target != _prompt_target:  # Recoloured only when what's in reach changes.
 		_prompt_target = target
+		if _relic_view:  # The hover highlight for an item on offer in the world (DESIGN.md §6.10).
+			var needs: Array = target.synergy_needs() if target and target.has_method("synergy_needs") else []
+			if needs != _relic_view.synergy_needs:
+				_relic_view.synergy_needs = needs
 		var loose := target as LootPickup
 		if loose and loose.item:
 			Palette.paint_item(_prompt, loose.item)

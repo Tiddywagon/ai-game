@@ -30,7 +30,7 @@ const STAT_TEXT := {"damage": ["%s damage", true], "damage_per_floor": ["%s dama
 	"roll_cost": ["%s less stamina a roll", true], "armor": ["%s less armor wear", true], "armor_hits": ["%s armor hit before it wears", false],
 	"carry": ["%s kg carry", false], "vision": ["%s vision range", true], "ammo": ["%s ammo capacity", true],
 	"regen": ["%s HP/s while not shooting", false], "chest_value": ["%s value of loot from chests", true],
-	"slots": ["%s relic slot", false], "reveal": ["Reveals the floor and its Treasure room", false],
+	"slots": ["%s relic slot", false], "reveal": ["Reveals the floor and its loot rooms", false],
 	"burn_damage": ["%s burn damage", true], "poison_damage": ["%s poison damage", true], "shock_damage": ["%s shock damage", true]}
 ## The icon shapes (RelicLook).
 const SHAPES: Array[String] = ["drop", "diamond", "circle", "square", "triangle", "hex", "star", "ring", "cross", "shield", "heart", "bolt"]
@@ -163,7 +163,8 @@ static func stat_cap(stat: String) -> float:
 	return number("stats", stat, 0.0)
 
 
-## The chance a special drop (Treasure chest, Challenge reward chest, floor boss) is a relic.
+## The chance a special drop (the Challenge reward chest, a floor boss) is a relic (a loot room's center chest
+## has its own: LootRooms.relic_share()).
 static func relic_share() -> float:
 	return clampf(number("drops", "relic_share", 0.5), 0.0, 1.0)
 

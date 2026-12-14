@@ -1,7 +1,7 @@
 class_name RelicPickup
 extends Node3D
 ## A relic lying in a raid (DESIGN.md §6.10): a glowing charm (RelicLook.model()) that bobs and sways, leaning back to face the camera,
-## where a Treasure chest, a Challenge reward chest or a floor boss dropped it. F within relics.json
+## where a loot room's center chest (DESIGN.md §5.6), a Challenge reward chest or a floor boss dropped it. F within relics.json
 ## pickup_radius takes it into a free slot of the Relic bar (Player.take_relic()); with the bar full a
 ## swap dialog opens (RelicSwapDialog: the raid pauses, focus stays in it): pick a slot, and the relic you
 ## take out lies here instead, so nothing is lost. Bots leave it alone (bots_skip).
@@ -67,6 +67,11 @@ func interact_reach() -> float:
 
 func can_interact(_player: Player) -> bool:
 	return relic_id != "" and visible
+
+
+## The hover highlight (DESIGN.md §6.10): its synergy partners, for the Relic bar.
+func synergy_needs() -> Array:
+	return SynergyTable.partners_of_relic(relic_id) if relic_id != "" else []
 
 
 ## F: into a free slot, or the swap dialog when the bar is full.

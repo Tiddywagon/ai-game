@@ -12,7 +12,9 @@ extends Node3D
 ## Spawn (where you arrive, Start rooms), Enemy (where its enemies stand and roam), Container_<type> (a
 ## container: data/loot_tables/containers/<type>.tres), Loose (loose loot), Light (a ceiling light; the
 ## builder adds one per cell if there is none), Prop (one of the theme's props), FlipTable / FlipCrate
-## (flippable cover), Supply (a supply crate), Chest (the Treasure room's chest), Trader (the Wandering
+## (flippable cover), Supply (a supply crate), Chest (a loot room's valuables chest, against a wall),
+## Pedestal (a loot room's center chest on its pedestal: keep 1.5 m clear either side along the marker's X
+## for a pick-one-of-two room's pair, and its 1.7 x 1.2 m footprint off the room's centre), Trader (the Wandering
 ## Trader's stand), Plate (the Challenge room's plate), Boss and Guard (the boss and its guards' haunt),
 ## Stairs (the way down, sealed until the boss and guards are dead), BossExtract (the extract the boss
 ## room opens next to the stairs), Extract (an Extraction room's zone), PowerSwitch (where a power switch
@@ -21,7 +23,7 @@ extends Node3D
 const SIDES := {"N": Vector2i(0, -1), "E": Vector2i(1, 0), "S": Vector2i(0, 1), "W": Vector2i(-1, 0)}
 ## Marker names (prefixes) the builder knows.
 const MARKERS: Array[String] = ["Spawn", "Enemy", "Container", "Loose", "Light", "Prop", "FlipTable", "FlipCrate",
-	"Supply", "Chest", "Trader", "Plate", "Boss", "Guard", "Stairs", "BossExtract", "Extract", "PowerSwitch"]
+	"Supply", "Chest", "Pedestal", "Trader", "Plate", "Boss", "Guard", "Stairs", "BossExtract", "Extract", "PowerSwitch"]
 
 ## The footprint on the room grid.
 @export_enum("1x1", "2x1", "1x2", "2x2", "L") var shape := "1x1"
@@ -111,7 +113,7 @@ func problems() -> Array[String]:
 		if not socket in edges:
 			found.append("%s: socket %s is not on an outer edge of a %s room" % [label, socket, shape])
 	var needs := {"start": ["Spawn"], "boss": ["Boss", "Stairs", "BossExtract"], "extraction": ["Extract"],
-		"treasure": ["Chest"], "trader": ["Trader"], "challenge": ["Plate"], "supply": ["Supply"]}
+		"treasure": ["Chest", "Pedestal"], "trader": ["Trader"], "challenge": ["Plate"], "supply": ["Supply"]}
 	for type in types:
 		for marker: String in needs.get(type, []):
 			if markers(marker).is_empty():

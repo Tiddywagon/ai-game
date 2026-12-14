@@ -8,7 +8,9 @@ extends Node3D
 ## instead (DESIGN.md §5.2): the POI decides whether it has anything this raid, and it rolls from the
 ## POI's focus items most of the time (PoiConfig.focus_share), with the POI's tier multipliers. Hidden
 ## while out of sight, like enemies. A small box the size of the item, in its rarity colour, for now; a
-## lottery ticket is a flat card in its own colours (DESIGN.md §6.8).
+## lottery ticket is a flat card in its own colours (DESIGN.md §6.8); a special weapon is its own model
+## (SpecialLook, DESIGN.md §6.9), on its side, or floating over a loot room's open center chest
+## (float_height, DESIGN.md §5.6).
 
 const LOOSE := preload("res://data/loot_tables/loose_loot.tres")
 
@@ -25,8 +27,14 @@ const LOOSE := preload("res://data/loot_tables/loose_loot.tres")
 var loot_rules := {}
 
 var item: ItemInstance
+## Floats this high over its spot, bobbing and tilted to the camera (a center chest's item, DESIGN.md
+## §5.6); 0: it lies on the ground.
+var float_height := 0.0
 
 var _mesh: MeshInstance3D
+## A special weapon's model (SpecialLook) in place of the box.
+var _model: Node3D
+var _time := 0.0
 
 
 func _ready() -> void:
@@ -35,6 +43,22 @@ func _ready() -> void:
 		item = _make_item()
 	if item == null:
 		queue_free()
+		return
+	set_process(float_height > 0.0)
+	if SpecialWeapons.is_special(item.data):  # Its own look (DESIGN.md §6.9), lying on its side or floating.
+		_model = ChestLook.item_model("weapon", item.data.id)
+		if float_height > 0.0:
+			_model.position.y = float_height
+			var glow := OmniLight3D.new()
+			glow.light_color = Palette.rarity_color(item.data.rarity)
+			glow.light_energy = 0.9
+			glow.omni_range = 1.8
+			glow.position.y = float_height
+			add_child(glow)
+		else:
+			_model.rotation.x = -PI / 2.0
+			_model.position.y = 0.08
+		add_child(_model)
 		return
 	_mesh = MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -90,8 +114,21 @@ func _make_item() -> ItemInstance:
 	return rolled[0] if not rolled.is_empty() else null
 
 
+func _process(delta: float) -> void:
+	_time += delta
+	var shown: Node3D = _model if _model else _mesh
+	if shown and float_height > 0.0:
+		shown.position.y = float_height + sin(_time * 2.0) * 0.06
+		shown.rotation = Vector3(deg_to_rad(-55.0), sin(_time * 1.2) * deg_to_rad(25.0), 0.0)
+
+
 func interact_text() -> String:
 	return "Pick up %s%s" % [item.data.display_name, " ×%d" % item.count if item.count > 1 else ""]
+
+
+## The hover highlight (DESIGN.md §6.10): a special weapon's synergy partners, for the Relic bar.
+func synergy_needs() -> Array:
+	return SynergyTable.partners_of_gun(item.data) if item and SpecialWeapons.is_special(item.data) else []
 
 
 func can_interact(_player: Player) -> bool:

@@ -5,7 +5,8 @@ extends Control
 ## (FloorMapOverlay: the whole floor fitted in). Only rooms you've seen are drawn (the ones you've walked
 ## through lighter), with their doorways; a room's icon shows once you've seen it: EXIT (an extraction
 ## room; its zone as a ring), the boss (B) and the stairs or elevator (a triangle, green once open),
-## treasure (T), supply (S), the Wandering Trader ($), a challenge (!), a Locked Key Room (K); a locked
+## a loot room's chest (DESIGN.md §5.6: its lid in the center chest's tier colour, dimmed once its item is
+## out), supply (S), the Wandering Trader ($), a challenge (!), a Locked Key Room (K); a locked
 ## door is red with the key it needs (its name on the full map), a secret wall shows once broken; a
 ## landmark room has a gold diamond (and its name on the full map). You
 ## are the amber arrow. Redraws every REDRAW seconds.
@@ -16,7 +17,7 @@ const ROOM_VISITED := UiTheme.BORDER_LIGHT
 const CORRIDOR := UiTheme.BORDER
 const LOCKED := UiTheme.DANGER
 const LANDMARK := UiTheme.KHAKI
-const ICONS := {"extraction": ["EXIT", UiTheme.GOOD], "boss": ["B", UiTheme.DANGER], "treasure": ["T", UiTheme.AMBER],
+const ICONS := {"extraction": ["EXIT", UiTheme.GOOD], "boss": ["B", UiTheme.DANGER],
 	"supply": ["S", UiTheme.INFO], "trader": ["$", UiTheme.KHAKI], "challenge": ["!", UiTheme.WARNING], "locked": ["K", UiTheme.DANGER],
 	"secret": ["?", UiTheme.OLIVE]}
 
@@ -142,6 +143,21 @@ func _cell_rect(room: FloorRoom, at: Vector2i) -> Rect2:
 	return Rect2(Vector2(at.x * cell - west, at.y * cell - north), Vector2(west + east, north + south))
 
 
+## A loot room's icon (DESIGN.md §5.6) at `centre` on `canvas`: a little chest, gold, its lid in the
+## center chest's tier colour; dimmed once every center chest in it is open, gone or sprung.
+static func draw_loot_icon(canvas: CanvasItem, centre: Vector2, room: FloorRoom) -> void:
+	var tier := str(room.room.get("chest_tier", ""))
+	var spent := not room.center_chests.is_empty() and room.center_chests.all(func(chest: CenterChest) -> bool: return chest.state != "closed")
+	var alpha := 0.45 if spent else 0.95
+	var lid := ChestLook.color(tier, "trim" if tier in ["gilded", "black_vault"] else "body", UiTheme.AMBER).lightened(0.25) if tier != "" else UiTheme.AMBER
+	canvas.draw_circle(centre, 11.0, Color(UiTheme.OUTLINE, 0.7 * alpha))
+	canvas.draw_rect(Rect2(centre + Vector2(-7.0, -1.0), Vector2(14.0, 7.0)), Color(UiTheme.AMBER, alpha))
+	canvas.draw_rect(Rect2(centre + Vector2(-7.0, -6.0), Vector2(14.0, 4.5)), Color(lid, alpha))
+	canvas.draw_rect(Rect2(centre + Vector2(-7.0, -6.0), Vector2(14.0, 12.0)), Color(UiTheme.OUTLINE, alpha), false, 1.0)
+	canvas.draw_line(centre + Vector2(-7.0, -1.5), centre + Vector2(7.0, -1.5), Color(UiTheme.OUTLINE, alpha), 1.0)
+	canvas.draw_rect(Rect2(centre + Vector2(-1.5, -2.5), Vector2(3.0, 3.5)), Color(UiTheme.OUTLINE, alpha))
+
+
 func _draw_icons(room: FloorRoom, font: Font, scale_now: float) -> void:
 	var centre_3d := level.plan.room_centre(room.id())
 	var centre := to_canvas(Vector2(centre_3d.x, centre_3d.z))
@@ -152,8 +168,10 @@ func _draw_icons(room: FloorRoom, font: Font, scale_now: float) -> void:
 		var radius := 9.0 if str(icon[0]).length() == 1 else 15.0
 		draw_circle(centre, radius, Color(icon[1], 0.85))
 		draw_string(font, centre + Vector2(-radius + 3.0, 4.0), str(icon[0]), HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0 - 6.0, 11, UiTheme.OUTLINE)
+	if room.type() == "treasure":
+		draw_loot_icon(self, centre, room)
 	if room.poi:  # A landmark (DESIGN.md §5.3): a gold diamond, and its name on the full map.
-		var mark := centre + Vector2(0.0, 14.0 if not icon.is_empty() or room.type() == "boss" else 0.0)
+		var mark := centre + Vector2(0.0, 14.0 if not icon.is_empty() or room.type() in ["boss", "treasure"] else 0.0)
 		draw_colored_polygon(PackedVector2Array([mark + Vector2(0, -5), mark + Vector2(5, 0), mark + Vector2(0, 5), mark + Vector2(-5, 0)]),
 			Color(LANDMARK, 0.9))
 		if not follow:

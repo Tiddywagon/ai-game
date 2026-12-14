@@ -5,8 +5,10 @@ extends CanvasLayer
 ## depth (the tier's multiplier on Rare-and-above, its rarity row), the totals by rarity, then room by
 ## room its type and template, its rules (minimum, multipliers, the Secret room's Legendary chance) and
 ## what each container, chest and loose spot was filled with, in rarity colours with their letters (a
-## sealed chest or cache shows "sealed" until it opens). It reads the built level, so it shows what is
-## really there (FloorLoot.spots() gives the same numbers: tests/floor_loot_test.gd).
+## sealed chest or cache shows "sealed" until it opens); a loot room's center chest (DESIGN.md §5.6) with
+## its tier, the range it rolls, its twist, its item (its rarity and what it rolled as), its lock and how it
+## stands (not in the totals: special weapons and relics have their own odds). It reads the built level, so
+## it shows what is really there (FloorLoot.spots() gives the same numbers: tests/floor_loot_test.gd).
 
 const LAYER := 70
 const WIDTH := 0.42
@@ -79,6 +81,9 @@ static func describe(floor_level: FloorLevel) -> String:
 		for pickup in room.pickups:
 			if is_instance_valid(pickup) and pickup.item:
 				entries.append("loose: %s" % _items([pickup.item], totals))
+		for chest in room.center_chests:
+			if is_instance_valid(chest):
+				entries.append(center_text(chest))
 		for extra: Node in room.event_boxes:
 			if is_instance_valid(extra):
 				var box := extra as LootBox
@@ -96,6 +101,28 @@ static func describe(floor_level: FloorLevel) -> String:
 	lines.append("")
 	lines.append_array(room_lines)
 	return "\n".join(lines)
+
+
+## A center chest's line: "center: Steel chest (Rare-Ultra Rare), cursed: Splitter AR (Ultra Rare weapon,
+## rolled as Military) · locked: lockpick, Foundry office key or a shot (spares it) · closed".
+static func center_text(chest: CenterChest) -> String:
+	var parts: Array[String] = []
+	var head := "center: %s (%s)" % [LootRooms.tier_name(chest.tier_id), LootRooms.range_text(chest.tier_id)]
+	if chest.twist != "":
+		head += ", %s" % LootRooms.twist_name(chest.twist)
+	var item := "nothing" if chest.item_id == "" else "[color=#%s]%s (%s %s%s)[/color]" % [Palette.rarity_color(chest.rarity).to_html(false),
+		chest.item_name(), Palette.RARITY_NAMES[chest.rarity], chest.kind,
+		", rolled as %s" % LootRooms.tier_name(chest.rolled_tier) if chest.rolled_tier != "" and chest.rolled_tier != chest.tier_id else ""]
+	parts.append("%s: %s" % [head, item])
+	match chest.lock():
+		"key":
+			parts.append("lock: lockpick, %s or a shot (%s)" % [chest._key_name(), "wrecks it" if chest.wrecks_if_shot else "spares it"])
+		"boss":
+			parts.append("sealed until the boss dies" if chest.sealed() else "boss dead: open")
+	if chest.synergies.size() > 0:
+		parts.append("synergy: %s" % ", ".join(chest.synergies.map(func(id: String) -> String: return SynergyTable.name_of(id))))
+	parts.append(chest.state)
+	return " · ".join(parts)
 
 
 ## A room type's rules in a few words: "at least Rare, ×1.2 Ultra Rare..."

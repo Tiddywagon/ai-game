@@ -19,7 +19,7 @@
       "look": {"body": "#5b3a8c", "trim": "#262030", "glow": "#b07cff", "glow_amount": 0.2, "style": "latch", "size": [1.1, 0.62, 0.68], "open": {"seconds": 0.7, "angle": 100, "shake": 0.25}},
       "sound": [{"wave": "square", "pitch": 1200, "end": 0.4, "length": 0.05, "noise": 0.5, "at": 0.0}, {"wave": "square", "pitch": 900, "end": 0.4, "length": 0.05, "noise": 0.5, "at": 0.14}, {"wave": "noise", "pitch": 200, "end": 0.5, "length": 0.3, "noise": 0.8, "at": 0.28}, {"wave": "fm", "pitch": 330, "end": 2.0, "length": 0.4, "noise": 0.0, "at": 0.5}]},
     {"id": "gilded", "name": "Gilded chest", "common_from": 7, "lowest": "epic", "highest": "epic", "legendary": 0.1, "lock": "key", "lock_health": 220,
-      "look": {"body": "#4a2c1c", "trim": "#f0a030", "glow": "#ffb040", "glow_amount": 0.45, "style": "gilded", "size": [1.15, 0.66, 0.7], "open": {"seconds": 0.8, "angle": 110, "shake": 0.3}},
+      "look": {"body": "#3a2216", "trim": "#f0a030", "glow": "#ffb040", "glow_amount": 0.45, "style": "gilded", "size": [1.15, 0.66, 0.7], "open": {"seconds": 0.8, "angle": 110, "shake": 0.3}},
       "sound": [{"wave": "triangle", "pitch": 520, "end": 1.0, "length": 0.25, "noise": 0.0, "at": 0.0}, {"wave": "triangle", "pitch": 660, "end": 1.0, "length": 0.25, "noise": 0.0, "at": 0.12}, {"wave": "triangle", "pitch": 784, "end": 1.0, "length": 0.3, "noise": 0.0, "at": 0.24}, {"wave": "sine", "pitch": 1046, "end": 1.0, "length": 0.6, "noise": 0.05, "at": 0.4}]},
     {"id": "black_vault", "name": "Black Vault", "common_from": 9, "lowest": "legendary", "highest": "legendary", "lock": "boss",
       "look": {"body": "#121216", "trim": "#d4af37", "glow": "#ffcc55", "glow_amount": 0.9, "style": "vault", "size": [1.25, 0.75, 0.78], "open": {"seconds": 1.2, "angle": 115, "shake": 0.5}},
@@ -40,7 +40,7 @@
     {"floor": 12, "percent": [1.0, 4.0, 13.0, 33.0, 35.0, 14.0]}
   ],
   "center": {"relic_share": 0.5, "synergy_weight": 2.0},
-  "pedestal": {"color": "#57534d", "top": "#7a756c", "light": "#ffe9c4", "light_energy": 2.6, "height": 0.35, "float": 0.55},
+  "pedestal": {"color": "#46433e", "top": "#5f5a52", "light": "#ffe9c4", "light_energy": 1.5, "height": 0.35, "float": 0.55},
   "locks": {"lockpick": "lockpick", "keyless": "next", "destroy": 0.3, "beam_seconds": 2.5,
     "sounds": {
       "unlock": [{"wave": "square", "pitch": 1800, "end": 0.6, "length": 0.04, "noise": 0.4, "at": 0.0}, {"wave": "square", "pitch": 1400, "end": 0.5, "length": 0.05, "noise": 0.4, "at": 0.09}, {"wave": "triangle", "pitch": 420, "end": 0.7, "length": 0.12, "noise": 0.2, "at": 0.2}],

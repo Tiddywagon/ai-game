@@ -6,7 +6,8 @@ extends RefCounted
 ## with a Door (a locked one for a Locked Key Room, showing its key) or, for a Secret room, a SecretWall
 ## where the doorway would be and a dark lid over the room until it breaks (SecretCover). Markers: the Start room's arrival (SpawnPoint "Arrival"), containers
 ## (LootBox) and loose loot (LootPickup) with seeds from (seed, floor, room, marker), lights, the theme's
-## props, flippable cover spots (placed after the bake), Supply crates, the Treasure chest, the Challenge
+## props, flippable cover spots (placed after the bake), Supply crates, a loot room's valuables chest and
+## its center chest on a lit pedestal (CenterChest: two open pedestals for a pick-one-of-two room), the Challenge
 ## plate and its sealed reward chest, the Wandering Trader's stand, the Boss room's BossSpawn (always
 ## there, guards and health by depth), stairs or elevator (FloorExit) and dormant post-boss extract, the
 ## extraction rooms' ExtractZones by kind, the power switch, the rooms' Scav and guard zones (ScavZone,
@@ -35,6 +36,8 @@ var boss_spawn: BossSpawn
 var extracts: Array[ExtractZone] = []
 ## The special weapons' ammo canisters placed (DESIGN.md §6.9).
 var special_ammo: Array[SpecialAmmoPickup] = []
+## The loot rooms' center chests (DESIGN.md §5.6; FloorLevel rolls their items).
+var center_chests: Array[CenterChest] = []
 var build_usec := 0
 
 var _look := {}
@@ -260,6 +263,9 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 			"Supply", "Chest":
 				if _loot_spot(room, node, str(marker.name), index, xform):
 					_spot(node, kind, xform.origin)
+			"Pedestal":
+				if type == "treasure" and node.center_chests.is_empty():
+					_center_chests(room, node, xform)
 			"Trader":
 				if type == "trader" and node.trader_stand == null:
 					node.trader_stand = _trader_stand(xform, room.id)
@@ -290,6 +296,8 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 			"PowerSwitch":
 				if room.power_switch:
 					_power_switch(xform)
+	if type == "treasure" and node.center_chests.is_empty():  # A template without a Pedestal: off the middle.
+		_center_chests(room, node, Transform3D(Basis.IDENTITY, plan.room_centre(room.id) + Vector3(0, 0, -1.4)))
 	if room.extract in ["always", "conditional", "hidden"] and node.extracts.is_empty():
 		_extract(room, node, plan.room_centre(room.id), _extract_rules(room, scene))
 	if room.power_switch and not count.has("PowerSwitch"):
@@ -311,6 +319,41 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 		start.side = "PMC"
 		start.position = enemy_points[0]
 		_content.add_child(start)
+
+
+## A loot room's center chest on its lit pedestal at `xform` (DESIGN.md §5.6), of the room's tier and twist
+## (LootRooms.room_roll(): the plan's chest_tier and twist), or a pick-one-of-two room's two open pedestals
+## PAIR_SPREAD either side along the marker's X. Each faces the camera whatever the marker's turn. Its item
+## is rolled when the floor is entered (FloorLevel).
+func _center_chests(room: Dictionary, node: FloorRoom, xform: Transform3D) -> void:
+	var tier := str(room.get("chest_tier", ""))
+	if tier == "":
+		return
+	var twist := str(room.get("twist", ""))
+	var spots: Array[Vector3] = [xform.origin]
+	if twist == "pick_two":
+		var side := xform.basis.x.normalized() * CenterChest.PAIR_SPREAD
+		spots = [xform.origin - side, xform.origin + side]
+	var made: Array[CenterChest] = []
+	for i in spots.size():
+		var chest := CenterChest.new()
+		chest.name = "CenterChest%d_%d" % [room.id, i]
+		chest.tier_id = tier
+		chest.twist = twist
+		chest.room_id = room.id
+		chest.index = i
+		chest.floor_number = plan.floor_number
+		chest.floor_key = LootRooms.floor_key(plan.floor_number) if LootRooms.lock_of(tier) == "key" else ""
+		chest.wrecks_if_shot = LootRooms.shot_destroys(plan, room.id, i)
+		chest.position = spots[i]
+		_loot.add_child(chest)
+		made.append(chest)
+	if made.size() == 2:
+		made[0].partner = made[1]
+		made[1].partner = made[0]
+	node.center_chests.append_array(made)
+	center_chests.append_array(made)
+	_spot(node, "Pedestal", xform.origin)
 
 
 ## An ammo canister for special weapons in `room` at `at` (one of its enemy markers), by its type's chance

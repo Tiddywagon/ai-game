@@ -131,7 +131,10 @@ static func build(tier_id: String) -> Node3D:
 				_box(lid, Vector3(0.1, 0.06, 0.1), Vector3(x * (size.x / 2.0 - 0.03), lid_h, size.z - 0.03), gold)
 			for y in [0.03, base_h - 0.025]:
 				_box(root, Vector3(size.x * 1.01, 0.05, 0.02), Vector3(0, y, front + 0.01), gold)
-			_box(lid, Vector3(size.x * 1.01, 0.04, size.z * 1.01), Vector3(0, lid_h - 0.02, front), gold)  # The lid's gold rim.
+			for z in [0.03, size.z - 0.03]:  # The lid's gold rim: a frame round its top.
+				_box(lid, Vector3(size.x * 1.01, 0.03, 0.06), Vector3(0, lid_h + 0.005, z), gold)
+			for x in [-1.0, 1.0]:
+				_box(lid, Vector3(0.06, 0.03, size.z), Vector3(x * (size.x / 2.0 - 0.03), lid_h + 0.005, front), gold)
 			var gem := MeshInstance3D.new()  # A glowing gem on the lid.
 			var sphere := SphereMesh.new()
 			sphere.radius = 0.07

@@ -93,6 +93,7 @@ func _ready() -> void:
 			room.challenge.level = self
 			room.challenge.room = room
 			add_child(room.challenge)
+	_roll_center_chests()
 	_add_minimap()
 	if _player:  # Relics (DESIGN.md §6.10): Crown of the Deep counts the floors down, the Compass shows the floor.
 		if is_run():
@@ -112,6 +113,19 @@ func _ready() -> void:
 		print(plan.to_text())
 		print("Floor built in %.0f ms (layout %.0f ms), set up with the navigation bake in %.0f ms" % [generate_usec / 1000.0,
 			plan.plan_usec / 1000.0, setup_usec / 1000.0])
+
+
+## The loot rooms' center chests (DESIGN.md §5.6): their items, rolled now for what you hold
+## (LootRooms.held_of(): the guns in your weapon slots and the Relic bar, carried in), and the floor's boss
+## for a Black Vault.
+func _roll_center_chests() -> void:
+	var held := LootRooms.held_of(_player)
+	for room in rooms:
+		for chest in room.center_chests:
+			chest.level = self
+			chest.room = room
+			chest.boss_spawn = builder.boss_spawn
+			chest.set_roll(LootRooms.center(plan, room.id(), chest.index, chest.tier_id, chest.twist, held), held)
 
 
 ## The room `point` is in (null if none: a corridor, outside).
@@ -170,7 +184,7 @@ func _on_room_cleared() -> void:
 
 
 ## With the Extraction Compass in the Relic bar (relics: reveal), the whole floor shows on the maps: every
-## room but the Secret ones, the Treasure room too.
+## room but the Secret ones, the loot rooms too (their chest icon, DESIGN.md §5.6).
 func _reveal_if_compass() -> void:
 	if is_instance_valid(_player) and _player.relic_stat("reveal") > 0.0:
 		reveal_map()

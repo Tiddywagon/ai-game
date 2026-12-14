@@ -41,10 +41,12 @@ var extracts: Array[ExtractZone] = []
 var floor_exit: FloorExit
 ## Marker positions for special rooms: {kind: Array[Vector3]}.
 var spots := {}
-## Its containers (LootBox), and the Treasure chest or the Challenge room's reward chest; its loose loot
-## spots (LootPickup); a floor event's crate in it (FloorEvents).
+## Its containers (LootBox), and a loot room's valuables chest or the Challenge room's reward chest; its
+## loose loot spots (LootPickup); a floor event's crate in it (FloorEvents).
 var boxes: Array[LootBox] = []
 var chest: LootBox
+## A loot room's center chest (two open pedestals in a pick-one-of-two room: DESIGN.md §5.6).
+var center_chests: Array[CenterChest] = []
 var pickups: Array[LootPickup] = []
 var event_boxes: Array[LootBox] = []
 ## Where its enemies stand (its Enemy markers, or its middle): a Challenge room's waves come here.
