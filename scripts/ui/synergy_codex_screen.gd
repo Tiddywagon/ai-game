@@ -90,10 +90,13 @@ func _ready() -> void:
 	_detail.add_theme_constant_override("separation", 14)
 	pad.add_child(_detail)
 	_fill_list()
-	var first := SynergyTable.all()
-	if not first.is_empty():
-		show_synergy(str(first[0].id))
-		(_buttons[str(first[0].id)] as Button).grab_focus.call_deferred()
+	# It opens on the first synergy you've found (the first of all if none yet).
+	var start := ""
+	for synergy in SynergyTable.all():
+		if start == "" or (RelicRecords.is_found(str(synergy.id)) and not RelicRecords.is_found(start)):
+			start = str(synergy.id)
+	if start != "":
+		show_synergy(start)
 
 
 ## "12 / 78 found".
@@ -130,7 +133,10 @@ func _fill_list() -> void:
 func show_synergy(id: String) -> void:
 	picked = id
 	if _buttons.has(id):
-		(_buttons[id] as Button).set_pressed_no_signal(true)
+		var button := _buttons[id] as Button
+		button.set_pressed_no_signal(true)
+		if not button.has_focus():  # The list follows (focus scrolls it there; focus_entered comes back here once).
+			button.grab_focus.call_deferred()
 	for child in _detail.get_children():
 		_detail.remove_child(child)
 		child.queue_free()

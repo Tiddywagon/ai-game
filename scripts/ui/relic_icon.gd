@@ -41,6 +41,8 @@ func _draw() -> void:
 		return
 	var rim := Palette.rarity_color(RelicTable.rarity_of(relic_id))
 	draw_rect(box.grow(-2.0), Color(UiTheme.BG, 0.92))
+	if highlight:  # The hover highlight: a gold wash under the shape, so it reads apart from a gold or orange rim.
+		draw_rect(box.grow(-2.0), Color(RelicLook.SYNERGY_COLOR, 0.28))
 	draw_rect(box.grow(-2.0), rim, false, 2.0 + RelicTable.rarity_of(relic_id) * 0.35)
 	var points := RelicLook.outline(RelicLook.shape(relic_id))
 	var scaled := PackedVector2Array()
@@ -67,4 +69,4 @@ func _draw() -> void:
 			star.append(Vector2(size.x - radius * 0.32, radius * 0.32) + point * radius * 0.26)
 		draw_colored_polygon(star, RelicLook.SYNERGY_COLOR)
 	if highlight:
-		draw_rect(box.grow(-1.0), RelicLook.SYNERGY_COLOR, false, 3.0)
+		draw_rect(box.grow(1.0), RelicLook.SYNERGY_COLOR, false, 3.0)

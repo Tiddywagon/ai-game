@@ -50,7 +50,8 @@ func show_outcome(outcome: RaidOutcome, raid: RaidController) -> void:
 	if outcome.found.is_empty():
 		%FoundTitle.text = "FOUND IN RAID: NOTHING"
 	else:
-		%FoundTitle.text = "FOUND IN RAID  ·  %d ITEMS  ·  %s" % [outcome.found.size(), UiFormat.money(outcome.found_value())]
+		%FoundTitle.text = "FOUND IN RAID  ·  %d ITEM%s  ·  %s" % [outcome.found.size(), "" if outcome.found.size() == 1 else "S",
+			UiFormat.money(outcome.found_value())]
 		for item in outcome.found:
 			var cell := ItemCell.new()
 			cell.item = item

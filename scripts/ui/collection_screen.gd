@@ -366,13 +366,15 @@ func _place_trophies() -> void:
 		label.name = "Label"
 		var count := int(counts.get(id, 0))
 		label.text = RelicTable.name_of(id) + ("  ×%d" % count if count > 1 else "")
-		label.font_size = 28
-		label.outline_size = 6
-		label.pixel_size = 0.0013
+		# A placard on the board's front edge, hanging down from its top: big enough to read with every board in view.
+		label.font_size = 56
+		label.outline_size = 12
+		label.pixel_size = 0.0012
 		label.modulate = Palette.rarity_color(RelicTable.rarity_of(id))
-		label.width = 330.0
+		label.width = (SLOT_GAP - 0.04) / label.pixel_size
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.position = Vector3(0.0, 0.02, BOARD_DEPTH / 2.0 - 0.06)
+		label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		label.position = Vector3(0.0, -0.008, BOARD_DEPTH / 2.0 + 0.01)
 		trophy.add_child(label)
 
 
@@ -601,7 +603,8 @@ func _fill_side() -> void:
 		full.name = "FullNote"
 		_side.move_child(full, _side.get_child_count() - 2)
 	if shown.is_empty():
-		_stash_list.add_child(_side_label("No figures in the stash. They turn up on bodies, in containers, on bosses and at points of interest."))
+		var none := _side_label("No figures in the stash. They turn up on bodies, in containers, on bosses and at points of interest.")
+		none.reparent(_stash_list, false)
 	_side_label("Click or tap a slot (arrows / d-pad with the shelf picked). Wheel, pinch or triggers zoom; right drag, a finger or the right stick pans.").add_theme_color_override("font_color", OFF)
 
 
@@ -715,15 +718,16 @@ func _trophy_section() -> VBoxContainer:
 	for id in trophy_ids():
 		var card := VBoxContainer.new()
 		card.name = "Trophy_" + id
-		card.custom_minimum_size.x = 120
+		card.custom_minimum_size.x = 170
 		var icon := RelicIcon.new(id, 64.0)
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		card.add_child(icon)
 		var label := Label.new()
-		label.text = "%s\n×%d" % [RelicTable.name_of(id), int(counts[id])]
+		label.text = "%s\n%s  ·  ×%d" % [RelicTable.name_of(id), Palette.RARITY_NAMES[clampi(RelicTable.rarity_of(id), 0, 5)],
+			int(counts[id])]
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size.x = 120
+		label.custom_minimum_size.x = 170
 		label.add_theme_color_override("font_color", Palette.rarity_color(RelicTable.rarity_of(id)))
 		card.add_child(label)
 		cards.add_child(card)

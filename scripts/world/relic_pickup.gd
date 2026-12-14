@@ -1,6 +1,6 @@
 class_name RelicPickup
 extends Node3D
-## A relic lying in a raid (DESIGN.md §6.10): a small glowing charm (RelicLook.model()) that bobs and turns
+## A relic lying in a raid (DESIGN.md §6.10): a glowing charm (RelicLook.model()) that bobs and sways, leaning back to face the camera,
 ## where a Treasure chest, a Challenge reward chest or a floor boss dropped it. F within relics.json
 ## pickup_radius takes it into a free slot of the Relic bar (Player.take_relic()); with the bar full a
 ## swap dialog opens (RelicSwapDialog: the raid pauses, focus stays in it): pick a slot, and the relic you
@@ -10,6 +10,12 @@ extends Node3D
 signal taken(id: String)
 
 @export var relic_id := ""
+
+## How far the charm leans back to face the top-down camera (60° pitch), and how far it sways either way.
+const FACE_TILT := 55.0
+const SWAY := 30.0
+## The charm's size on the ground (RelicLook.model() is shelf-sized).
+const SCALE := 1.6
 
 var _model: Node3D
 var _time := 0.0
@@ -24,25 +30,31 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	if _model:
-		_model.position.y = 0.55 + sin(_time * 2.2) * 0.06
-		_model.rotation.y = _time * 1.4
+		# Tilted back to face the 60° camera and swaying, never edge-on (a full turn read as a sliver).
+		_model.position.y = 0.6 + sin(_time * 2.2) * 0.06
+		_model.rotation = Vector3(deg_to_rad(-FACE_TILT), sin(_time * 1.4) * deg_to_rad(SWAY), 0.0)
 
 
 func _build() -> void:
 	if _model:
 		_model.queue_free()
 		_model = null
+	if has_node("Glow"):
+		var old := get_node("Glow")
+		remove_child(old)
+		old.queue_free()
 	if relic_id == "" or not RelicTable.has(relic_id):
 		return
 	_model = RelicLook.model(relic_id)
+	_model.scale = Vector3.ONE * SCALE
 	add_child(_model)
 	var light := OmniLight3D.new()
 	light.name = "Glow"
 	light.light_color = Palette.rarity_color(RelicTable.rarity_of(relic_id))
 	light.light_energy = 0.8
 	light.omni_range = 1.6
-	light.position.y = 0.5
-	_model.add_child(light)
+	light.position.y = 0.6
+	add_child(light)  # On the pickup, not the swaying charm.
 
 
 func interact_text() -> String:
