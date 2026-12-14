@@ -6,8 +6,8 @@ extends RefCounted
 ## ×3.0) and its own rarity row (keeping Epic and Legendary scarce up top), the room type's multipliers
 ## and minimum (Treasure at least Rare, Locked at least Ultra Rare, a Secret room's small Legendary
 ## chance on any floor), and the theme's favoured item groups (Customs barter goods and ammo, Foundry
-## hardware and tools, and so on). The special markers' containers (Supply crates by depth, the Treasure
-## chest, the Challenge reward chest), a Locked room's guaranteed extra (a figure, valuable or stim, half
+## hardware and tools, and so on). The special markers' containers (Supply crates by depth, a loot room's
+## valuables chest, the Challenge reward chest), a Locked room's guaranteed extra (a figure, valuable or stim, half
 ## the time), the boss's key drop and the floor events (an airdrop, a weapon cache that opens mid-floor,
 ## from floor 3) are seeded from (seed, floor) here too, so the builder and the balance table agree:
 ## spots() lists every loot spot of a plan, expected() what one gives on average, roll_spot() what it
@@ -130,11 +130,13 @@ static func container_path(id: String) -> String:
 # --- Spots -------------------------------------------------------------------------------------------
 
 ## The loot spot marker `marker_name` (the `index`th of its kind in the template) becomes in `room` of
-## `plan`, or {} if it isn't one there: {"kind": container, loose, supply, chest or reward, "container"
+## `plan`, or {} if it isn't one there: {"kind": container, loose, supply, valuables or reward, "container"
 ## (a LootContainer path, "" for loose), "seed", "rules", "sealed" (the reward chest, until the
-## challenge is beaten)}. A Locked room's first container carries its guaranteed extra ("add"). The
-## Treasure chest and the Challenge reward chest roll a special weapon too ("special": {floor, chance};
-## roll_special(), DESIGN.md §6.9), on their own stream, so the rest of what they hold is as before.
+## challenge is beaten)}. A Locked room's first container carries its guaranteed extra ("add"). A loot
+## room's (Treasure room's) Chest marker is its valuables chest (containers.valuables: valuables and junk,
+## the room's multipliers without its Rare minimum: DESIGN.md §5.6); its special weapon or relic is the
+## center chest's (CenterChest, LootRooms), outside these spots. The Challenge reward chest rolls a special
+## weapon too ("special": {floor, chance}; roll_special(), DESIGN.md §6.9), on its own stream.
 static func spot(plan: FloorPlan, room_entry: Dictionary, marker_name: String, index: int) -> Dictionary:
 	var type := str(room_entry.type)
 	var id := int(room_entry.id)
@@ -158,9 +160,9 @@ static func spot(plan: FloorPlan, room_entry: Dictionary, marker_name: String, i
 				return {"kind": "supply", "container": container_path(str(supply[index % supply.size()])), "seed": plan.seed_of(["supply", id, index]),
 					"rules": spot_rules, "sealed": false}
 		"Chest":
-			if type == "treasure":
-				spot_rules["special"] = {"floor": plan.floor_number, "chance": SpecialOdds.source_chance("treasure")}
-				return {"kind": "chest", "container": container_path(str(containers.get("chest", "safe"))), "seed": plan.seed_of(["chest", id]),
+			if type == "treasure":  # A loot room's valuables chest: valuables and junk of any rarity (no room minimum).
+				spot_rules.erase("min")
+				return {"kind": "valuables", "container": container_path(str(containers.get("valuables", "valuables_chest"))), "seed": plan.seed_of(["chest", id]),
 					"rules": spot_rules, "sealed": false}
 			if type == "challenge":
 				spot_rules["special"] = {"floor": plan.floor_number, "chance": SpecialOdds.source_chance("challenge")}
@@ -205,8 +207,7 @@ static func roll_container(box: LootContainer, rng: RandomNumberGenerator, spot_
 	return result
 
 
-## The special weapon a chest's `rules` give (their "special": {floor, chance}; the Treasure chest's
-## extra roll and the Challenge reward), or null: its chance, then SpecialWeapons.roll() on the floor's
+## The special weapon a chest's `rules` give (their "special": {floor, chance}; the Challenge reward), or null: its chance, then SpecialWeapons.roll() on the floor's
 ## odds, on a stream of its own from `rng`'s seed (it doesn't move `rng`, so what else the chest holds is
 ## as before). Not counted in expected(): special weapons have their own odds (SpecialOdds), outside
 ## DESIGN.md §5.6's table.
@@ -222,8 +223,8 @@ static func roll_special(rng: RandomNumberGenerator, spot_rules: Dictionary) -> 
 	return ItemInstance.create(id) if id != "" else null
 
 
-## The relic a chest's special drop is instead of a special weapon (DESIGN.md §6.10; until loot rooms,
-## E21c), or "": the drop happens as roll_special() decides (its chance, on its stream), then on a stream
+## The relic a chest's special drop is instead of a special weapon (DESIGN.md §6.10: the Challenge reward
+## chest's), or "": the drop happens as roll_special() decides (its chance, on its stream), then on a stream
 ## of its own relics.json drops relic_share of them are a relic, RelicTable.roll() on the floor's odds.
 ## roll_special() is then not used: the chest holds the relic (beside it) or the weapon, never both.
 static func roll_relic(rng: RandomNumberGenerator, spot_rules: Dictionary) -> String:
@@ -448,7 +449,7 @@ static func problems_of(table_data: Dictionary) -> Array[String]:
 	var ids: Array = (containers.get("supply", []) as Array).duplicate() if containers.get("supply") is Array else []
 	if ids.is_empty():
 		found.append("floor_loot.json: containers.supply needs the Supply crates")
-	ids.append_array([containers.get("chest", ""), containers.get("reward", "")])
+	ids.append_array([containers.get("valuables", ""), containers.get("reward", "")])
 	for id: Variant in ids:
 		if not ResourceLoader.exists(CONTAINERS % str(id)):
 			found.append("floor_loot.json: containers: no container type %s" % id)

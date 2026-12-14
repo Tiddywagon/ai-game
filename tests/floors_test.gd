@@ -90,7 +90,8 @@ func _data() -> void:
 		["a tiny cell", func(d: Dictionary) -> void: d.grid.cell = 4.0],
 		["an unknown shape", func(d: Dictionary) -> void: d.shapes["3x3"] = 1],
 		["no Supply room", func(d: Dictionary) -> void: d.mix.supply.count = 0],
-		["a chance of 2", func(d: Dictionary) -> void: d.mix.treasure.chance = 2.0],
+		["a chance of 2", func(d: Dictionary) -> void: d.mix.trader.chance = 2.0],  # E21c: loot rooms left the mix (data/config/loot_rooms.json)
+		["a Treasure chance back in the mix", func(d: Dictionary) -> void: d.mix.treasure = {"chance": 0.75, "from": 1}],
 		["locked rooms on floor 13", func(d: Dictionary) -> void: d.mix.locked.floors = [13]],
 		["three extra extracts", func(d: Dictionary) -> void: d.extraction.extra_chances = [0.5, 0.5, 0.5]],
 		["an unknown condition", func(d: Dictionary) -> void: d.extraction.conditions = {"dance": 1}],

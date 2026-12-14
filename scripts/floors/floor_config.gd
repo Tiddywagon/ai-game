@@ -304,10 +304,12 @@ static func _mix_problems(entry: Dictionary, bottom_floor: int) -> Array[String]
 	var found: Array[String] = []
 	if int(PmcAi.dict(entry.get("supply")).get("count", 0)) < 1:
 		found.append("floors.json: mix.supply.count must be at least 1 (one Supply room a floor)")
-	for kind in ["treasure", "trader", "secret", "challenge"]:
+	for kind in ["trader", "secret", "challenge"]:  # Loot (Treasure) rooms are counted in loot_rooms.json (LootRooms).
 		var chance := PmcAi.number(PmcAi.dict(entry.get(kind)), "chance", -1.0)
 		if chance < 0.0 or chance > 1.0 or int(PmcAi.dict(entry.get(kind)).get("from", 0)) < 1:
 			found.append("floors.json: mix.%s needs a chance 0 to 1 and a first floor (from)" % kind)
+	if entry.has("treasure"):
+		found.append("floors.json: mix.treasure is gone (E21c): loot rooms are counted in loot_rooms.json")
 	var locked := PmcAi.dict(entry.get("locked"))
 	var floors: Variant = locked.get("floors")
 	if not floors is Array or (floors as Array).any(func(v: Variant) -> bool: return int(v) < 1 or int(v) > bottom_floor):

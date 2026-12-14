@@ -349,7 +349,7 @@ func _loot_spot(room: Dictionary, node: FloorRoom, marker_name: String, index: i
 	box.transform = xform
 	_loot.add_child(box)
 	node.boxes.append(box)
-	if found.kind in ["chest", "reward"]:
+	if found.kind in ["valuables", "reward"]:
 		node.chest = box
 	return box
 

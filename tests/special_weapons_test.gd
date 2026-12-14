@@ -307,8 +307,8 @@ func _odds() -> void:
 	check(ranged, "a roll kept within a range (E21c's chest tiers) stays in it")
 	var rolled: String = specials.roll(12, rng)
 	check(rolled != "" and specials.is_special(db.get_item(rolled)), "a roll gives a special weapon: %s" % rolled)
-	check(odds.boss_chance(1) < odds.boss_chance(12) and is_equal_approx(odds.source_chance("treasure"), 1.0) and is_equal_approx(odds.source_chance("challenge"), 1.0),
-		"a boss drops one %.0f%% of the time on floor 1, %.0f%% on floor 12; the Treasure chest and Challenge reward always hold one" % [odds.boss_chance(1) * 100.0, odds.boss_chance(12) * 100.0])
+	check(odds.boss_chance(1) < odds.boss_chance(12) and is_equal_approx(odds.source_chance("challenge"), 1.0) and odds.source_chance("treasure") == 0.0,
+		"a boss drops one %.0f%% of the time on floor 1, %.0f%% on floor 12; the Challenge reward always holds one (E21c: the Treasure chest's moved to the loot rooms' center chests)" % [odds.boss_chance(1) * 100.0, odds.boss_chance(12) * 100.0])
 
 
 func _stacking() -> void:
@@ -1067,10 +1067,10 @@ func _save() -> void:
 # --- Drops ------------------------------------------------------------------------------------------
 
 func _drops() -> void:
-	section("Drops until E21c: the Treasure chest's extra roll, the Challenge reward, floor bosses")
+	section("Drops: the Challenge reward, floor bosses (E21c: the Treasure chest's extra roll moved to the center chests)")
 	var generator: GDScript = load("res://scripts/floors/floor_generator.gd")
 	var floor_loot: GDScript = load("res://scripts/floors/floor_loot.gd")
-	var chests := {"chest": 0, "reward": 0}
+	var chests := {"valuables": 0, "reward": 0}
 	var pinned := true
 	var one_each := true
 	var counted := true
@@ -1079,9 +1079,12 @@ func _drops() -> void:
 	for i in 48:
 		var plan: RefCounted = generator.plan(7000 + i, 1 + i % 12, "pmc")
 		for spot: Dictionary in floor_loot.spots(plan):
-			if not spot.kind in ["chest", "reward"]:
+			if not spot.kind in ["valuables", "reward"]:
 				continue
 			chests[spot.kind] += 1
+			if spot.kind == "valuables":
+				counted = counted and not spot.rules.has("special")  # E21c: the valuables chest holds no special weapon.
+				continue
 			var rolled: Array = floor_loot.roll_spot(spot)
 			var without: Dictionary = spot.duplicate(true)
 			without.rules.erase("special")
@@ -1094,9 +1097,9 @@ func _drops() -> void:
 			counted = counted and floor_loot.expected(spot) == floor_loot.expected(without)
 			if specials_in.size() == 1:
 				rarities[specials_in[0].data.rarity] += 1
-	check(chests.chest >= 4 and chests.reward >= 4 and one_each and relics_seen > 0 and relics_seen < chests.chest + chests.reward,
-		"every Treasure chest (%d) and Challenge reward (%d) holds one special weapon (rarities %s) or, from E21b, a relic beside it (%d)" % [chests.chest,
-			chests.reward, rarities, relics_seen])
+	check(chests.valuables >= 4 and chests.reward >= 4 and one_each and relics_seen > 0 and relics_seen < chests.reward,
+		"every Challenge reward (%d) holds one special weapon (rarities %s) or, from E21b, a relic beside it (%d); a loot room's valuables chest (%d) holds neither" % [chests.reward,
+			rarities, relics_seen, chests.valuables])
 	check(pinned, "what else they hold is what they held before E21a (the special weapon rolls on its own stream)")
 	check(counted, "special weapons don't count in DESIGN §5.6's Legendary table (expected() leaves them out)")
 	# Floor bosses: their chance by floor; on the ground beside the body when it dies.

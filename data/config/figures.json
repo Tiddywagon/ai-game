@@ -19,7 +19,8 @@
   ],
   "sources": {
     "container": {"chance": 0.012, "table": "res://data/loot_tables/figures/finds.tres",
-      "chances": {"floor_stash": 0.15, "airdrop_crate": 0.4, "supply_cargo": 0.12, "weapon_cache": 0.08, "safe": 0.03, "duffle_bag": 0.03, "drawer": 0.025}, "rooms": {"secret": 3, "locked": 2, "treasure": 2, "challenge": 2}},
+      "chances": {"floor_stash": 0.15, "airdrop_crate": 0.4, "supply_cargo": 0.12, "weapon_cache": 0.08, "safe": 0.03, "duffle_bag": 0.03, "drawer": 0.025,
+      "valuables_chest": 0.05}, "rooms": {"secret": 3, "locked": 2, "treasure": 2, "challenge": 2}},
     "scav_body": {"chance": 0.04, "table": "res://data/loot_tables/figures/raiders.tres"},
     "pmc_body": {"chance": 0.08, "table": "res://data/loot_tables/figures/raiders.tres", "faction_share": 0.6,
       "faction_tables": {"bear": "res://data/loot_tables/figures/bear.tres", "usec": "res://data/loot_tables/figures/usec.tres"}},

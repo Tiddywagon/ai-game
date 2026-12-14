@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="BotProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bot_profile.gd" id="1_profile"]
+
+[resource]
+script = ExtResource("1_profile")
+display_name = "Mimic"
+side = 1
+body_color = Color(0.36, 0.22, 0.12, 1)
+ammo_id = "ammo_545_bt"
+optic = 1
+walk_speed = 3.6
+sprint_speed = 6.2
+hearing = 2.0
+reaction_time = 0.3
+give_up_time = 30.0
+alert_radius = 30.0
+spread_degrees = 1.4
+recoil_control = 0.5
+uses_cover = false
+cover_search_radius = 1.0
+peek_time = Vector2(1, 1.5)
+duck_time = Vector2(0.5, 1)
+peeks_before_move = 1
+can_roll = false
+roll_to_cover_chance = 0.0
+melee_range = 1.8
+health_multiplier = 3.0
+pushes = true
+haunt_radius = 12.0

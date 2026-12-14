@@ -73,7 +73,7 @@ func _data() -> void:
 	broken.rooms.locked.min = "rare"
 	broken.depth[1].multiplier = 0.5
 	broken.themes.erase("foundry")
-	broken.containers.chest = "no_such_chest"
+	broken.containers.valuables = "no_such_chest"
 	var found: Array = floor_loot.problems_of(broken)
 	check(found.any(func(p: String) -> bool: return "Treasure" in p) and found.any(func(p: String) -> bool: return "Locked" in p)
 		and found.any(func(p: String) -> bool: return "multiplier" in p) and found.any(func(p: String) -> bool: return "foundry" in p)
@@ -466,11 +466,15 @@ func _special_floor() -> void:
 		fine = fine and not allowed.is_empty() and box.rolled_items.all(func(it: RefCounted) -> bool: return it.data.category in allowed or it.data.group == "Medical supply" or it.data.category == FIGURE)
 	check(fine, "the Supply room's crates hold food, ammo and meds (%s)" % [crates.map(func(box: Node) -> String: return box.container.id)])
 	check(floor_loot.supply_extra(4) == 1 and floor_loot.supply_extra(12) == 3 and floor_loot.supply_extra(3) == 0, "a Supply crate rolls one more item every 4 floors")
-	# Treasure: one chest, Rare or better.
+	# A loot (Treasure) room's valuables chest (E21c: it replaced the Treasure chest): 2-5 valuables and junk,
+	# a scratch ticket on the side now and then, never a special weapon (that's the center chest's).
 	var treasure: Node = level.rooms[plan.of_type("treasure")[0].id]
-	check(treasure.chest != null and treasure.chest.container.id == "treasure_chest" and treasure.chest.rolled_items.size() >= 2
-		and treasure.chest.rolled_items.all(func(it: RefCounted) -> bool: return it.data.rarity >= RARE or it.data.category == FIGURE or it.data.has_tag("special")),
-		"the Treasure room's chest holds 2-3 items, Rare or better (and its special weapon, E21a: own odds): %s" % [treasure.chest.rolled_items.map(func(it: RefCounted) -> String: return it.data.id)])
+	var valuable_groups := ["Jewelry", "Tech", "Intel", "Currency", "Collectibles", "Electronics"]
+	var chest_items: Array = treasure.chest.rolled_items if treasure.chest != null else []
+	var plain: Array = chest_items.filter(func(it: RefCounted) -> bool: return it.data.group in valuable_groups)
+	check(treasure.chest != null and treasure.chest.container.id == "valuables_chest" and plain.size() >= 2 and plain.size() <= 5
+		and chest_items.all(func(it: RefCounted) -> bool: return it.data.group in valuable_groups or it.data.category == FIGURE or it.data.id.begins_with("ticket_")),
+		"the loot room's valuables chest holds 2-5 valuables (a ticket or figure aside, no special weapon): %s" % [chest_items.map(func(it: RefCounted) -> String: return it.data.id)])
 	# The locked door and its key.
 	var locked_room: Node = level.rooms[plan.of_type("locked")[0].id]
 	var door: Node = null
@@ -491,6 +495,8 @@ func _special_floor() -> void:
 	for grid in player.inventory.ammo_grids():  # Room for what the trader sells.
 		for it in grid.items.duplicate():
 			grid.remove(it)
+	player.inventory.unequip("backpack")  # And an empty big pack, whatever this seed's trader has (a plate carrier).
+	player.inventory.equip("backpack", item("pack_pilgrim"))
 	var stand: Node = level.rooms[plan.of_type("trader")[0].id].trader_stand
 	check(stand != null and stand.trader.stock.size() >= 5 and stand.interact_text() == "Trade with the wandering trader", "the trader stands in his room with his goods")
 	var panel_script: GDScript = load("res://scripts/ui/wandering_trader_panel.gd")

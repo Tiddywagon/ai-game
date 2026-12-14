@@ -1,0 +1,49 @@
+{
+  "_comment": "Loot rooms (the Treasure room type, the pack's Treasure/Loot Room: DESIGN.md §5.6; read by LootRooms, checked when the items load: LootRooms.problems()). rooms: how many loot rooms a floor has, per floor band [first, last] (covering 1 to the bottom floor in order) a count [min, max], never next to the Start room. Each loot room holds a valuables chest against a wall (floor_loot.json containers.valuables: valuables and junk with the floor's rules) and a center chest on a lit pedestal in its middle holding exactly one special weapon or relic. tiers: the center chest's tiers, lowest first: id, name, common_from (the floor from which it is common: before it, at most half as likely as on that floor), lowest and highest (the rarities the center roll keeps to, the floor's shared odds renormalised to them: special_odds.json), legendary (a chance 0-1 the roll is Legendary instead, the Gilded chest's), lock (\"\": opens with F; key: needs the tier's floor key, a lockpick or shooting the lock off; boss: opens once the floor's boss is dead), lock_health (the damage the lock takes before it breaks when shot), look (body, trim and glow colours #rrggbb, glow 0 to 1, style: planks, rivets, reinforced, latch, gilded or vault; size [x, y, z] metres; open: seconds the lid takes, angle in degrees, shake seconds before it opens), sound (the opening sound: parts mixed into one clip, each a SpecialSounds block {wave, pitch, end, length, noise} with at: seconds into the clip). odds: per floor the percent chance of each tier (in the tiers' order), summing to 100, every tier above 0 on every floor. center: relic_share (the chance the center item is a relic rather than a special weapon), synergy_weight (× weight, among the items of the rolled rarity, of one that makes a synergy with what you hold: the Relic bar and the guns in your weapon slots). locks: lockpick (the item that opens a key-locked chest instead of a key, one use), keyless (what a floor whose tier has no key accepts: next, the first deeper tier's key), destroy (the chance shooting the lock off wrecks the item inside), beam_seconds (how long the beam stands at full height after the item pops out). twists: one roll a loot room, each twist its chance (exclusive, in this order) on its floors (from) and tiers: pick_two (two open pedestals, a special weapon and a relic; taking one, the other goes), mimic (the center chest is an enemy: health × the mimic profile's, its item rolled tier_up tiers higher, dropped when it dies) and cursed (its item rolled tier_up tiers higher; opening it brings an elite wave: wave size [enemies on floor 1, more per floor], guard_share of them boss guards, health ×).",
+  "rooms": [
+    {"floors": [1, 2], "count": [1, 1]},
+    {"floors": [3, 6], "count": [1, 2]},
+    {"floors": [7, 12], "count": [2, 3]}
+  ],
+  "tiers": [
+    {"id": "wooden", "name": "Wooden chest", "common_from": 1, "lowest": "common", "highest": "uncommon", "lock": "",
+      "look": {"body": "#6b4423", "trim": "#2e2219", "glow": "#000000", "glow_amount": 0.0, "style": "planks", "size": [0.95, 0.55, 0.62], "open": {"seconds": 0.45, "angle": 105, "shake": 0.0}},
+      "sound": [{"wave": "noise", "pitch": 300, "end": 0.6, "length": 0.18, "noise": 0.9, "at": 0.0}, {"wave": "triangle", "pitch": 180, "end": 0.7, "length": 0.22, "noise": 0.2, "at": 0.12}, {"wave": "sine", "pitch": 660, "end": 1.0, "length": 0.3, "noise": 0.0, "at": 0.3}]},
+    {"id": "iron", "name": "Iron chest", "common_from": 2, "lowest": "uncommon", "highest": "rare", "lock": "",
+      "look": {"body": "#6e7378", "trim": "#34383c", "glow": "#000000", "glow_amount": 0.0, "style": "rivets", "size": [1.0, 0.58, 0.64], "open": {"seconds": 0.6, "angle": 100, "shake": 0.0}},
+      "sound": [{"wave": "saw", "pitch": 140, "end": 1.6, "length": 0.35, "noise": 0.35, "at": 0.0}, {"wave": "square", "pitch": 90, "end": 0.6, "length": 0.15, "noise": 0.3, "at": 0.32}, {"wave": "sine", "pitch": 740, "end": 1.0, "length": 0.32, "noise": 0.0, "at": 0.42}]},
+    {"id": "steel", "name": "Steel chest", "common_from": 3, "lowest": "rare", "highest": "ultra_rare", "lock": "",
+      "look": {"body": "#2f5d8a", "trim": "#a9b8c6", "glow": "#5aa0ff", "glow_amount": 0.15, "style": "reinforced", "size": [1.05, 0.6, 0.66], "open": {"seconds": 0.55, "angle": 95, "shake": 0.0}},
+      "sound": [{"wave": "square", "pitch": 520, "end": 0.5, "length": 0.08, "noise": 0.2, "at": 0.0}, {"wave": "fm", "pitch": 220, "end": 1.4, "length": 0.3, "noise": 0.1, "at": 0.08}, {"wave": "sine", "pitch": 880, "end": 1.0, "length": 0.35, "noise": 0.0, "at": 0.36}]},
+    {"id": "military", "name": "Military chest", "common_from": 5, "lowest": "ultra_rare", "highest": "epic", "lock": "key", "lock_health": 160,
+      "look": {"body": "#5b3a8c", "trim": "#262030", "glow": "#b07cff", "glow_amount": 0.2, "style": "latch", "size": [1.1, 0.62, 0.68], "open": {"seconds": 0.7, "angle": 100, "shake": 0.25}},
+      "sound": [{"wave": "square", "pitch": 1200, "end": 0.4, "length": 0.05, "noise": 0.5, "at": 0.0}, {"wave": "square", "pitch": 900, "end": 0.4, "length": 0.05, "noise": 0.5, "at": 0.14}, {"wave": "noise", "pitch": 200, "end": 0.5, "length": 0.3, "noise": 0.8, "at": 0.28}, {"wave": "fm", "pitch": 330, "end": 2.0, "length": 0.4, "noise": 0.0, "at": 0.5}]},
+    {"id": "gilded", "name": "Gilded chest", "common_from": 7, "lowest": "epic", "highest": "epic", "legendary": 0.1, "lock": "key", "lock_health": 220,
+      "look": {"body": "#4a2c1c", "trim": "#f0a030", "glow": "#ffb040", "glow_amount": 0.45, "style": "gilded", "size": [1.15, 0.66, 0.7], "open": {"seconds": 0.8, "angle": 110, "shake": 0.3}},
+      "sound": [{"wave": "triangle", "pitch": 520, "end": 1.0, "length": 0.25, "noise": 0.0, "at": 0.0}, {"wave": "triangle", "pitch": 660, "end": 1.0, "length": 0.25, "noise": 0.0, "at": 0.12}, {"wave": "triangle", "pitch": 784, "end": 1.0, "length": 0.3, "noise": 0.0, "at": 0.24}, {"wave": "sine", "pitch": 1046, "end": 1.0, "length": 0.6, "noise": 0.05, "at": 0.4}]},
+    {"id": "black_vault", "name": "Black Vault", "common_from": 9, "lowest": "legendary", "highest": "legendary", "lock": "boss",
+      "look": {"body": "#121216", "trim": "#d4af37", "glow": "#ffcc55", "glow_amount": 0.9, "style": "vault", "size": [1.25, 0.75, 0.78], "open": {"seconds": 1.2, "angle": 115, "shake": 0.5}},
+      "sound": [{"wave": "sine", "pitch": 55, "end": 0.8, "length": 0.9, "noise": 0.25, "at": 0.0}, {"wave": "fm", "pitch": 110, "end": 2.0, "length": 0.7, "noise": 0.1, "at": 0.4}, {"wave": "sine", "pitch": 523, "end": 1.0, "length": 0.8, "noise": 0.0, "at": 0.9}, {"wave": "sine", "pitch": 784, "end": 1.0, "length": 0.8, "noise": 0.0, "at": 0.95}]}
+  ],
+  "odds": [
+    {"floor": 1, "percent": [76.7, 12.0, 8.3, 1.8, 1.0, 0.2]},
+    {"floor": 2, "percent": [52.0, 34.7, 8.3, 3.8, 1.0, 0.2]},
+    {"floor": 3, "percent": [30.0, 34.0, 28.0, 5.5, 2.0, 0.5]},
+    {"floor": 4, "percent": [22.0, 32.0, 36.0, 7.0, 2.4, 0.6]},
+    {"floor": 5, "percent": [12.0, 25.0, 33.0, 25.0, 4.0, 1.0]},
+    {"floor": 6, "percent": [8.0, 20.0, 33.0, 32.0, 5.5, 1.5]},
+    {"floor": 7, "percent": [5.0, 12.0, 28.0, 33.0, 20.0, 2.0]},
+    {"floor": 8, "percent": [4.0, 10.0, 25.0, 34.0, 24.5, 2.5]},
+    {"floor": 9, "percent": [3.0, 7.0, 19.0, 34.0, 28.0, 9.0]},
+    {"floor": 10, "percent": [2.0, 6.0, 17.0, 34.0, 31.0, 10.0]},
+    {"floor": 11, "percent": [2.0, 5.0, 15.0, 33.0, 33.0, 12.0]},
+    {"floor": 12, "percent": [1.0, 4.0, 13.0, 33.0, 35.0, 14.0]}
+  ],
+  "center": {"relic_share": 0.5, "synergy_weight": 2.0},
+  "locks": {"lockpick": "lockpick", "keyless": "next", "destroy": 0.3, "beam_seconds": 2.5},
+  "twists": {
+    "pick_two": {"chance": 0.12, "from": 1, "tiers": ["wooden", "iron", "steel", "military", "gilded"]},
+    "mimic": {"chance": 0.1, "from": 4, "tiers": ["wooden", "iron", "steel", "military", "gilded"], "tier_up": 1, "profile": "res://data/bots/mimic.tres"},
+    "cursed": {"chance": 0.1, "from": 1, "tiers": ["wooden", "iron", "steel", "military", "gilded"], "tier_up": 1, "wave": {"size": [3, 0.25], "guard_share": 1.0, "health": 1.4}}
+  }
+}

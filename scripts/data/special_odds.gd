@@ -5,14 +5,15 @@ extends RefCounted
 ## E21c) picks a rarity by the floor's row of percentages (every rarity possible on every floor, the
 ## higher ones much rarer early), then an item of that rarity. These rolls are their own, like figures
 ## and lottery tickets: they never count in the loot tables or DESIGN §5.6's Legendary table. The file
-## also says where special weapons drop until loot rooms exist: a floor boss's chance by floor, the
-## Challenge room's reward chest and the Treasure room's chest (source_chance()). problems() runs when
+## also says where special weapons drop outside loot rooms: a floor boss's chance by floor and the
+## Challenge room's reward chest (source_chance()); a loot room's center chest rolls on these odds within
+## its tier's range (LootRooms). problems() runs when
 ## the items load (ItemDB).
 
 const PATH := "res://data/config/special_odds.json"
 const RARITY_COUNT := 6
 ## The drop sources with one chance each (the boss's goes by floor: boss_chance()).
-const SOURCES: Array[String] = ["challenge", "treasure"]
+const SOURCES: Array[String] = ["challenge"]
 
 static var _data := {}
 
@@ -88,7 +89,7 @@ static func boss_chance(floor_number: int) -> float:
 	return clampf(PmcAi.number(PmcAi.dict(rows.back()), "chance", 0.0), 0.0, 1.0) if not rows.is_empty() else 0.0
 
 
-## The chance (0-1) source `kind` ("challenge", "treasure") holds a special weapon.
+## The chance (0-1) source `kind` ("challenge") holds a special weapon.
 static func source_chance(kind: String) -> float:
 	return clampf(PmcAi.number(PmcAi.dict(data().get("sources")), kind, 0.0), 0.0, 1.0)
 

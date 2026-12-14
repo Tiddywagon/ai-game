@@ -16,7 +16,8 @@ extends Node
 ## FloorLoot.problems(), WanderingTrader.problems()), the camera's view (CameraConfig.problems()), and the special
 ## weapons' shared rarity odds, status effects, effect modules and the weapons themselves (SpecialOdds.problems(),
 ## StatusEffects.problems(), EffectModules.config_problems(), SpecialWeapons.problems()), and the relics and
-## synergies (RelicTable.problems(), SynergyTable.problems()).
+## synergies (RelicTable.problems(), SynergyTable.problems()), and the loot rooms' chest tiers, odds, locks
+## and twists (LootRooms.problems()).
 ## Usage: ItemDB.get_item("bandage").display_name
 
 const ITEMS_DIR := "res://data/items"
@@ -68,6 +69,8 @@ func _ready() -> void:
 		push_warning("SpecialWeapons: " + problem)
 	for problem in RelicTable.problems() + SynergyTable.problems():
 		push_warning("Relics: " + problem)
+	for problem in LootRooms.problems():
+		push_warning("LootRooms: " + problem)
 
 
 ## Returns the definition for `id`, or null (with a warning) if no item has that id.

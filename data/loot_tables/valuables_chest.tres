@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LootTable" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/loot_table.gd" id="1_table"]
+[ext_resource type="Resource" path="res://data/loot_tables/lottery_tickets.tres" id="2_tickets"]
+
+[resource]
+script = ExtResource("1_table")
+display_name = "Valuables chest"
+rarity_weights = PackedFloat32Array(55, 25, 12, 5, 2.5, 0.5)
+rarity_multipliers = PackedFloat32Array(1, 1, 1, 1, 0.8, 0.5)
+categories = Array[int]([])
+items = PackedStringArray()
+groups = PackedStringArray("Jewelry", "Tech", "Intel", "Currency", "Collectibles", "Electronics")
+item_weights = {}
+item_count = Vector2i(2, 5)
+extra_chance = 0.3
+extra_table = ExtResource("2_tickets")

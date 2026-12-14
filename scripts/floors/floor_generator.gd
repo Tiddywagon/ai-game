@@ -10,8 +10,9 @@ extends RefCounted
 ## cracked wall) off rooms nearer Start than the Boss room's neighbour, never against the Boss room.
 ## Then the room types: one always-open Extraction room a few rooms from Start (extraction.always_distance),
 ## the extra extracts rolled for the floor (conditional: pay, an item or a power switch in another room;
-## hidden: inside a Secret room), the Supply room, Treasure / Wandering Trader / Challenge rooms by their
-## chances, then Loot (mix.loot_share) and Combat for the rest. No Extraction room touches the Boss room
+## hidden: inside a Secret room), the Supply room, the floor's loot rooms (Treasure rooms: LootRooms
+## counts, never next to Start; each one's chest tier and twist from its own stream), Wandering Trader /
+## Challenge rooms by their chances, then Loot (mix.loot_share) and Combat for the rest. No Extraction room touches the Boss room
 ## or has a door to it. Each room takes a template from its theme's pool (RoomLibrary) that serves its
 ## type, has its footprint and a socket on every edge it has a door on. A layout that breaks a rule is
 ## thrown away and laid out again from the next sub-seed (FloorPlan.attempts).
@@ -43,7 +44,8 @@ static func plan(run_seed: int, floor_number: int, side := "pmc", wanted: Array 
 
 ## What breaks a rule in `plan` (empty if nothing): every room reachable from Start, the Boss room the
 ## farthest, one Boss room with one door, 1-3 extraction rooms with one always-open among them, none
-## touching the Boss room, one reachable without going through it, Locked rooms only on their floors.
+## touching the Boss room, one reachable without going through it, Locked rooms only on their floors, the
+## floor's count of loot rooms (plan.loot_rooms), none of them next to the Start room.
 static func rule_problems(plan: FloorPlan) -> Array[String]:
 	var found: Array[String] = []
 	var reach := plan.distances()
@@ -72,6 +74,13 @@ static func rule_problems(plan: FloorPlan) -> Array[String]:
 		found.append("no extraction room is reachable without the Boss room")
 	if not plan.of_type("locked").is_empty() and not FloorConfig.locked_on(plan.floor_number):
 		found.append("a Locked Key Room on floor %d" % plan.floor_number)
+	var loot_rooms := plan.of_type("treasure")
+	if loot_rooms.size() != plan.loot_rooms:
+		found.append("%d loot rooms, not the floor's %d" % [loot_rooms.size(), plan.loot_rooms])
+	var near_start := plan.touching(plan.start) + plan.neighbours(plan.start)
+	for room in loot_rooms:
+		if room.id in near_start:
+			found.append("loot room %d is next to the Start room" % room.id)
 	return found
 
 
@@ -161,6 +170,7 @@ static func _attempt(run_seed: int, floor_number: int, side: String, attempt: in
 	if not _assign_types(plan, rng, pool, body_ids, extras, floor_number) and strict:
 		return null
 	_pick_templates(plan, rng, pool)
+	_roll_chests(plan)
 	_place_enemies(plan)
 	if strict and not rule_problems(plan).is_empty():
 		return null
@@ -173,7 +183,7 @@ static func _room(type: String, shape: String, origin: Vector2i) -> Dictionary:
 		cells.append(cell + origin)
 	return {"type": type, "shape": shape, "origin": origin, "cells": cells, "template": "", "template_name": "",
 		"distance": 0, "enemies": 0, "guards": 0, "extract": "", "condition": {}, "power_switch": false, "pmc_spawn": false,
-		"landmark": ""}
+		"landmark": "", "chest_tier": "", "twist": ""}
 
 
 ## Puts a `shape` room of `type` against a free edge of one of `parents`, with a door of `kind` (`key`)
@@ -271,7 +281,8 @@ static func _assign_types(plan: FloorPlan, rng: RandomNumberGenerator, pool: Arr
 			plan.rooms[switch_rooms[rng.randi_range(0, switch_rooms.size() - 1)]].power_switch = true
 	for i in int(PmcAi.dict(mix.get("supply")).get("count", 1)):
 		_assign_one(plan, rng, pool, free, "supply")
-	for type in ["treasure", "trader", "challenge"]:
+	_assign_loot_rooms(plan, rng, pool, free)
+	for type in ["trader", "challenge"]:
 		if _rolls(rng, mix, type, floor_number):
 			_assign_one(plan, rng, pool, free, type)
 	_shuffle(free, rng)
@@ -280,6 +291,29 @@ static func _assign_types(plan: FloorPlan, rng: RandomNumberGenerator, pool: Arr
 		var id := free[i]
 		plan.rooms[id].type = "loot" if i < loot and _can_serve(plan, pool, id, "loot") else "combat"
 	return true
+
+
+## The floor's loot rooms (Treasure rooms, DESIGN.md §5.6): LootRooms.count_range() of them (the count
+## kept in plan.loot_rooms), each a room that can serve one and isn't next to the Start room (no door to it,
+## no wall shared with it); their chest tier and twist come from each room's own stream (LootRooms.room_roll()).
+static func _assign_loot_rooms(plan: FloorPlan, rng: RandomNumberGenerator, pool: Array[Dictionary], free: Array[int]) -> void:
+	var span := LootRooms.count_range(plan.floor_number)
+	plan.loot_rooms = rng.randi_range(span.x, span.y)
+	var near := plan.touching(plan.start) + plan.neighbours(plan.start)
+	for i in plan.loot_rooms:
+		var options := free.filter(func(id: int) -> bool: return not id in near and _can_serve(plan, pool, id, "treasure"))
+		if options.is_empty():
+			return
+		_set_type(plan, free, options[rng.randi_range(0, options.size() - 1)], "treasure")
+
+
+## Each loot room's chest tier and twist (LootRooms.room_roll(): seeded by the room, never moving the layout).
+static func _roll_chests(plan: FloorPlan) -> void:
+	for room in plan.rooms:
+		if room.type == "treasure":
+			var rolled := LootRooms.room_roll(plan, int(room.id))
+			room.chest_tier = rolled.tier
+			room.twist = rolled.twist
 
 
 static func _assign_one(plan: FloorPlan, rng: RandomNumberGenerator, pool: Array[Dictionary], free: Array[int], type: String) -> void:

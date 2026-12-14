@@ -9,7 +9,8 @@ extends RefCounted
 ## "extract" ("" or the extract's kind: always, conditional, hidden or boss), "condition" (a conditional
 ## extract's: {"kind": pay, item or power, "price", "item"}), "power_switch" (a power switch stands
 ## here), "pmc_spawn" (AI PMCs can start here), "landmark" (the landmark it's named after, pois.json
-## themes; "" for none), "doors" (door ids)}.
+## themes; "" for none), "chest_tier" and "twist" (a loot room's center chest tier and twist, LootRooms;
+## "" elsewhere), "doors" (door ids)}.
 ## A door: {"id", "rooms": [a, b], "cells": [cell in a, cell in b] (neighbours), "kind" ("door", "locked":
 ## needs the tier's key, or "secret": a cracked wall to break), "key"}.
 
@@ -30,6 +31,8 @@ var start := 0
 var boss := -1
 ## Layout attempts it took (each a new sub-seed; almost always 1).
 var attempts := 0
+## The loot rooms (Treasure rooms) the floor was given (LootRooms.count_range(): FloorGenerator).
+var loot_rooms := 0
 ## Microseconds the plan took.
 var plan_usec := 0
 
@@ -181,6 +184,8 @@ func to_text() -> String:
 			extra += "  AI PMC start"
 		if str(room.get("landmark", "")) != "":
 			extra += "  landmark: %s" % str(PoiTable.find(theme, str(room.landmark)).get("name", room.landmark))
+		if str(room.get("chest_tier", "")) != "":
+			extra += "  chest: %s%s" % [LootRooms.tier_name(str(room.chest_tier)), ", " + LootRooms.twist_name(str(room.twist)) if str(room.twist) != "" else ""]
 		var links := PackedStringArray()
 		for door_id: int in room.doors:
 			var door := doors[door_id]
