@@ -1084,7 +1084,7 @@ func _floor() -> void:
 	var unseen: Array = level.rooms.filter(func(room: Node) -> bool: return not room.seen and room.type() != "secret")
 	var secrets: Array = level.rooms.filter(func(room: Node) -> bool: return room.type() == "secret")
 	check(hidden_before > 0 and unseen.is_empty() and secrets.all(func(room: Node) -> bool: return not room.seen),
-		"the Extraction Compass: %d rooms not seen yet shown on the map (the Treasure room too), the secret ones not" % hidden_before)
+		"the Extraction Compass: %d rooms not seen yet shown on the map (the loot rooms too), the secret ones not" % hidden_before)
 	floor_player.relics.add("lucky_coin")
 	gs.roubles = 0
 	level.rooms[1].cleared_room.emit()

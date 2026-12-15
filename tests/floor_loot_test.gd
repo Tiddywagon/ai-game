@@ -10,7 +10,7 @@ extends "res://tests/test_base.gd"
 ## raid by rarity); the Wandering Trader's prices (never a resale profit: buying from him and selling to
 ## him or any trader, his buy prices never above the best trader's, barters), buying, selling and
 ## bartering with exact money and the trade panel; the floor events from floor 3 (seeded, their rooms
-## and times); on one built floor: the Supply crates, the Treasure chest, the Challenge fight and its
+## and times); on one built floor: the Supply crates, a loot room's valuables chest, the Challenge fight and its
 ## reward chest, the locked door and its key, the trader's panel and the events going off.
 
 const LOOT := "res://scripts/floors/floor_loot.gd"
@@ -164,7 +164,7 @@ func _share(list: Array, bias: Array) -> float:
 
 
 ## The seeded simulation behind DESIGN.md §5.3's table: SIM_SEEDS floors laid out per floor, every loot
-## spot on them (containers, loose loot, Supply crates, the Treasure chest, the Challenge reward chest, a
+## spot on them (containers, loose loot, Supply crates, the loot rooms' valuables chests, the Challenge reward chest, a
 ## Locked room's extra, the floor events' crates), the expected items of each rarity summed, and each
 ## spot rolled as it would be this run.
 func _table() -> void:
