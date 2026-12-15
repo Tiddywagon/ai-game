@@ -20,3 +20,4 @@ floor_loot
 camera
 special_weapons
 relics
+loot_rooms

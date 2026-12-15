@@ -143,19 +143,28 @@ func _cell_rect(room: FloorRoom, at: Vector2i) -> Rect2:
 	return Rect2(Vector2(at.x * cell - west, at.y * cell - north), Vector2(west + east, north + south))
 
 
+## A loot room's icon's colours: {"lid": its tier's colour (the trim's for Gilded and Black Vault), "alpha":
+## dimmed once every center chest in it is open, gone or sprung}.
+static func loot_icon(room: FloorRoom) -> Dictionary:
+	var tier := str(room.room.get("chest_tier", ""))
+	var spent := not room.center_chests.is_empty() and room.center_chests.all(func(chest: CenterChest) -> bool: return chest.state != "closed")
+	var lid := ChestLook.color(tier, "trim" if tier in ["gilded", "black_vault"] else "body", UiTheme.AMBER).lightened(0.25) if tier != "" else UiTheme.AMBER
+	return {"lid": lid, "alpha": 0.45 if spent else 0.95}
+
+
 ## A loot room's icon (DESIGN.md §5.6) at `centre` on `canvas`: a little chest, gold, its lid in the
 ## center chest's tier colour; dimmed once every center chest in it is open, gone or sprung.
 static func draw_loot_icon(canvas: CanvasItem, centre: Vector2, room: FloorRoom) -> void:
-	var tier := str(room.room.get("chest_tier", ""))
-	var spent := not room.center_chests.is_empty() and room.center_chests.all(func(chest: CenterChest) -> bool: return chest.state != "closed")
-	var alpha := 0.45 if spent else 0.95
-	var lid := ChestLook.color(tier, "trim" if tier in ["gilded", "black_vault"] else "body", UiTheme.AMBER).lightened(0.25) if tier != "" else UiTheme.AMBER
-	canvas.draw_circle(centre, 11.0, Color(UiTheme.OUTLINE, 0.7 * alpha))
-	canvas.draw_rect(Rect2(centre + Vector2(-7.0, -1.0), Vector2(14.0, 7.0)), Color(UiTheme.AMBER, alpha))
-	canvas.draw_rect(Rect2(centre + Vector2(-7.0, -6.0), Vector2(14.0, 4.5)), Color(lid, alpha))
-	canvas.draw_rect(Rect2(centre + Vector2(-7.0, -6.0), Vector2(14.0, 12.0)), Color(UiTheme.OUTLINE, alpha), false, 1.0)
-	canvas.draw_line(centre + Vector2(-7.0, -1.5), centre + Vector2(7.0, -1.5), Color(UiTheme.OUTLINE, alpha), 1.0)
-	canvas.draw_rect(Rect2(centre + Vector2(-1.5, -2.5), Vector2(3.0, 3.5)), Color(UiTheme.OUTLINE, alpha))
+	var look := loot_icon(room)
+	var alpha: float = look.alpha
+	var lid: Color = look.lid
+	canvas.draw_circle(centre, 14.0, Color(UiTheme.OUTLINE, 0.75 * alpha))
+	canvas.draw_arc(centre, 14.0, 0.0, TAU, 32, Color(UiTheme.AMBER, 0.8 * alpha), 1.5, true)
+	canvas.draw_rect(Rect2(centre + Vector2(-9.0, -1.0), Vector2(18.0, 8.0)), Color(UiTheme.AMBER, alpha))
+	canvas.draw_rect(Rect2(centre + Vector2(-9.0, -7.0), Vector2(18.0, 5.5)), Color(lid, alpha))
+	canvas.draw_rect(Rect2(centre + Vector2(-9.0, -7.0), Vector2(18.0, 14.0)), Color(UiTheme.OUTLINE, alpha), false, 1.0)
+	canvas.draw_line(centre + Vector2(-9.0, -1.5), centre + Vector2(9.0, -1.5), Color(UiTheme.OUTLINE, alpha), 1.0)
+	canvas.draw_rect(Rect2(centre + Vector2(-2.0, -3.0), Vector2(4.0, 4.5)), Color(UiTheme.OUTLINE, alpha))
 
 
 func _draw_icons(room: FloorRoom, font: Font, scale_now: float) -> void:
@@ -171,7 +180,7 @@ func _draw_icons(room: FloorRoom, font: Font, scale_now: float) -> void:
 	if room.type() == "treasure":
 		draw_loot_icon(self, centre, room)
 	if room.poi:  # A landmark (DESIGN.md §5.3): a gold diamond, and its name on the full map.
-		var mark := centre + Vector2(0.0, 14.0 if not icon.is_empty() or room.type() in ["boss", "treasure"] else 0.0)
+		var mark := centre + Vector2(0.0, 19.0 if room.type() == "treasure" else 14.0 if not icon.is_empty() or room.type() == "boss" else 0.0)
 		draw_colored_polygon(PackedVector2Array([mark + Vector2(0, -5), mark + Vector2(5, 0), mark + Vector2(0, 5), mark + Vector2(-5, 0)]),
 			Color(LANDMARK, 0.9))
 		if not follow:

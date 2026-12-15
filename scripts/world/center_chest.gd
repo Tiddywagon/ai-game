@@ -32,6 +32,8 @@ const META := &"center_chest"
 const REACH := 1.9
 ## Metres from the chest within which its label shows.
 const LABEL_RANGE := 7.0
+## Metres over the floating item where its label's title ends and its note begins.
+const LABEL_HEIGHT := 0.95
 ## Pick-one-of-two: how far each pedestal stands from the marker, along its X.
 const PAIR_SPREAD := 1.4
 ## How far (in label pixels) a pick-two pedestal's words reach past its middle, toward the other one.
@@ -223,8 +225,8 @@ func _build() -> void:
 	shape.position.y = box.size.y / 2.0
 	body.add_child(shape)
 	add_child(body)
-	_label = _make_label("Label", 30, _float_y + 0.85)
-	_note = _make_label("Note", 22, _float_y + 0.55)
+	_label = _make_label("Label", 30, VERTICAL_ALIGNMENT_BOTTOM)
+	_note = _make_label("Note", 22, VERTICAL_ALIGNMENT_TOP)
 
 
 func _build_curse(size: Vector3, base_height: float) -> void:
@@ -262,7 +264,9 @@ func _build_curse(size: Vector3, base_height: float) -> void:
 	_curse.add_child(aura)
 
 
-func _make_label(label_name: String, font_size: int, height: float) -> Label3D:
+## The title sits on top of its anchor and the note hangs under it (`align`), both at one point over the item,
+## so the camera's tilt never runs them into each other.
+func _make_label(label_name: String, font_size: int, align: VerticalAlignment) -> Label3D:
 	var label := Label3D.new()
 	label.name = label_name
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -270,7 +274,8 @@ func _make_label(label_name: String, font_size: int, height: float) -> Label3D:
 	label.font_size = font_size
 	label.pixel_size = 0.01
 	label.outline_size = 10
-	label.position.y = height
+	label.vertical_alignment = align
+	label.position.y = _float_y + LABEL_HEIGHT
 	label.visible = false
 	add_child(label)
 	return label
@@ -283,8 +288,8 @@ func _build_float() -> void:
 		_float = null
 	_float_y = _float_base + (RELIC_LIFT if kind == "relic" else 0.0)  # A charm hangs round its middle: clear of the lid.
 	if _label:
-		_label.position.y = _float_y + 0.85
-		_note.position.y = _float_y + 0.55
+		_label.position.y = _float_y + LABEL_HEIGHT
+		_note.position.y = _float_y + LABEL_HEIGHT
 	if item_id == "" or state != "closed":
 		return
 	_float = Node3D.new()
@@ -678,6 +683,7 @@ func _spring(player: Player) -> void:
 	bot.name = "Mimic%d_%d" % [room_id, index]
 	bot.profile = load(str(rule.get("profile", "res://data/bots/mimic.tres"))) as BotProfile
 	bot.title = "Mimic"
+	bot.weapon_id = str(rule.get("gun", "warden_870"))  # What it holds from the start: its kit's gun.
 	bot.inventory = _mimic_kit(rule)
 	var toward := (player.global_position - global_position) if player else Vector3.BACK
 	toward.y = 0.0
