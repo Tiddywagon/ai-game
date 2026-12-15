@@ -58,6 +58,8 @@ var level: Node3D
 var player: Node3D
 var loot_room: Node
 var messages: Array[String] = []
+## Every hit the player took on the built floor (none: every enemy stands still).
+var hurt: Array[float] = []
 ## Where the tried chests stand (the loot room's pedestal), under what, and the ones standing now.
 var spot := Vector3.ZERO
 var holder: Node
@@ -87,6 +89,8 @@ func run() -> void:
 	await _pick_two()
 	await _mimic()
 	await _cursed()
+	process_frame.disconnect(_calm)
+	check(not player.is_dead and hurt.is_empty(), "no enemy touched you while the chests were tried (%s)" % [hurt])
 	level.queue_free()
 	await process_frame
 
@@ -488,9 +492,13 @@ func _built() -> void:
 	level = load("res://maps/floor.tscn").instantiate()
 	root.add_child(level)
 	await physics_frame
+	# Every enemy stands still while the chests are tried, the ones that spawn later too (the rooms round the
+	# loot room wake as you're put in it).
+	process_frame.connect(_calm)
 	_calm()
 	player = level.player_node()
 	player.action_blocked.connect(func(text: String) -> void: messages.append(text))
+	player.hurt.connect(func(damage: float) -> void: hurt.append(damage))
 	var plan: RefCounted = level.plan
 	var held: Dictionary = rooms.held_of(player)
 	var wrong: Array[String] = []
@@ -815,9 +823,10 @@ func _cursed() -> void:
 	var cursed := await _chest("steel", "cursed", 0)
 	check(cursed.interact_text() == "Open the cursed Steel chest" and cursed.has_node("Curse"), "it looks cursed: %s" % cursed.interact_text())
 	cursed.interact(player)
-	await cursed.opened
-	for bot in cursed.wave:
-		bot.ai_enabled = false
+	for i in 240:  # Up to 4 s for the lid and the wave.
+		if cursed.state != "opening" and cursed.state != "closed":
+			break
+		await process_frame
 	var rule: Dictionary = rooms.cursed_wave(6)
 	var guard_health: float = load("res://data/bots/guard.tres").health_multiplier
 	var guard_name: String = load("res://data/bots/guard.tres").display_name
