@@ -26,6 +26,16 @@ const GROUP := &"breakable_props"
 const HIT_HEIGHT := 1.9
 ## Metres a melee swing reaches past the actor's reach to strike one.
 const MELEE_SLACK := 0.4
+## The scorch a blast leaves on the floor.
+const SCORCH_SHADER := """
+shader_type spatial;
+render_mode unshaded, depth_draw_never, shadows_disabled;
+void fragment() {
+	float d = length(UV * 2.0 - 1.0);
+	ALBEDO = vec3(0.05, 0.04, 0.03);
+	ALPHA = smoothstep(1.0, 0.25, d) * 0.8;
+}
+"""
 const RING_SHADER := """
 shader_type spatial;
 render_mode unshaded, depth_draw_never, shadows_disabled, cull_disabled;
@@ -423,10 +433,9 @@ func _scorch() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(1.6, 1.6)
 	mark.mesh = plane
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.05, 0.04, 0.03, 0.75)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var material := ShaderMaterial.new()  # A soft round burn, darkest in the middle.
+	material.shader = Shader.new()
+	material.shader.code = SCORCH_SHADER
 	mark.material_override = material
 	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mark.position = position + Vector3.UP * 0.015

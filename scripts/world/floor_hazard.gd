@@ -241,16 +241,29 @@ func _build_look() -> void:
 	_floor.position.y = 0.03
 	add_child(_floor)
 	match look:
-		"spikes":
+		"spikes":  # A dark steel plate (it reads on any floor), its holes lit in its colour, steel spikes.
+			var plate := MeshInstance3D.new()
+			plate.name = "Plate"
+			var slab := BoxMesh.new()
+			slab.size = Vector3(size * 0.96, 0.03, size * 0.96)
+			plate.mesh = slab
+			var dark := StandardMaterial3D.new()
+			dark.albedo_color = Color(0.16, 0.15, 0.15)
+			dark.metallic = 0.5
+			dark.roughness = 0.6
+			plate.material_override = dark
+			plate.position.y = 0.015
+			add_child(plate)
+			_floor.position.y = 0.04
 			var cone := CylinderMesh.new()
 			cone.top_radius = 0.0
-			cone.bottom_radius = 0.07
+			cone.bottom_radius = 0.09
 			cone.height = SPIKE_HEIGHT
 			cone.radial_segments = 6
 			var metal := StandardMaterial3D.new()
-			metal.albedo_color = color.darkened(0.15)
+			metal.albedo_color = Color(0.82, 0.82, 0.85)
 			metal.metallic = 0.7
-			metal.roughness = 0.35
+			metal.roughness = 0.3
 			cone.material = metal
 			var multimesh := MultiMesh.new()
 			multimesh.transform_format = MultiMesh.TRANSFORM_3D

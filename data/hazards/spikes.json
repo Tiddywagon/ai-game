@@ -4,7 +4,7 @@
   "look": "spikes",
   "shape": "square",
   "size": 1.8,
-  "color": [0.86, 0.84, 0.8],
+  "color": [0.92, 0.2, 0.12],
   "from_floor": 3,
   "weight": 1.0,
   "themes": {"pinewood": 1.6, "foundry": 1.3},
