@@ -53,6 +53,7 @@ func run() -> void:
 	_reward_odds()
 	_reward_items()
 	await _fight()
+	await _few_spots()
 	await _trials()
 
 
@@ -65,7 +66,7 @@ func _data() -> void:
 	check(waves.problems().is_empty(), "every wave file is sound and every floor's theme has a wave for each fight: %s" % [waves.problems().slice(0, 4)])
 	var breaks := [
 		["slam", "seconds", 0.0], ["slam", "shake", 1.5], ["markers", "seconds", 0.0], ["markers", "seconds", 9.0], ["markers", "keep_away", -1.0],
-		["markers", "color", [1.0, 0.5]], ["cleared", "banner_seconds", 0.0], ["cleared", "sound", []], ["slam", "sound", [{"wave": "kazoo", "length": 0.2}]],
+		["markers", "spread", 6.0], ["markers", "spread_gap", 0.0], ["markers", "color", [1.0, 0.5]], ["cleared", "banner_seconds", 0.0], ["cleared", "sound", []], ["slam", "sound", [{"wave": "kazoo", "length": 0.2}]],
 		["trials", "chance", [0.2, 1.4]], ["trials", "kinds", {}]]
 	var missed: Array[String] = []
 	for entry: Array in breaks:
@@ -504,6 +505,65 @@ func _fight() -> void:
 		and get_nodes_in_group("spawn_warnings").is_empty(),
 		"walking back in, it stays cleared: no second fight, no second reward, the first still waiting")
 	await _reward_drops(level, fight, room, at, spot)
+	await _free_level(level)
+
+
+## A Combat room whose template has fewer Enemy markers than its wave has enemies (a landmark's camp with
+## one): spots are added round its cells' middles so the markers don't stack.
+func _few_spots() -> void:
+	section("A Combat room with fewer Enemy markers than enemies")
+	var counts := {}
+	var few := func(room: Dictionary) -> bool:
+		if room.type != "combat" or room.template == "":
+			return false
+		if not counts.has(room.template):
+			var scene: Node = load(str(room.template)).instantiate()
+			counts[room.template] = scene.markers("Enemy").size()
+			scene.free()
+		return int(counts[room.template]) < int(room.enemies) + int(room.guards) and not room.teleporter
+	var floor_number := 6
+	var run_seed := _seed_where(floor_number, func(plan: RefCounted) -> bool: return plan.rooms.any(few))
+	var level := await _build_level(run_seed, floor_number)
+	var entry: Dictionary = level.plan.rooms.filter(few)[0]
+	var room: Node3D = level.rooms[entry.id]
+	var fight: Node = room.fight
+	var size := int(entry.enemies) + int(entry.guards)
+	var marked: int = counts[entry.template]
+	print("  seed %d floor %d, room %d (%s): %d enemies, %d Enemy markers" % [run_seed, floor_number, entry.id, entry.template_name, size, marked])
+	fight.wave_started.connect(func(_number: int, bots: Array) -> void:
+		for bot: Node in bots:
+			bot.ai_enabled = false)
+	var at := _entry_point(room, fight.reward_spot())
+	await _place(level, at)
+	await _until(func() -> bool: return fight.phase != IDLE, 1.0)
+	var points: Array = get_nodes_in_group("spawn_warnings").map(func(node: Node3D) -> Vector3: return node.global_position)
+	var gap: float = combat.markers().spread_gap
+	var map: RID = level.get_world_3d().navigation_map
+	var added: Array = room.enemy_points.slice(marked)
+	var spaced := true
+	var on_mesh := true
+	for i in room.enemy_points.size():
+		for j in range(maxi(i + 1, marked), room.enemy_points.size()):
+			var a: Vector3 = room.enemy_points[i]
+			var b: Vector3 = room.enemy_points[j]
+			spaced = spaced and Vector2(a.x - b.x, a.z - b.z).length() >= gap - 0.01
+	for point: Vector3 in added:
+		on_mesh = on_mesh and NavigationServer3D.map_get_closest_point(map, point).distance_to(point) < 0.05 and room.contains(point, 1.2)
+	check(room.enemy_points.size() >= size and spaced and on_mesh,
+		"it gets %d more spots round its cells' middles (%d in all for %d enemies), on the navigation mesh inside it and %.1f m or more from the rest" % [added.size(), room.enemy_points.size(), size, gap])
+	var spots := {}
+	for point: Vector3 in points:
+		var closest: Vector3 = room.enemy_points[0]
+		for spot_point: Vector3 in room.enemy_points:
+			if spot_point.distance_to(point) < closest.distance_to(point):
+				closest = spot_point
+		spots[closest] = true
+	check(points.size() == size and spots.size() == size, "so its %d markers stand on %d different spots, not stacked on its %d" % [points.size(), spots.size(), marked])
+	await _until(func() -> bool: return fight.phase == FIGHTING and not room.enemies_alive(true).is_empty(), 1.0)
+	var bots: Array = room.enemies_alive(true)
+	check(bots.size() == size and bots.all(func(bot: Node3D) -> bool:
+		return points.any(func(point: Vector3) -> bool: return Vector2(point.x - bot.global_position.x, point.z - bot.global_position.z).length() < 0.3)),
+		"and its enemies appear on them")
 	await _free_level(level)
 
 

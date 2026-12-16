@@ -149,6 +149,8 @@ static func problems_of(table: Dictionary) -> Array[String]:
 		found.append("combat_rooms.json: markers seconds must be 0.2 to 3")
 	if PmcAi.number(marks, "radius", -1.0) <= 0.0 or PmcAi.number(marks, "keep_away", -1.0) < 0.0:
 		found.append("combat_rooms.json: markers need a radius above 0 and a keep_away of 0 or more")
+	if PmcAi.number(marks, "spread", -1.0) < 0.0 or PmcAi.number(marks, "spread", -1.0) > 4.0 or PmcAi.number(marks, "spread_gap", -1.0) < 0.5:
+		found.append("combat_rooms.json: markers spread must be 0 to 4 m (on a cell's clear cross) and spread_gap at least 0.5 m")
 	var tint: Variant = marks.get("color")
 	if not (tint is Array and tint.size() == 3 and tint.all(PmcAi.is_number)):
 		found.append("combat_rooms.json: markers color must be [r, g, b]")

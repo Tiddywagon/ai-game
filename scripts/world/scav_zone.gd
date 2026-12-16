@@ -70,8 +70,9 @@ func _spawn() -> void:
 ## Where its `count` Scavs start (world, seeded: the same every call until `avoid` changes): a random point
 ## of the zone each (the next free one along if it's already used, by this zone or in `taken`, while any
 ## is free), a little off it; one within avoid_radius of `avoid` goes instead to one of the points beyond
-## it, farthest first and in turn from avoid_turn (so several moved don't stack on one spot; on the point
-## itself if a little off would still be too near; the farthest point if none is beyond it).
+## it, farthest first and in turn from avoid_turn, the next one nobody has yet while any is free (so
+## several moved don't stack on one spot; on the point itself if a little off would still be too near;
+## the farthest point if none is beyond it).
 func starts() -> Array[Vector3]:
 	var points := patrol_points()
 	var result: Array[Vector3] = []
@@ -106,7 +107,13 @@ func starts() -> Array[Vector3]:
 		var start: Vector3 = points[index]
 		var jitter := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
 		if avoid != Vector3.INF and _flat(start + jitter - avoid) < avoid_radius:
-			start = away[(avoid_turn + moved) % away.size()]
+			var turn := avoid_turn + moved
+			start = away[turn % away.size()]
+			for step in away.size():  # The next far one nobody has yet, if there is one.
+				var far := away[(turn + step) % away.size()]
+				if not far in chosen and not far in taken:
+					start = far
+					break
 			moved += 1
 			if _flat(start + jitter - avoid) < avoid_radius:
 				jitter = Vector3.ZERO

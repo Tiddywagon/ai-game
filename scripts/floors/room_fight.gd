@@ -4,7 +4,8 @@ extends Node
 ## enemies don't wait in it: walking in (FloorRoom LOCK_MARGIN in from its walls) with any to fight, the
 ## doors slam shut (Door.hold() at the slam's speed: "Locked: clear the room first") with the slam sound and
 ## a camera shake, a glowing marker shows on the floor where each enemy will appear (SpawnWarning; spread
-## over the room's enemy spots, never within keep_away of you: those go to its farther spots, in turn) and
+## over the room's enemy spots, with more on its clear cross where it has fewer than enemies, never within
+## keep_away of you: those go to its farther spots, in turn) and
 ## after markers seconds they appear there (ScavZone.wake()). The doors open when every enemy in it is dead: the cleared sound and a
 ## ROOM CLEARED banner, the room is cleared (FloorRoom.cleared_room: its teleporter, on_room_clear relics)
 ## and it may drop a reward at its centre (RoomRewards: rolled from the room's seed; a beaten trial's
@@ -29,6 +30,10 @@ const TRIAL_COLOR := Color(1.0, 0.62, 0.2)
 const FAILED_COLOR := Color(1.0, 0.35, 0.3)
 ## Metres the bonus chest stands from the reward.
 const BONUS_OFFSET := 1.4
+## Where _add_spots() looks round each cell's middle, × markers "spread": the middle, along the clear cross,
+## then the diagonals.
+const SPREAD_STEPS: Array[Vector3] = [Vector3.ZERO, Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1),
+	Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, -1)]
 
 var level: FloorLevel
 var room: FloorRoom
@@ -48,6 +53,7 @@ var reward := {}
 var rewards: Array[Node3D] = []
 
 var _timer := 0.0
+var _spread := false
 var _pending: Array[ScavZone] = []
 var _player: Player
 var _bar_text := ""
@@ -133,6 +139,7 @@ func _warn(zones: Array[ScavZone]) -> void:
 		return
 	var away := _player.global_position if _player and is_instance_valid(_player) else Vector3.INF
 	var marks := CombatRooms.markers()
+	_add_spots(zones, away, PmcAi.number(marks, "keep_away", 3.0))
 	var points: Array[Vector3] = []
 	var taken: Array[Vector3] = []
 	for zone in zones:
@@ -155,6 +162,68 @@ func _warn(zones: Array[ScavZone]) -> void:
 	_timer = CombatRooms.marker_seconds()
 	phase = Phase.WARNING
 	wave_coming.emit(wave, points)
+
+
+## Gives the room spots enough for `zones`' enemies, once: where it has fewer Enemy markers beyond
+## `keep_away` of you (at `away`) than they are, spots round each of its cells' middles (the middle, and
+## markers "spread" metres from it along its clear cross and on the diagonals) that stand on the navigation
+## mesh (so never in cover) at floor or deck height inside the room, beyond keep_away of you and at least
+## "spread_gap" from its other spots and its teleporter pad, the farthest from the rest first, until there
+## are enough or none is left. They join the room's enemy_points (an ambush's second wave uses them too)
+## and each zone's markers, so the markers don't stack on a template with one or two Enemy markers.
+func _add_spots(zones: Array[ScavZone], away: Vector3, keep_away: float) -> void:
+	var need := 0
+	for zone in zones:
+		need += zone.count
+	var have := room.enemy_points.filter(func(point: Vector3) -> bool: return away == Vector3.INF or _flat(point - away) >= keep_away).size()
+	if _spread or have >= need:
+		return
+	_spread = true
+	var map := level.get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(map) == 0:
+		return
+	var marks := CombatRooms.markers()
+	var offset := PmcAi.number(marks, "spread", 2.6)
+	var gap := PmcAi.number(marks, "spread_gap", 2.0)
+	var top := PmcAi.number(FloorConfig.levels(), "max_height", 0.6) + 0.2
+	var candidates: Array[Vector3] = []
+	for at: Vector2i in room.room.cells:
+		var middle := level.plan.cell_centre(at)
+		for step: Vector3 in SPREAD_STEPS:
+			var spot := middle + step * offset
+			var on_mesh := NavigationServer3D.map_get_closest_point(map, spot)
+			if _flat(on_mesh - spot) <= 0.4 and on_mesh.y <= top and room.contains(on_mesh, 1.2) \
+					and (away == Vector3.INF or _flat(on_mesh - away) >= keep_away):
+				candidates.append(on_mesh)
+	var near: Array[Vector3] = room.enemy_points.duplicate()
+	if room.teleporter:
+		near.append(room.teleporter.global_position)
+	var added: Array[Vector3] = []
+	while have + added.size() < need:
+		var best := -1
+		var best_gap := gap - 0.001
+		for i in candidates.size():
+			var nearest := INF
+			for point in near:
+				nearest = minf(nearest, _flat(candidates[i] - point))
+			if nearest > best_gap:
+				best = i
+				best_gap = nearest
+		if best < 0:
+			break
+		added.append(candidates[best])
+		near.append(candidates[best])
+	room.enemy_points.append_array(added)
+	for zone in zones:
+		for point in added:
+			var marker := Marker3D.new()
+			marker.name = "Spread%d" % zone.get_child_count()
+			zone.add_child(marker)
+			marker.global_position = point
+
+
+static func _flat(offset: Vector3) -> float:
+	return Vector2(offset.x, offset.z).length()
 
 
 ## The markers go and their enemies appear.
