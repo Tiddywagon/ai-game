@@ -107,6 +107,7 @@ func _shake_player(at: Vector3) -> void:
 ## floor's cracked walls: SecretWall).
 func _blast(at: Vector3) -> void:
 	SecretWall.blast(get_tree(), at, radius, damage)
+	BreakableProp.blast_props(get_tree(), at, radius, damage, thrower if is_instance_valid(thrower) else null)  # Barrels go up, crates break.
 	var space := get_world_3d().direct_space_state
 	for node in get_tree().get_nodes_in_group("actors"):
 		var actor := node as Actor

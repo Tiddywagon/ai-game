@@ -1,0 +1,15 @@
+{
+  "_comment": "A spike trap (DESIGN.md §5.2 Props and hazards; read by RoomProps and FloorHazard, checked when the items load). Its id is the file's name; a template places it with a Hazard_spikes marker. See room_props.json's _comment for every field.",
+  "name": "Spike trap",
+  "look": "spikes",
+  "shape": "square",
+  "size": 1.8,
+  "color": [0.86, 0.84, 0.8],
+  "from_floor": 3,
+  "weight": 1.0,
+  "themes": {"pinewood": 1.6, "foundry": 1.3},
+  "cycle": {"off": 2.4, "tell": 0.7, "on": 1.2},
+  "hit": {"damage": 14, "status": "bleed", "stacks": 1, "every": 1.2},
+  "sounds": {"tell": [{"wave": "square", "pitch": 300, "end": 1.0, "length": 0.05, "noise": 0.3, "at": 0.0}, {"wave": "square", "pitch": 300, "end": 1.0, "length": 0.05, "noise": 0.3, "at": 0.18}, {"wave": "square", "pitch": 300, "end": 1.0, "length": 0.05, "noise": 0.3, "at": 0.36}],
+    "on": [{"wave": "noise", "pitch": 1800, "end": 0.5, "length": 0.12, "noise": 0.7, "at": 0.0}, {"wave": "saw", "pitch": 520, "end": 1.6, "length": 0.1, "noise": 0.2, "at": 0.0}]}
+}

@@ -1,0 +1,14 @@
+{
+  "_comment": "An electrified floor (DESIGN.md §5.2 Props and hazards; read by RoomProps and FloorHazard, checked when the items load). Its id is the file's name; a template places it with a Hazard_electric marker. See room_props.json's _comment for every field.",
+  "name": "Electrified floor",
+  "look": "grid",
+  "shape": "square",
+  "size": 2.3,
+  "from_floor": 7,
+  "weight": 1.0,
+  "themes": {"lab_zero": 2.5, "megamall": 2.0, "bayside": 1.3, "pinewood": 0.4},
+  "cycle": {"off": 2.6, "tell": 0.9, "on": 1.5},
+  "hit": {"status": "shock", "stacks": 1, "every": 0.6},
+  "sounds": {"tell": [{"wave": "fm", "pitch": 60, "end": 1.0, "length": 0.9, "noise": 0.15, "at": 0.0}, {"wave": "noise", "pitch": 3000, "end": 1.0, "length": 0.05, "noise": 0.9, "at": 0.3}, {"wave": "noise", "pitch": 3000, "end": 1.0, "length": 0.05, "noise": 0.9, "at": 0.65}],
+    "on": [{"wave": "fm", "pitch": 120, "end": 1.0, "length": 0.5, "noise": 0.4, "at": 0.0}, {"wave": "noise", "pitch": 4000, "end": 0.8, "length": 0.12, "noise": 0.95, "at": 0.0}]}
+}

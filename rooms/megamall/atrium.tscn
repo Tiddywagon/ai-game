@@ -149,3 +149,6 @@ position = Vector3(12, 0, 24)
 
 [node name="Light9" type="Marker3D" parent="."]
 position = Vector3(24, 0, 24)
+
+[node name="Hazard_electric" type="Marker3D" parent="."]
+position = Vector3(15.15, 0, -3.15)

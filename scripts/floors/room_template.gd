@@ -28,7 +28,8 @@ extends Node3D
 const SIDES := {"N": Vector2i(0, -1), "E": Vector2i(1, 0), "S": Vector2i(0, 1), "W": Vector2i(-1, 0)}
 ## Marker names (prefixes) the builder knows.
 const MARKERS: Array[String] = ["Spawn", "Enemy", "Container", "Loose", "Light", "Prop", "FlipTable", "FlipCrate",
-	"Supply", "Chest", "Pedestal", "Trader", "Plate", "Boss", "Guard", "Stairs", "BossExtract", "Extract", "PowerSwitch", "Teleporter"]
+	"Supply", "Chest", "Pedestal", "Trader", "Plate", "Boss", "Guard", "Stairs", "BossExtract", "Extract", "PowerSwitch", "Teleporter",
+	"Hazard"]
 ## Metres in from a doorway's middle (and either side of it) kept clear of raised platforms and ramps.
 const DOORWAY_CLEAR := Vector2(2.4, 2.5)
 
@@ -88,7 +89,7 @@ func markers(prefix: String) -> Array[Node3D]:
 ## or "_".
 static func marker_kind(node_name: String) -> String:
 	var best := ""
-	for prefix in MARKERS:
+	for prefix in MARKERS + RoomProps.prop_markers():  # A prop kind's marker (Barrel, JunkCrate) is data.
 		if node_name.begins_with(prefix) and prefix.length() > best.length():
 			var rest := node_name.substr(prefix.length())
 			if rest == "" or rest[0] == "_" or rest[0].is_valid_int():
@@ -142,6 +143,18 @@ func problems() -> Array[String]:
 		var kind := RoomTemplate.marker_kind(str(child.name))
 		if kind == "Container" and not ResourceLoader.exists(RoomTemplate.container_path(str(child.name))):
 			found.append("%s: marker %s names no container in data/loot_tables/containers" % [label, child.name])
+		if kind == RoomProps.HAZARD_MARKER and RoomProps.hazard(RoomProps.hazard_of_marker(str(child.name))).is_empty():
+			found.append("%s: marker %s names no hazard in data/hazards" % [label, child.name])
+		if kind == RoomProps.HAZARD_MARKER or kind in RoomProps.prop_markers():  # Props and hazards keep clear of the way across.
+			var reach := RoomProps.hazard_half(RoomProps.hazard_of_marker(str(child.name))) if kind == RoomProps.HAZARD_MARKER \
+				else maxf(RoomProps.size_of(RoomProps.prop_of_marker(kind)).x, RoomProps.size_of(RoomProps.prop_of_marker(kind)).z) / 2.0
+			var flat := Rect2(Vector2(at.x, at.z) - Vector2.ONE * reach, Vector2.ONE * reach * 2.0)
+			var cross := RoomProps.clear("cross", 1.5)
+			if cells().any(func(cell: Vector2i) -> bool:
+					var middle := Vector2(cell) * half * 2.0
+					return absf(flat.get_center().x - middle.x) < cross + reach or absf(flat.get_center().y - middle.y) < cross + reach) \
+					or _doorway_rects().any(func(clear: Rect2) -> bool: return clear.intersects(flat)):
+				found.append("%s: %s stands on a cell's clear cross or in a doorway's way in" % [label, child.name])
 	var stairs_size := Vector2(FloorExit.SIZE.x, FloorExit.SIZE.z)
 	for stairs in markers("Stairs"):  # The stairs are solid: never on a cell's centre (the way across) or in a doorway.
 		var rect := Rect2(Vector2(stairs.position.x, stairs.position.z) - stairs_size / 2.0, stairs_size)

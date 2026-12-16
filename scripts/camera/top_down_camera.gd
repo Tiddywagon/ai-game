@@ -10,7 +10,8 @@ extends Camera3D
 ## walls, cover, props and doors, so they never hide the player; DESIGN.md §13.6).
 ## On a generated floor (DESIGN.md §15) it leans toward where you aim (lean_offset, set by the Player) and
 ## the level keeps the view in the room you're in (view_bounds: FloorLevel.clamp_view()); a scope's lead
-## goes on after that, so a scope still looks past the walls. On the maps it follows freely.
+## goes on after that, so a scope still looks past the walls, and you stay inside the level's safe area
+## (keep_area: off the HUD's panels; keep_in_view()). On the maps it follows freely.
 
 ## The node to follow, usually the player.
 @export var target: Node3D
@@ -25,6 +26,10 @@ extends Camera3D
 ## How far the camera moves at full shake, in metres.
 @export var shake_distance := 0.35
 
+## The body keep_in_view() keeps on screen: metres from the feet to the top of the head, and round it.
+const BODY_HEIGHT := 1.8
+const BODY_HALF := 0.4
+
 ## Flat offset of the followed point, e.g. toward the aim point while looking through a scope.
 var focus_offset := Vector3.ZERO
 ## Distance multiplier, e.g. pulled out while looking through a scope.
@@ -35,6 +40,10 @@ var lean_offset := Vector3.ZERO
 ## Keeps the view in bounds: Callable(at: the target's feet, wanted: the followed point, camera: this one,
 ## zoom_factor) -> the followed point to use (FloorLevel.clamp_view()). Not valid: free follow (the maps).
 var view_bounds := Callable()
+## Keeps the target on screen: Callable() -> Rect2, the part of the screen (shares of it, 0-1 from its top
+## left) its body stays inside whatever the bounds, the lean and a scope's lead do (FloorLevel.keep_area():
+## camera.json rooms keep_on_screen, clear of the HUD's fixed panels). Not valid: no such limit (the maps).
+var keep_area := Callable()
 
 ## Where positional sounds are heard from: at the target, facing the way the screen does (null without
 ## a target).
@@ -106,6 +115,51 @@ func screen_share(north: float, zoom_factor: float) -> float:
 	return tan(pitch - atan2(height, reach * cos(pitch) + north)) / tan(deg_to_rad(fov) / 2.0)
 
 
+## `focus` (the followed point on the target's floor, a scope's lead included: the middle of the view
+## without focus_height) moved as little as it takes for a body standing at `at` (its feet; BODY_HEIGHT
+## tall, BODY_HALF round) to show inside `area` (shares of the screen, 0-1 from its top left) at
+## `zoom_factor`. Worked out through the camera's angle, so the near corners are where the screen has them
+## (not the ground's rectangle: ground_view()). An area too small for the body: centred on it.
+func keep_in_view(at: Vector3, focus: Vector3, zoom_factor: float, area: Rect2) -> Vector3:
+	var pitch := deg_to_rad(pitch_degrees)
+	var half_tan := tan(deg_to_rad(fov) / 2.0)
+	var aspect := get_viewport().get_visible_rect().size.aspect()
+	var reach := distance * zoom_factor
+	var head := BODY_HEIGHT - focus_height  # Heights over the view's middle.
+	var feet := -focus_height
+	# Up and down the screen (dz: the body south of the focus): the top of the head no higher than the
+	# area's top, the front of the feet no lower than its bottom.
+	var dz_low := _south_at(1.0 - 2.0 * area.position.y, head, reach, pitch, half_tan) + BODY_HALF
+	var dz_high := _south_at(1.0 - 2.0 * area.end.y, feet, reach, pitch, half_tan) - BODY_HALF
+	var result := focus
+	if dz_low > dz_high:
+		result.z = at.z - (dz_low + dz_high) / 2.0
+	else:
+		result.z = clampf(focus.z, at.z - dz_high, at.z - dz_low)
+	# Across (dx: the body east of the focus), its sides inside at its feet's and its head's depth.
+	var dz := at.z - result.z
+	var left := 2.0 * area.position.x - 1.0
+	var right := 2.0 * area.end.x - 1.0
+	var dx_low := -INF
+	var dx_high := INF
+	for height: float in [feet, head]:
+		var across := (reach - height * sin(pitch) - dz * cos(pitch)) * half_tan * aspect
+		dx_low = maxf(dx_low, left * across + BODY_HALF)
+		dx_high = minf(dx_high, right * across - BODY_HALF)
+	if dx_low > dx_high:
+		result.x = at.x - (dx_low + dx_high) / 2.0
+	else:
+		result.x = clampf(focus.x, at.x - dx_high, at.x - dx_low)
+	return result
+
+
+## How far south of the view's middle (metres) a point `height` over it shows at `share` of the screen's
+## half height up from the middle (- down), `reach` from the camera.
+static func _south_at(share: float, height: float, reach: float, pitch: float, half_tan: float) -> float:
+	var up := share * half_tan
+	return (up * (reach - height * sin(pitch)) - height * cos(pitch)) / (up * cos(pitch) - sin(pitch))
+
+
 ## Jumps straight to where it's going, with no pan (after a teleport).
 func snap() -> void:
 	if target == null:
@@ -127,6 +181,10 @@ func _process(delta: float) -> void:
 	_lean_now = _lean_now.lerp(lean_offset, view_blend)
 	_zoom_now = lerpf(_zoom_now, zoom, view_blend)
 	_follow_position = _follow_position.lerp(_goal_position(), 1.0 - exp(-follow_speed * delta))
+	if keep_area.is_valid():  # The follow trails behind: the target still never leaves the kept area.
+		var reach := global_basis.z * distance * _zoom_now + Vector3.UP * focus_height
+		var at := target.get_global_transform_interpolated().origin
+		_follow_position = keep_in_view(at, _follow_position - reach, _zoom_now, keep_area.call()) + reach
 	var offset := Vector3.ZERO
 	if _shake > 0.0:
 		var strength := _shake * _shake * shake_distance
@@ -148,11 +206,13 @@ func _ears_position() -> Vector3:
 
 
 ## Where the camera heads: over the target leaned toward the aim and kept in bounds (view_bounds), then
-## the scope's lead, pulled out by the zoom.
+## the scope's lead, the target kept on screen (keep_area), pulled out by the zoom.
 func _goal_position() -> Vector3:
 	var at := target.get_global_transform_interpolated().origin
 	var followed := at + _lean_now
 	if view_bounds.is_valid():
 		followed = view_bounds.call(at, followed, self, _zoom_now)
-	var focus := followed + Vector3.UP * focus_height + _offset_now
-	return focus + global_basis.z * distance * _zoom_now
+	var focus := followed + _offset_now
+	if keep_area.is_valid():
+		focus = keep_in_view(at, focus, _zoom_now, keep_area.call())
+	return focus + Vector3.UP * focus_height + global_basis.z * distance * _zoom_now

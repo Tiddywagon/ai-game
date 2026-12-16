@@ -1,0 +1,12 @@
+{
+  "_comment": "A toxic puddle (DESIGN.md §5.2 Props and hazards; read by RoomProps and FloorHazard, checked when the items load). Its id is the file's name; a template places it with a Hazard_toxic marker. See room_props.json's _comment for every field.",
+  "name": "Toxic puddle",
+  "look": "puddle",
+  "shape": "disc",
+  "size": 2.7,
+  "from_floor": 5,
+  "weight": 1.0,
+  "themes": {"lab_zero": 2.5, "pinewood": 1.5, "bayside": 1.2},
+  "hit": {"status": "poison", "stacks": 1, "every": 0.5},
+  "sounds": {"loop": [{"wave": "sine", "pitch": 140, "end": 0.7, "length": 0.35, "noise": 0.2, "at": 0.0}, {"wave": "sine", "pitch": 210, "end": 0.6, "length": 0.25, "noise": 0.2, "at": 0.6}]}
+}

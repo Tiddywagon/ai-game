@@ -34,6 +34,8 @@ const BONUS_OFFSET := 1.4
 ## then the diagonals.
 const SPREAD_STEPS: Array[Vector3] = [Vector3.ZERO, Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1),
 	Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, -1)]
+## Metres an extra spawn spot keeps from the room's hazards (_add_spots()).
+const HAZARD_GAP := 0.6
 
 var level: FloorLevel
 var room: FloorRoom
@@ -170,7 +172,8 @@ func _warn(zones: Array[ScavZone]) -> void:
 ## mesh (so never in cover) at floor or deck height inside the room, beyond keep_away of you and at least
 ## "spread_gap" from its other spots and its teleporter pad, the farthest from the rest first, until there
 ## are enough or none is left. They join the room's enemy_points (an ambush's second wave uses them too)
-## and each zone's markers, so the markers don't stack on a template with one or two Enemy markers.
+## and each zone's markers, so the markers don't stack on a template with one or two Enemy markers. A spot
+## in (or within HAZARD_GAP of) one of the room's hazards is never used (DESIGN.md §5.2).
 func _add_spots(zones: Array[ScavZone], away: Vector3, keep_away: float) -> void:
 	var need := 0
 	for zone in zones:
@@ -193,7 +196,7 @@ func _add_spots(zones: Array[ScavZone], away: Vector3, keep_away: float) -> void
 			var spot := middle + step * offset
 			var on_mesh := NavigationServer3D.map_get_closest_point(map, spot)
 			if _flat(on_mesh - spot) <= 0.4 and on_mesh.y <= top and room.contains(on_mesh, 1.2) \
-					and (away == Vector3.INF or _flat(on_mesh - away) >= keep_away):
+					and (away == Vector3.INF or _flat(on_mesh - away) >= keep_away) and not room.in_hazard(on_mesh, HAZARD_GAP):
 				candidates.append(on_mesh)
 	var near: Array[Vector3] = room.enemy_points.duplicate()
 	if room.teleporter:

@@ -63,6 +63,9 @@ var challenge: FloorChallenge
 var fight: RoomFight
 ## Its teleporter pad (DESIGN.md §5.2), or null.
 var teleporter: Teleporter
+## Its destructible props and hazards (DESIGN.md §5.2; FloorBuilder._props()).
+var props: Array[BreakableProp] = []
+var hazards: Array[FloorHazard] = []
 ## The landmark it's named after (DESIGN.md §5.3), its PointOfInterest, and its name painted on the
 ## floor (under the lid in a Secret room); null for none.
 var poi: PointOfInterest
@@ -109,6 +112,14 @@ func contains(point: Vector3, margin := 0.0) -> bool:
 
 ## Its inside on the ground (x, z): the box round its cells, to their inner wall faces (an L, T or U's
 ## notch included).
+## True if `point` stands in one of its hazards, `margin` grown.
+func in_hazard(point: Vector3, margin := 0.0) -> bool:
+	for hazard in hazards:
+		if is_instance_valid(hazard) and hazard.covers(point, margin):
+			return true
+	return false
+
+
 func bounds() -> Rect2:
 	var result := Rect2()
 	for at: Vector2i in room.get("cells", []):

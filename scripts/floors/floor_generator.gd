@@ -27,6 +27,9 @@ extends RefCounted
 ## waves ("waves"); a container's loot is seeded by the builder from (seed, floor, room, marker).
 
 const ATTEMPTS := 24
+## The room types AI PMCs can start in (_place_enemies()): not Start, never Combat (they'd stand in its
+## fight without holding its doors: DESIGN.md §5.5), not the dead ends or the Boss room.
+const PMC_START_TYPES := ["loot", "supply", "extraction", "trader", "treasure", "challenge"]
 
 
 ## The floor `floor_number` of the run seeded `run_seed`, as `side` ("pmc" or "scav"). `wanted`: landmark
@@ -405,7 +408,8 @@ static func _pick_templates(plan: FloorPlan, rng: RandomNumberGenerator, pool: A
 
 
 ## The enemies (a Combat room's, a Loot room's few, the boss's guards; some are guards by guard_share)
-## and the rooms AI PMCs can start in (Combat rooms two or more doors from Start), from the spawns stream.
+## and the rooms AI PMCs can start in (PMC_START_TYPES two or more doors from Start: never a Combat room,
+## whose fight they'd stand in without holding its doors), from the spawns stream.
 static func _place_enemies(plan: FloorPlan) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([plan.run_seed, plan.floor_number, "spawns"])
@@ -421,7 +425,7 @@ static func _place_enemies(plan: FloorPlan) -> void:
 	if plan.boss >= 0:
 		var guards := PmcAi.pair(row.get("boss_guards"), [2, 3])
 		plan.rooms[plan.boss].guards = rng.randi_range(int(guards[0]), int(guards[1]))
-	var starts := plan.rooms.filter(func(room: Dictionary) -> bool: return room.type == "combat" and int(room.distance) >= 2)
+	var starts := plan.rooms.filter(func(room: Dictionary) -> bool: return room.type in PMC_START_TYPES and int(room.distance) >= 2)
 	_shuffle(starts, rng)
 	for i in mini(int(row.get("ai_pmcs", 0)), starts.size()):
 		starts[i].pmc_spawn = true

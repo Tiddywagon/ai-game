@@ -1,0 +1,12 @@
+{
+  "_comment": "A fire patch (DESIGN.md §5.2 Props and hazards; read by RoomProps and FloorHazard, checked when the items load). Its id is the file's name; a template places it with a Hazard_fire marker. See room_props.json's _comment for every field.",
+  "name": "Fire patch",
+  "look": "fire",
+  "shape": "disc",
+  "size": 2.4,
+  "from_floor": 4,
+  "weight": 1.0,
+  "themes": {"foundry": 2.5, "megamall": 0.6},
+  "hit": {"status": "burn", "stacks": 1, "every": 0.5},
+  "sounds": {"loop": [{"wave": "noise", "pitch": 220, "end": 0.8, "length": 1.2, "noise": 0.9, "at": 0.0}]}
+}

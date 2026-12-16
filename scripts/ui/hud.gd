@@ -96,6 +96,8 @@ const MESSAGE_ROW := -128.0
 const ROW_INSET := 24.0
 ## The play area's centre, a share of the screen each way, that no HUD text or panel covers.
 const CENTRE_ZONE := Rect2(1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
+## The gap the camera keeps between you and a fixed panel on a floor (safe_area()), as a share of the screen.
+const PANEL_GAP := 0.01
 ## The quest tracker's objective lines (its quest names are a size up).
 const TRACKER_FONT := 15
 ## Loot toasts over the ammo panel: how many at once and how long each stays (fading over its last second).
@@ -192,6 +194,7 @@ var _roll_ticks: RollTicks
 
 
 func _ready() -> void:
+	add_to_group("hud")  # Door finds it: a key label stays off the panels (panel_rects()).
 	_reticle.player = player
 	if player:
 		%Silhouette.health = player.health
@@ -879,6 +882,50 @@ func layout_parts() -> Dictionary:
 	if _minimap:
 		parts["Minimap"] = _minimap
 	return parts
+
+
+## The fixed panels showing (the body panel, the raid's or floor's panel, the bottom right panel, the
+## minimap, the Relic bar; DESIGN.md §13.9) as rects on screen, in the canvas's pixels (1920 x 1080 at
+## 16:9): what the camera keeps you clear of on a floor (safe_area()) and a door's key label stays off
+## (Door). The toasts and prompts come and go: not these.
+func panel_rects() -> Array[Rect2]:
+	var result: Array[Rect2] = []
+	for control: Control in [_bottom_left, %TopRight, %BottomRight, _minimap, _relic_view]:
+		if control and control.is_visible_in_tree() and control.size.x > 0.0 and control.size.y > 0.0:
+			var xform := control.get_global_transform_with_canvas()
+			result.append(Rect2(xform.origin, control.size * xform.get_scale()))
+	return result
+
+
+## Where the camera keeps you on a floor (DESIGN.md §13.6, §13.9), as shares of the screen (0-1 from its
+## top left): `keep` of its half width and height round the middle, cut clear of each fixed panel
+## (panel_rects(), PANEL_GAP of the screen from it) from whichever side loses the least of it.
+func safe_area(keep: float) -> Rect2:
+	var screen := get_viewport().get_visible_rect()
+	var panels: Array[Rect2] = []
+	for rect in panel_rects():
+		panels.append(Rect2((rect.position - screen.position) / screen.size, rect.size / screen.size))
+	return cut_clear(Rect2(Vector2.ONE * (0.5 - keep / 2.0), Vector2.ONE * keep), panels)
+
+
+## `area` with each of `panels` (all in shares of the screen) cut off it, PANEL_GAP clear, from the side
+## that leaves the most of it, never cutting the screen's middle out.
+static func cut_clear(area: Rect2, panels: Array[Rect2]) -> Rect2:
+	var middle := Vector2(0.5, 0.5)
+	for panel in panels:
+		var grown := panel.grow(PANEL_GAP)
+		if not grown.intersects(area):
+			continue
+		var best := Rect2()
+		for cut: Rect2 in [Rect2(Vector2(grown.end.x, area.position.y), Vector2(area.end.x - grown.end.x, area.size.y)),
+				Rect2(area.position, Vector2(grown.position.x - area.position.x, area.size.y)),
+				Rect2(Vector2(area.position.x, grown.end.y), Vector2(area.size.x, area.end.y - grown.end.y)),
+				Rect2(area.position, Vector2(area.size.x, grown.position.y - area.position.y))]:
+			if cut.size.x > 0.0 and cut.size.y > 0.0 and cut.has_point(middle) and cut.get_area() > best.get_area():
+				best = cut
+		if best.get_area() > 0.0:
+			area = best
+	return area
 
 
 ## On a generated floor (DESIGN.md §13.9): `map` (FloorMap, sized) docks in the top right corner, and the

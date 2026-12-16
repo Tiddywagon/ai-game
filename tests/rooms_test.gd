@@ -337,6 +337,7 @@ func _levels_and_camera() -> void:
 		high_bot.queue_free()
 		low_bot.queue_free()
 	await _camera(level, big)
+	await _on_screen(level, big)
 	await _free_level(level)
 
 
@@ -408,8 +409,9 @@ func _camera(level: Node3D, big: Node3D) -> void:
 	camera.lean_offset = Vector3.ZERO
 	camera.focus_offset = Vector3(6.0, 0.0, 0.0)
 	camera.snap()
-	var expected: Vector3 = level.clamp_view(at, at, camera, camera.zoom) + Vector3.UP * camera.focus_height + camera.focus_offset + camera.global_basis.z * camera.distance * camera.zoom
-	check(camera.global_position.distance_to(expected) < 0.05, "a scope's lead is added after the room's clamp (%.2f m off)" % camera.global_position.distance_to(expected))
+	var led: Vector3 = level.clamp_view(at, at, camera, camera.zoom) + camera.focus_offset
+	var expected: Vector3 = camera.keep_in_view(at, led, camera.zoom, level.keep_area()) + Vector3.UP * camera.focus_height + camera.global_basis.z * camera.distance * camera.zoom
+	check(camera.global_position.distance_to(expected) < 0.05, "a scope's lead is added after the room's clamp, then you're kept on screen (%.2f m off)" % camera.global_position.distance_to(expected))
 	camera.focus_offset = Vector3.ZERO
 	player.set_physics_process(true)
 	# Down a corridor: a pan from one room's view to the other's, never a jump.
@@ -442,6 +444,99 @@ func _camera(level: Node3D, big: Node3D) -> void:
 	check(biggest < 1.0, "walking the corridor in 0.25 m steps from room %d to room %d the view pans: it never moves more than %.2f m a step" % [a.id(), b.id(), biggest])
 	check(views[0].distance_to(level.clamp_view(steps[0], steps[0], camera)) < 0.001 and level.room_at(steps[0]) == a and level.room_at(steps[-1]) == b,
 		"it starts in room %d's view and ends in room %d's" % [a.id(), b.id()])
+
+
+## You stay on screen clear of the HUD (DESIGN.md §13.6, §13.9; E22c): walked into each corner of a big
+## room at 16:9, 16:10 and 21:9 and HUD scale 75-150%, and there with a scope pulled out (zoom 1.7) leading
+## the view each diagonal way (the most a lead goes: Player MAX_LEAD_SCREEN_SHARE), the player's feet,
+## sides and head project inside keep_on_screen and off every fixed panel (Hud.panel_rects()).
+func _on_screen(level: Node3D, big: Node3D) -> void:
+	section("On screen, clear of the HUD (camera.json rooms keep_on_screen)")
+	var camera: Camera3D = level.get_node("Camera3D")
+	var player: Node3D = level.get_node("Player")
+	var hud: Node = level.get_node("HUD")
+	var settings := root.get_node("Settings")
+	var keep: float = camera_config.number("rooms", "keep_on_screen", 0.6)
+	var size_before := root.size
+	var scale_before: float = settings.get_value("interface", "hud_scale")
+	var box: Rect2 = big.bounds()
+	var centre := Vector3(box.get_center().x, 0.0, box.get_center().y)
+	var corners: Array[Vector3] = []
+	for corner: Vector2 in [box.position, Vector2(box.end.x, box.position.y), Vector2(box.position.x, box.end.y), box.end]:
+		corners.append(Vector3(corner.x + signf(box.get_center().x - corner.x) * 0.5, 0.0, corner.y + signf(box.get_center().y - corner.y) * 0.5))
+	player.set_physics_process(false)
+	camera.lean_offset = Vector3.ZERO
+	for window: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720), Vector2i(1680, 1050), Vector2i(2560, 1080)]:
+		root.size = window
+		for hud_scale: float in [0.75, 1.0, 1.5]:
+			settings.values.interface.hud_scale = hud_scale
+			settings.applied.emit()
+			await frames(3)
+			var key := "%dx%d at %d%%" % [window.x, window.y, roundi(hud_scale * 100.0)]
+			var misses: Array[String] = []
+			camera.zoom = 1.0
+			camera.focus_offset = Vector3.ZERO
+			for corner in corners:  # Walked there at a run (6 m/s), every frame checked.
+				_stand(player, centre)
+				await physics_frame
+				camera.snap()
+				var steps := ceili(centre.distance_to(corner) / 0.2)
+				for i in steps + 10:  # 0.2 m every two frames; checked once the camera has seen the body settled.
+					_stand(player, centre.lerp(corner, minf(1.0, float(i + 1) / steps)))
+					await physics_frame
+					await process_frame
+					await process_frame
+					var miss := _off_area(camera, player, hud, keep)
+					if miss != "":
+						misses.append("walking to %s: %s" % [_flat_text(corner), miss])
+						break
+			camera.zoom = 1.7
+			var half: Vector2 = camera.ground_half_extents(1.7) * 0.55
+			for corner in corners:  # A scope's lead, each diagonal way.
+				_stand(player, corner)
+				await physics_frame
+				for lead: Vector3 in [Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
+					camera.focus_offset = lead
+					camera.snap()
+					await process_frame
+					var miss := _off_area(camera, player, hud, keep)
+					if miss != "":
+						misses.append("scoped at %s leading %s: %s" % [_flat_text(corner), _flat_text(lead), miss])
+			check(misses.is_empty(), "%s: in each corner of the room, walking there and scoped, you show inside %.0f%% of the screen and off the HUD's panels%s"
+				% [key, keep * 100.0, "" if misses.is_empty() else ": " + "; ".join(misses.slice(0, 3))])
+	camera.zoom = 1.0
+	camera.focus_offset = Vector3.ZERO
+	root.size = size_before
+	settings.values.interface.hud_scale = scale_before
+	settings.applied.emit()
+	player.set_physics_process(true)
+	await frames(2)
+
+
+## Puts the player at `at` for the camera (its physics off: the spot may be in cover).
+func _stand(player: Node3D, at: Vector3) -> void:
+	player.global_position = at
+	player.reset_physics_interpolation()
+
+
+## Where the player's body shows off the kept area (inside `keep` of the screen and off the HUD's
+## panels), or "".
+func _off_area(camera: Camera3D, player: Node3D, hud: Node, keep: float) -> String:
+	var screen: Vector2 = root.get_visible_rect().size
+	var inner := Rect2(screen * (0.5 - keep / 2.0), screen * keep).grow(2.0)
+	var feet: Vector3 = player.get_global_transform_interpolated().origin  # Where it's drawn.
+	for point: Vector3 in [feet + Vector3(-0.4, 0, 0), feet + Vector3(0.4, 0, 0), feet + Vector3(0, 0, 0.4), feet + Vector3.UP * 1.8 + Vector3(0, 0, -0.4)]:
+		var on_screen: Vector2 = camera.unproject_position(point)
+		if not inner.has_point(on_screen):
+			return "%s outside the middle %.0f%% (%s)" % [_flat_text(point), keep * 100.0, on_screen.round()]
+		for panel: Rect2 in hud.panel_rects():
+			if panel.has_point(on_screen):
+				return "%s under a panel %s (%s)" % [_flat_text(point), panel, on_screen.round()]
+	return ""
+
+
+func _flat_text(at: Vector3) -> String:
+	return "(%.1f, %.1f)" % [at.x, at.z]
 
 
 ## The practice yard (a fixed map): the camera follows freely, no lean.

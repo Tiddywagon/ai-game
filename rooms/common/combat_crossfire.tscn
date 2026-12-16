@@ -51,3 +51,12 @@ position = Vector3(3.2, 0, 3.6)
 
 [node name="Light1" type="Marker3D" parent="."]
 position = Vector3(0, 0, 0)
+
+[node name="Barrel1" type="Marker3D" parent="."]
+position = Vector3(-4.2, 0, 4.2)
+
+[node name="Barrel2" type="Marker3D" parent="."]
+position = Vector3(4.2, 0, -4.2)
+
+[node name="JunkCrate1" type="Marker3D" parent="."]
+position = Vector3(-4.2, 0, -4.2)

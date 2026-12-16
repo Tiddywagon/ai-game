@@ -487,8 +487,7 @@ func _built() -> void:
 		check(door.key_id == str(plan.tier.key) and door.show_key, "its door needs the tier's key (%s) and shows it" % door.key_id)
 		door._viewer = level.get_node("Player")
 		check("Locked: needs the" in door.interact_text(), "walking up to it says which key: \"%s\"" % door.interact_text())
-		var label: Node = door.find_child("*", false, false)
-		var shows := door.get_children().any(func(child: Node) -> bool: return child is Label3D and "NEEDS" in child.text)
+		var shows := door.get_children().any(func(child: Node) -> bool: return child is Label and "NEEDS" in child.text)
 		check(shows, "a label over the doorway names the key")
 	# The combat lock.
 	var combat: Array = level.rooms.filter(func(room: Node) -> bool: return room.type() == "combat" and not room.enemies_alive().is_empty())

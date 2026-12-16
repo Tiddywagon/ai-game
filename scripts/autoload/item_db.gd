@@ -74,6 +74,8 @@ func _ready() -> void:
 		push_warning("LootRooms: " + problem)
 	for problem in CombatRooms.problems() + WaveTable.problems() + RoomRewards.problems():
 		push_warning("CombatRooms: " + problem)
+	for problem in RoomProps.problems():
+		push_warning("RoomProps: " + problem)
 
 
 ## Returns the definition for `id`, or null (with a warning) if no item has that id.

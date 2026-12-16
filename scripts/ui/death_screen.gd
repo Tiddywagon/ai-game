@@ -90,6 +90,9 @@ static func describe(cause: Dictionary) -> Array[String]:
 			var weapon := " (%s)" % cause.weapon if cause.get("weapon", "") != "" else ""
 			var headline: String = {"burn": "Burned to death", "poison": "Poisoned", "shock": "Electrocuted"}.get(status, "Killed by %s" % StatusEffects.title(status).to_lower())
 			return [headline + by, "%s%s  ·  %d damage, the last of your %s." % [StatusEffects.title(status), weapon, roundi(float(cause.get("damage", 0.0))), fatal]]
+		"hazard":
+			# A floor's hazard (DESIGN.md §5.2): a spike trap's spikes.
+			return ["Killed by a %s" % str(cause.get("weapon", "hazard")).to_lower(), "%d damage to the %s" % [roundi(float(cause.get("damage", 0.0))), _part_name(cause.part)]]
 		"exhaustion":
 			return ["Died of exhaustion", "No energy left: Exhaustion wore every part of you down until your %s gave out." % fatal]
 		"dehydration":

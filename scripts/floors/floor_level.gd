@@ -124,6 +124,7 @@ func _ready() -> void:
 	var camera := get_node_or_null("Camera3D") as TopDownCamera
 	if camera:  # The view stays in your room (DESIGN.md §15).
 		camera.view_bounds = clamp_view
+		camera.keep_area = keep_area
 		camera.snap()
 	if _player:  # Relics (DESIGN.md §6.10): Crown of the Deep counts the floors down, the Compass shows the floor.
 		if is_run():
@@ -195,8 +196,9 @@ func walkway_at(point: Vector3) -> Dictionary:
 ## toward your aim) moved so `camera`'s view round it at `zoom_factor` shows no more than camera.json rooms
 ## past_walls beyond the walls of the room you stand in (`at`), a room smaller than the view centred on
 ## screen (room_view()). In a doorway or corridor it's part way from one room's view to the other's by how
-## far along you are (walkway_at()): a pan, never a snap. You always stay inside keep_on_screen of the
-## screen's half width and height from its middle. Anywhere else it follows freely.
+## far along you are (walkway_at()): a pan, never a snap. You always stay inside keep_area(): keep_on_screen
+## of the screen's half width and height from its middle, clear of the HUD's panels, worked out on screen
+## (TopDownCamera.keep_in_view()). Anywhere else it follows freely.
 func clamp_view(at: Vector3, wanted: Vector3, camera: TopDownCamera, zoom_factor := 1.0) -> Vector3:
 	var result := wanted
 	var room := room_at(at)
@@ -209,10 +211,18 @@ func clamp_view(at: Vector3, wanted: Vector3, camera: TopDownCamera, zoom_factor
 		var from := room_view(rooms[int(way.link.rooms[0])], wanted, camera, zoom_factor)
 		var to := room_view(rooms[int(way.link.rooms[1])], wanted, camera, zoom_factor)
 		result = from.lerp(to, smoothstep(0.0, 1.0, float(way.t)))
-	var keep := camera.ground_view(zoom_factor, CameraConfig.number("rooms", "keep_on_screen", 0.6))
-	result.x = clampf(result.x, at.x - keep.end.x, at.x - keep.position.x)
-	result.z = clampf(result.z, at.z - keep.end.y, at.z - keep.position.y)
-	return result
+	return camera.keep_in_view(at, result, zoom_factor, keep_area())
+
+
+## Where the camera keeps you on screen (TopDownCamera.keep_area, DESIGN.md §13.6): camera.json rooms
+## keep_on_screen of the screen's half width and height round its middle, clear of the HUD's fixed
+## panels (Hud.safe_area()), as shares of the screen (0-1 from its top left).
+func keep_area() -> Rect2:
+	var keep := CameraConfig.number("rooms", "keep_on_screen", 0.6)
+	var hud := get_node_or_null("HUD")
+	if hud and hud.has_method("safe_area"):
+		return hud.safe_area(keep)
+	return Rect2(Vector2.ONE * (0.5 - keep / 2.0), Vector2.ONE * keep)
 
 
 ## `wanted` moved so `camera`'s view round it shows no more than camera.json rooms past_walls beyond

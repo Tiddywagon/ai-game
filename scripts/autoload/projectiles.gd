@@ -587,6 +587,18 @@ func _advance(shot: Round, space: PhysicsDirectSpaceState3D, delta: float) -> bo
 		if hit.is_empty():
 			break
 		var collider: Object = hit.collider
+		if collider.has_meta(BreakableProp.META):  # A floor's barrel or crate (its hit column or its body).
+			var prop := collider.get_meta(BreakableProp.META) as BreakableProp
+			var stops := _strike_prop(shot, prop, hit)
+			if not stops:
+				from = hit.position
+				continue
+			shot.travelled += start.distance_to(hit.position)
+			shot.position = hit.position
+			if not shot.fx.is_empty() and _off_wall(shot, hit):
+				return true
+			_finish(shot)
+			return false
 		if collider is Area3D:
 			var target := (collider as Node).get_parent() as Actor
 			if target == null or target.is_dead or target in shot.struck or target.body_part_at(hit.position, shot.position) < 0:
@@ -652,6 +664,24 @@ func _advance(shot: Round, space: PhysicsDirectSpaceState3D, delta: float) -> bo
 		return false  # Caught.
 	if shot.travelled >= shot.reach - 0.0001:
 		_finish(shot)
+		return false
+	return true
+
+
+## `shot` strikes `prop` (a floor's barrel or crate, BreakableProp) at `hit`: its damage to it, the
+## impact, and true if the round stops there (metal); wood lets it on through weaker by the wood rules
+## (and it won't strike the same prop twice).
+func _strike_prop(shot: Round, prop: BreakableProp, hit: Dictionary) -> bool:
+	if is_instance_valid(prop):
+		shot.exclude.append_array(prop.rids())
+		if not prop.is_gone:
+			prop.take_damage(shot.damage, shot.shooter if is_instance_valid(shot.shooter) else null)
+	var material := prop.cover_material() if is_instance_valid(prop) else CoverBox.CoverMaterial.WOOD
+	_impact(hit.position, hit.normal, ImpactEffects.kind_for(material))
+	if material == CoverBox.CoverMaterial.WOOD and shot.penetration >= config.wood_min_penetration:
+		shot.damage *= minf(config.wood_damage_kept * shot.energy, 1.0)
+		shot.penetration -= config.wood_penetration_loss
+		shot.passed_through += 1
 		return false
 	return true
 
@@ -815,7 +845,9 @@ func _orbit(shot: Round, space: PhysicsDirectSpaceState3D, delta: float) -> bool
 	_query.collision_mask = Actor.HITBOX_MASK
 	var hit := space.intersect_ray(_query)
 	_query.collision_mask = Actor.WORLD_MASK | Actor.HITBOX_MASK
-	if not hit.is_empty():
+	if not hit.is_empty() and (hit.collider as Object).has_meta(BreakableProp.META):
+		_strike_prop(shot, hit.collider.get_meta(BreakableProp.META) as BreakableProp, hit)  # An orbit cuts through.
+	elif not hit.is_empty():
 		var target := (hit.collider as Node).get_parent() as Actor
 		if target and not target.is_dead and not target.is_dodging() and not target in shot.struck:
 			_hit_actor(shot, target, hit)
@@ -1007,6 +1039,7 @@ func _explode(shot: Round, at: Vector3) -> void:
 	var damage := PmcAi.number(blast, "damage", 0.0)
 	var edge := EffectModules.number("explode_edge", 0.35)
 	SecretWall.blast(get_tree(), at, radius, damage)
+	BreakableProp.blast_props(get_tree(), at, radius, damage, shot.shooter if is_instance_valid(shot.shooter) else null)
 	var space := get_world_3d().direct_space_state
 	var weapon_name: String = shot.shooter.weapon.display_name() if is_instance_valid(shot.shooter) else ""
 	for node in get_tree().get_nodes_in_group("actors"):
@@ -1102,6 +1135,11 @@ func _ray(shot: Round, from: Vector3, to: Vector3, bodies: Array[Actor]) -> Vect
 		if hit.is_empty():
 			return to
 		var collider: Object = hit.collider
+		if collider.has_meta(BreakableProp.META):
+			if not _strike_prop(shot, collider.get_meta(BreakableProp.META) as BreakableProp, hit):
+				from = hit.position
+				continue
+			return hit.position
 		if collider is Area3D:
 			var target := (collider as Node).get_parent() as Actor
 			shot.exclude.append(hit.rid)

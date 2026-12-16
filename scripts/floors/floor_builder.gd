@@ -49,6 +49,9 @@ var special_ammo: Array[SpecialAmmoPickup] = []
 var center_chests: Array[CenterChest] = []
 ## The rooms' teleporter pads (DESIGN.md §5.2; FloorLevel activates them).
 var teleporters: Array[Teleporter] = []
+## The floor's destructible props and hazards (DESIGN.md §5.2; _props()).
+var props: Array[BreakableProp] = []
+var hazards: Array[FloorHazard] = []
 var build_usec := 0
 
 var _look := {}
@@ -242,13 +245,26 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 	var count := {}
 	var has_light := false
 	var marked: Array[Vector3] = []
+	var marks: Array[Dictionary] = []  # Every marker but the lights, props and hazards: {"kind", "at"} (_props()).
+	var prop_marks: Array[Dictionary] = []
+	var flip_marks: Array[Dictionary] = []
+	var flips_before := flip_spots.size()
+	var prop_markers := RoomProps.prop_markers()
 	for marker in scene.find_children("*", "Marker3D", true, false):
 		var kind := RoomTemplate.marker_kind(str(marker.name))
 		var xform: Transform3D = scene.transform * (marker as Node3D).transform
+		if kind == RoomProps.HAZARD_MARKER or kind in prop_markers:  # Placed with the room's roll (_props()).
+			prop_marks.append({"kind": kind, "name": str(marker.name), "at": xform.origin})
+			continue
 		var index := int(count.get(kind, 0))
 		count[kind] = index + 1
 		if not kind in ["Light", "Enemy"]:
 			marked.append(xform.origin)
+		if kind != "Light":
+			marks.append({"kind": kind, "at": xform.origin})
+		if kind in ["FlipTable", "FlipCrate"]:
+			flip_marks.append({"kind": "table" if kind == "FlipTable" else "crate", "name": str(marker.name), "at": [xform.origin.x, xform.origin.z],
+				"yaw": rad_to_deg(xform.basis.get_euler().y)})
 		match kind:
 			"Teleporter":
 				if bool(room.get("teleporter", false)) and node.teleporter == null:
@@ -280,7 +296,8 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 			"FlipTable", "FlipCrate":  # The theme's chance and kinds (flip_cover.json themes).
 				var flip := FlipCover.floor_kind(plan.theme, "table" if kind == "FlipTable" else "crate", seed_of(["flip", room.id, str(marker.name)]))
 				if flip != "":
-					flip_spots.append({"kind": flip, "at": [xform.origin.x, xform.origin.z], "yaw": rad_to_deg(xform.basis.get_euler().y)})
+					flip_spots.append({"kind": flip, "at": [xform.origin.x, xform.origin.z], "yaw": rad_to_deg(xform.basis.get_euler().y),
+						"marker": "table" if kind == "FlipTable" else "crate"})
 			"Supply", "Chest":
 				if _loot_spot(room, node, str(marker.name), index, xform):
 					_spot(node, kind, xform.origin)
@@ -345,12 +362,22 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 			node.zones.append(_zone(room, "Scavs", SCAV_PROFILE, int(room.enemies), enemy_points))
 		if int(room.guards) > 0 and type != "boss":
 			node.zones.append(_zone(room, "Guards", GUARD_PROFILE, int(room.guards), enemy_points))
-	if room.pmc_spawn:
+	if room.pmc_spawn:  # On a cell's clear cross away from what the room put down (not on its chest or pad).
+		var avoid := marked.duplicate()
+		if node.teleporter:
+			avoid.append(node.teleporter.position)
 		var start := SpawnPoint.new()
 		start.name = "PmcStart%d" % room.id
 		start.side = "PMC"
-		start.position = enemy_points[0]
+		start.position = _clear_spot(room, avoid)
 		_content.add_child(start)
+		marks.append({"kind": "Spawn", "at": start.position})
+	if node.teleporter:
+		marks.append({"kind": "Teleporter", "at": node.teleporter.position})
+	var space := _room_space(room, scene, marks)
+	_owed_flip(room, node, flip_marks, flips_before, space)
+	if RoomProps.enabled:
+		_props(room, node, space, prop_marks)
 
 
 ## Room `room`'s teleporter pad at `at` (DESIGN.md §5.2).
@@ -382,6 +409,301 @@ func _clear_spot(room: Dictionary, marked: Array[Vector3]) -> Vector3:
 				best_gap = gap
 				best = spot
 	return best
+
+
+# --- Props, hazards and the flippable cover a room is owed (DESIGN.md §5.2, §13.3.1; plan E22c) ---------
+
+## Markers whose things are bigger than a point: metres more a prop or hazard keeps from them.
+const MARK_REACH := {"Extract": 1.7, "BossExtract": 1.7, "Stairs": 1.8, "Trader": 1.0, "Boss": 1.4, "Plate": 1.2,
+	"Teleporter": 1.3, "Pedestal": 0.9, "Chest": 0.6, "Supply": 0.6, "Container": 0.6, "PowerSwitch": 0.5}
+
+
+## What's in room `room` that its props, hazards and owed flippable cover keep clear of (RoomProps clear):
+## {"blocked": [Rect2: cover, decks, ramps, a theme prop's box, grown by clear "cover"], "marks": [{"at":
+## Vector2, "reach"}: every marker, the PMC start and the pad], "diagonals": [Vector2: the extra spawn
+## spots on each cell's diagonals], "placed": [Rect2: its flippable cover, then the props placed],
+## "hazards": [Rect2]}.
+func _room_space(room: Dictionary, scene: RoomTemplate, marks: Array[Dictionary]) -> Dictionary:
+	var blocked: Array[Rect2] = []
+	var cover := RoomProps.clear("cover", 0.45)
+	for box: CoverBox in scene.find_children("*", "CoverBox", true, false):
+		blocked.append(_flat_box(scene.transform * box.transform, box.size).grow(cover))
+	for node in scene.find_children("*", "RaisedPlatform", true, false) + scene.find_children("*", "PlatformRamp", true, false):
+		var rect: Rect2 = node.footprint()
+		blocked.append(Rect2(rect.position + Vector2(scene.position.x, scene.position.z), rect.size).grow(cover))
+	var theme_reach := 0.0
+	for entry: Variant in _look.get("props", []):
+		var size: Array = PmcAi.dict(entry).get("size", [1, 1, 1])
+		theme_reach = maxf(theme_reach, maxf(float(size[0]), float(size[2])) / 2.0)
+	var points: Array[Dictionary] = []
+	for mark in marks:
+		var kind := str(mark.kind)
+		var at: Vector3 = mark.at
+		if kind in ["FlipTable", "FlipCrate"]:
+			continue  # Its cover's own box (below).
+		if kind == "Prop":
+			blocked.append(Rect2(Vector2(at.x, at.z) - Vector2.ONE * theme_reach, Vector2.ONE * theme_reach * 2.0).grow(cover))
+			continue
+		points.append({"at": Vector2(at.x, at.z), "reach": float(MARK_REACH.get(kind, 0.0))})
+	var placed: Array[Rect2] = []
+	for spot: Dictionary in flip_spots:
+		var at: Array = spot.at
+		if (room.cells as Array).has(Vector2i(roundi(float(at[0]) / plan.cell), roundi(float(at[1]) / plan.cell))):
+			placed.append(_flip_rect(spot))
+	var diagonals: Array[Vector2] = []
+	var spread := PmcAi.number(CombatRooms.markers(), "spread", 2.6)
+	for at: Vector2i in room.cells:
+		var middle := plan.cell_centre(at)
+		for corner: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+			diagonals.append(Vector2(middle.x, middle.z) + corner * spread)
+	return {"blocked": blocked, "marks": points, "diagonals": diagonals, "placed": placed, "hazards": [] as Array[Rect2]}
+
+
+## The flat box (XZ) a box of `size` at `xform` covers.
+static func _flat_box(xform: Transform3D, size: Vector3) -> Rect2:
+	var rect := Rect2(Vector2(xform.origin.x, xform.origin.z), Vector2.ZERO)
+	for corner: Vector3 in [Vector3(1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(-1, 0, -1)]:
+		var at := xform * (corner * size / 2.0)
+		rect = rect.expand(Vector2(at.x, at.z))
+	return rect
+
+
+## The flat box a flippable cover spot ({"kind", "at", "yaw"}) stands on, upright.
+static func _flip_rect(spot: Dictionary) -> Rect2:
+	var size: Array = FlipCover.kind_entry(str(spot.kind)).get("upright", [1.6, 0.78, 0.9])
+	var at: Array = spot.at
+	return _flat_box(Transform3D(Basis(Vector3.UP, deg_to_rad(float(spot.get("yaw", 0.0)))), Vector3(float(at[0]), 0.0, float(at[1]))),
+		Vector3(float(size[0]), 0.0, float(size[2])))
+
+
+## True if a footprint `rect` in room `room` is free for a `what` ("prop", "hazard" or "cover"): off each
+## cell's clear cross and inside its walls, clear of `space`'s cover, markers, diagonal spawn spots (not a
+## hazard: RoomFight never uses a spot in one), props placed and hazards.
+func _free(room: Dictionary, rect: Rect2, what: String, space: Dictionary) -> bool:
+	var cross := RoomProps.clear("cross", 1.5)
+	var inside := _half_in - _thick / 2.0 - RoomProps.clear("wall", 0.25)
+	var centre := rect.get_center()
+	var cell := Vector2i(roundi(centre.x / plan.cell), roundi(centre.y / plan.cell))
+	if not (room.cells as Array).has(cell):
+		return false
+	var offset := centre - Vector2(cell) * plan.cell
+	var half := rect.size / 2.0
+	if absf(offset.x) - half.x < cross or absf(offset.y) - half.y < cross or absf(offset.x) + half.x > inside or absf(offset.y) + half.y > inside:
+		return false
+	for box: Rect2 in space.blocked:
+		if box.intersects(rect):
+			return false
+	var keep := RoomProps.clear("hazard_marker", 0.7) if what == "hazard" else RoomProps.clear("marker", 1.3)
+	for mark: Dictionary in space.marks:
+		if _gap(rect, mark.at) < keep + float(mark.reach):
+			return false
+	if what != "hazard":
+		for spot: Vector2 in space.diagonals:
+			if _gap(rect, spot) < RoomProps.clear("spread", 1.3):
+				return false
+	var between := RoomProps.clear("hazard_gap", 0.5) if what == "hazard" else RoomProps.clear("between", 0.25)
+	for other: Rect2 in space.placed:
+		if other.grow(between).intersects(rect):
+			return false
+	for other: Rect2 in space.hazards:
+		if other.grow(RoomProps.clear("hazard_gap", 0.5)).intersects(rect):
+			return false
+	return true
+
+
+## How far `point` is from `rect` (0 inside it).
+static func _gap(rect: Rect2, point: Vector2) -> float:
+	return Vector2(maxf(maxf(rect.position.x - point.x, point.x - rect.end.x), 0.0), maxf(maxf(rect.position.y - point.y, point.y - rect.end.y), 0.0)).length()
+
+
+## The prop spots of room `room` (RoomProps spots: each cell's quadrants), in a seeded order.
+func _prop_spots(room: Dictionary, rng: RandomNumberGenerator) -> Array[Vector2]:
+	var offsets: Array = RoomProps.config().get("spots", [1.95, 3.05, 4.15])
+	var result: Array[Vector2] = []
+	for at: Vector2i in room.cells:
+		var middle := Vector2(at) * plan.cell
+		for x: Variant in offsets:
+			for z: Variant in offsets:
+				for corner: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+					result.append(middle + corner * Vector2(float(x), float(z)))
+	_shuffle_spots(result, rng)
+	return result
+
+
+func _shuffle_spots(spots: Array[Vector2], rng: RandomNumberGenerator) -> void:
+	for i in range(spots.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var swap := spots[i]
+		spots[i] = spots[j]
+		spots[j] = swap
+
+
+## The flippable cover room `room` is owed (flip_cover.json rooms: at least one, but in the types it
+## leaves out; DESIGN.md §13.3.1). First the room's own spots (added since `flips_before`) are made to fit:
+## a rolled kind that won't (a table where only a crate goes) becomes its marker's kind, or goes. With
+## none left, the first of its FlipTable / FlipCrate spots (`flip_marks`) that a kind fits gets one
+## whatever the theme's chance; with none, a free spot of the room (_free()) gets the theme's kind, or
+## another that fits.
+func _owed_flip(room: Dictionary, node: FloorRoom, flip_marks: Array[Dictionary], flips_before: int, space: Dictionary) -> void:
+	var mine := flip_spots.slice(flips_before)
+	for spot: Dictionary in mine:
+		if not _flip_fits(node, spot, space):
+			spot.kind = str(spot.get("marker", spot.kind))
+			if not _flip_fits(node, spot, space):
+				flip_spots.erase(spot)
+				(space.placed as Array[Rect2]).erase(_flip_rect(spot))
+	if flip_spots.size() > flips_before or FlipCover.room_minimum(str(room.type)) <= 0:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_of(["flip_owed", room.id])
+	var rolled := FlipCover.floor_kind(plan.theme, "crate", rng.randi(), true)
+	var kinds: Array[String] = [rolled]
+	for kind in FlipCover.KINDS:
+		if not kind in kinds:
+			kinds.append(kind)
+	var spot := {}
+	for mark in flip_marks:
+		for kind in [FlipCover.floor_kind(plan.theme, str(mark.kind), seed_of(["flip", room.id, str(mark.name)]), true), str(mark.kind)]:
+			var candidate := {"kind": kind, "at": mark.at, "yaw": mark.yaw}
+			if spot.is_empty() and _flip_fits(node, candidate, space):
+				spot = candidate
+	if spot.is_empty():
+		var spots := _prop_spots(room, rng)
+		for kind in kinds:
+			for at in spots:
+				for yaw: float in [0.0, 90.0]:
+					var candidate := {"kind": kind, "at": [at.x, at.y], "yaw": yaw}
+					if spot.is_empty() and _free(room, _flip_rect(candidate), "cover", space):
+						spot = candidate
+			if not spot.is_empty():
+				break
+	if spot.is_empty():
+		push_warning("Floor %d room %d (%s): no free spot for its flippable cover" % [plan.floor_number, room.id, room.template_name])
+		return
+	flip_spots.append(spot)
+	(space.placed as Array[Rect2]).append(_flip_rect(spot))
+
+
+## True if flippable cover `spot` stands inside room `node`'s walls, clear of its cover, decks and ramps.
+func _flip_fits(node: FloorRoom, spot: Dictionary, space: Dictionary) -> bool:
+	var rect := _flip_rect(spot)
+	for corner: Vector2 in [rect.position, rect.end, Vector2(rect.position.x, rect.end.y), Vector2(rect.end.x, rect.position.y)]:
+		if not node.contains(Vector3(corner.x, 0.0, corner.y), 0.05):
+			return false
+	var cover := RoomProps.clear("cover", 0.2)
+	for box: Rect2 in space.blocked:
+		if box.grow(-cover).intersects(rect):
+			return false
+	return true
+
+
+## Room `room`'s destructible props and hazards (DESIGN.md §5.2 "Props and hazards"; RoomProps): its
+## template's prop markers (Barrel, JunkCrate) and Hazard_<kind> markers first (a hazard only from its
+## first floor), then the rest of its roll (RoomProps.roll(): at least as many props, as many hazards) on
+## free spots (_free()): a cluster's barrels side by side, hazards on each cell's quadrant middles
+## (hazard_spot). Each prop's drops are seeded by the floor, the room and the prop; each hazard starts at
+## a seeded point of its cycle and is baked out of the navigation mesh (the AI walk round it).
+func _props(room: Dictionary, node: FloorRoom, space: Dictionary, prop_marks: Array[Dictionary]) -> void:
+	var roll := RoomProps.roll(plan, room)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_of(["prop_spots", room.id])
+	var made := 0
+	var hazards_made := 0
+	for mark in prop_marks:
+		var at: Vector3 = mark.at
+		if str(mark.kind) == RoomProps.HAZARD_MARKER:
+			var hazard_kind := RoomProps.hazard_of_marker(str(mark.name))
+			if RoomProps.hazard_on(hazard_kind, plan.floor_number):
+				_hazard(room, node, hazard_kind, Vector2(at.x, at.z), hazards_made, rng, space)
+				hazards_made += 1
+		else:
+			_breakable(room, node, RoomProps.prop_of_marker(str(mark.kind)), Vector2(at.x, at.z), made, space)
+			made += 1
+	var narrowest := INF
+	for id: String in RoomProps.props():
+		narrowest = minf(narrowest, minf(RoomProps.size_of(id).x, RoomProps.size_of(id).z) / 2.0)
+	var spots := _prop_spots(room, rng).filter(func(at: Vector2) -> bool:  # Once, against what's there already.
+		return _free(room, Rect2(at - Vector2.ONE * narrowest, Vector2.ONE * narrowest * 2.0), "prop", space))
+	for group: Array in roll.props:
+		if made >= int(roll.count):
+			break
+		var first := Vector2.INF
+		for kind: String in group:
+			var size := RoomProps.size_of(kind)
+			var half := Vector2(size.x, size.z) / 2.0
+			var best := Vector2.INF
+			for at in spots:  # A cluster's next one: the free spot nearest the first.
+				if not _free(room, Rect2(at - half, half * 2.0), "prop", space):
+					continue
+				if first == Vector2.INF:
+					best = at
+					break
+				if best == Vector2.INF or at.distance_to(first) < best.distance_to(first):
+					best = at
+			if best == Vector2.INF or (first != Vector2.INF and best.distance_to(first) > 2.4):
+				break
+			if first == Vector2.INF:
+				first = best
+			_breakable(room, node, kind, best, made, space)
+			made += 1
+	var hazard_spots: Array[Vector2] = []
+	var offset := PmcAi.number(RoomProps.config(), "hazard_spot", 3.15)
+	for at: Vector2i in room.cells:
+		for corner: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+			hazard_spots.append(Vector2(at) * plan.cell + corner * offset)
+	_shuffle_spots(hazard_spots, rng)
+	for kind: String in roll.hazards:
+		if hazards_made >= (roll.hazards as Array).size():
+			break
+		var half := RoomProps.hazard_half(kind)
+		for at in hazard_spots:
+			if _free(room, Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), "hazard", space):
+				_hazard(room, node, kind, at, hazards_made, rng, space)
+				hazards_made += 1
+				break
+
+
+func _breakable(room: Dictionary, node: FloorRoom, kind: String, at: Vector2, index: int, space: Dictionary) -> void:
+	if kind == "":
+		return
+	var prop := BreakableProp.new()
+	prop.name = "%s%d_%d" % [kind.to_pascal_case(), room.id, index]
+	prop.kind = kind
+	prop.loot_seed = seed_of(["junk", room.id, index])
+	prop.position = Vector3(at.x, 0.0, at.y)
+	prop.rotation.y = deg_to_rad(float(seed_of(["prop_turn", room.id, index]) % 4) * 90.0) if str(RoomProps.prop(kind).get("look", "")) != "barrel" else 0.0
+	_geometry.add_child(prop)
+	node.props.append(prop)
+	props.append(prop)
+	var size := RoomProps.size_of(kind)
+	(space.placed as Array[Rect2]).append(Rect2(at - Vector2(size.x, size.z) / 2.0, Vector2(size.x, size.z)))
+
+
+func _hazard(room: Dictionary, node: FloorRoom, kind: String, at: Vector2, index: int, rng: RandomNumberGenerator, space: Dictionary) -> void:
+	var hazard := FloorHazard.new()
+	hazard.name = "Hazard%d_%d_%s" % [room.id, index, kind]
+	hazard.kind = kind
+	var cycle := PmcAi.dict(RoomProps.hazard(kind).get("cycle"))
+	hazard.offset = rng.randf() * (PmcAi.number(cycle, "off", 0.0) + PmcAi.number(cycle, "tell", 0.0) + PmcAi.number(cycle, "on", 0.0))
+	hazard.position = Vector3(at.x, 0.0, at.y)
+	var half := RoomProps.hazard_half(kind)
+	var obstacle := NavigationObstacle3D.new()  # Baked out of the navigation mesh: the AI walk round it.
+	obstacle.name = "NavHole"
+	obstacle.avoidance_enabled = false
+	obstacle.affect_navigation_mesh = true
+	obstacle.height = 2.0
+	var outline := PackedVector3Array()
+	if str(RoomProps.hazard(kind).get("shape", "disc")) == "square":
+		outline = PackedVector3Array([Vector3(-half, 0, -half), Vector3(half, 0, -half), Vector3(half, 0, half), Vector3(-half, 0, half)])
+	else:
+		for i in 12:
+			outline.append(Vector3(cos(TAU * i / 12.0), 0.0, sin(TAU * i / 12.0)) * half / cos(PI / 12.0))
+	obstacle.vertices = outline
+	hazard.add_child(obstacle)
+	_geometry.add_child(hazard)
+	node.hazards.append(hazard)
+	hazards.append(hazard)
+	(space.hazards as Array[Rect2]).append(Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0))
 
 
 ## A loot room's center chest on its lit pedestal at `xform` (DESIGN.md §5.6), of the room's tier and twist

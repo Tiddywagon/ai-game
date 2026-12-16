@@ -289,17 +289,17 @@ func _part(parent: Node3D, at: Vector3, size: Vector3, shade := 1.0) -> MeshInst
 
 # --- Checks ----------------------------------------------------------------------------------------
 
-## What's wrong with flip_cover.json (empty when it's fine).
 ## The kind of flippable cover a generated floor's FlipTable / FlipCrate spot of `theme` gets
 ## (flip_cover.json themes: its chance, then a kind by weight; the marker's own `marker_kind` with no
-## theme entry), "" for none, rolled from `spot_seed`.
-static func floor_kind(theme: String, marker_kind: String, spot_seed: int) -> String:
+## theme entry), "" for none, rolled from `spot_seed`. `owed`: the room is owed one (room_minimum()), so
+## the chance always comes up.
+static func floor_kind(theme: String, marker_kind: String, spot_seed: int, owed := false) -> String:
 	var entry := PmcAi.dict(PmcAi.dict(data().get("themes")).get(theme))
 	if entry.is_empty():
 		return marker_kind
 	var rng := RandomNumberGenerator.new()
 	rng.seed = spot_seed
-	if rng.randf() >= PmcAi.number(entry, "chance", 1.0):
+	if rng.randf() >= PmcAi.number(entry, "chance", 1.0) and not owed:
 		return ""
 	var kinds := PmcAi.dict(entry.get("kinds"))
 	var total := 0.0
@@ -313,6 +313,14 @@ static func floor_kind(theme: String, marker_kind: String, spot_seed: int) -> St
 	return marker_kind
 
 
+## How many flippable covers a generated floor's room of `type` has at least (flip_cover.json rooms:
+## "at_least", 0 for the types in "except").
+static func room_minimum(type: String) -> int:
+	var rooms := PmcAi.dict(data().get("rooms"))
+	return 0 if type in rooms.get("except", []) else int(PmcAi.number(rooms, "at_least", 0.0))
+
+
+## What's wrong with flip_cover.json (empty when it's fine).
 static func problems() -> Array[String]:
 	return problems_of(data())
 
@@ -347,6 +355,10 @@ static func problems_of(table: Dictionary) -> Array[String]:
 	for info: MapInfo in MapInfo.load_all():
 		if info.scene_path != "" and (not maps.get(info.id) is Array or (maps[info.id] as Array).is_empty()):
 			found.append("flip_cover.json: %s (a playable map) has no flippable cover" % info.id)
+	var rooms := PmcAi.dict(table.get("rooms"))
+	if int(PmcAi.number(rooms, "at_least", -1.0)) < 0 or not rooms.get("except") is Array \
+			or (rooms.except as Array).any(func(type: Variant) -> bool: return not str(type) in FloorConfig.ROOM_TYPES):
+		found.append("flip_cover.json: rooms needs at_least (0 or more) and except (room types)")
 	var themes := PmcAi.dict(table.get("themes"))
 	for theme in FloorConfig.theme_ids():
 		var entry := PmcAi.dict(themes.get(theme))

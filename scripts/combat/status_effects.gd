@@ -90,8 +90,9 @@ func resistance(kind: String) -> float:
 
 
 ## Puts `stacks` of `kind` on, from `source` (who gets the credit). False if it didn't take: an unknown
-## kind, a dead actor, or immune (a boss to charm and freeze).
-func apply(kind: String, stacks := 1, source: Actor = null) -> bool:
+## kind, a dead actor, or immune (a boss to charm and freeze). `origin`: what put it on when no one did (a
+## floor's hazard, FloorHazard: "Fire patch"), named on the death screen.
+func apply(kind: String, stacks := 1, source: Actor = null, origin := "") -> bool:
 	if actor == null or actor.is_dead or stacks <= 0 or entry(kind).is_empty():
 		return false
 	var resist := resistance(kind)
@@ -104,6 +105,7 @@ func apply(kind: String, stacks := 1, source: Actor = null) -> bool:
 	current.left = maxf(float(current.left), duration)
 	if source:
 		current.source = source
+	current.origin = origin if source == null else ""
 	match kind:
 		"chill":
 			var freeze_at := int(number("chill", "freeze_at", 5.0))
@@ -115,9 +117,9 @@ func apply(kind: String, stacks := 1, source: Actor = null) -> bool:
 				current.stacks = maxi(freeze_at - 1, 1)  # A boss that can't freeze stays one short of it.
 		"shock":
 			current.stun = number("shock", "stun", 0.3) * resist
-			_damage("shock", number("shock", "damage", 0.0) * resist, source)
+			_damage("shock", number("shock", "damage", 0.0) * resist, source, origin)
 		"bleed":
-			_bleed(int(current.stacks) >= int(number("bleed", "heavy_at", 3.0)), source)
+			_bleed(int(current.stacks) >= int(number("bleed", "heavy_at", 3.0)), source, origin)
 		"charm":
 			current.stacks = 1
 	if actor.is_dead:
@@ -152,7 +154,7 @@ func tick(delta: float) -> void:
 		current.left = float(current.left) - delta
 		current.stun = maxf(float(current.get("stun", 0.0)) - delta, 0.0)
 		if kind in OVER_TIME:
-			_damage(kind, number(kind, "dps", 0.0) * int(current.stacks) * resistance(kind) * delta, current.source)
+			_damage(kind, number(kind, "dps", 0.0) * int(current.stacks) * resistance(kind) * delta, current.source, str(current.get("origin", "")))
 			if actor.is_dead:
 				return
 		if float(current.left) <= 0.0:
@@ -215,7 +217,7 @@ func list() -> Array[Dictionary]:
 	return result
 
 
-func _damage(kind: String, amount: float, source: Variant) -> void:
+func _damage(kind: String, amount: float, source: Variant, origin := "") -> void:
 	if is_instance_valid(source):
 		amount *= (source as Actor).status_damage_multiplier(kind)  # Relics and synergies: more burn, poison, shock.
 	if amount <= 0.0 or actor.health == null or actor.health.is_dead:
@@ -224,6 +226,8 @@ func _damage(kind: String, amount: float, source: Variant) -> void:
 	if is_instance_valid(source):
 		cause.attacker = (source as Actor).display_name()
 		cause.weapon = (source as Actor).weapon.display_name()
+	elif origin != "":
+		cause.weapon = origin  # A floor's hazard: "Burning (Fire patch)".
 	actor.health.status_damage(amount, cause)
 	dealt[kind] = float(dealt.get(kind, 0.0)) + amount
 	if actor.health.is_dead and is_instance_valid(source):
@@ -231,7 +235,7 @@ func _damage(kind: String, amount: float, source: Variant) -> void:
 
 
 ## A bleed from a status: light on a random part that has HP (not the head), heavy if `heavy`.
-func _bleed(heavy: bool, source: Variant) -> void:
+func _bleed(heavy: bool, source: Variant, origin := "") -> void:
 	var parts: Array[int] = []
 	for part in BodyHealth.Part.size():
 		if part != BodyHealth.Part.HEAD and actor.health.hp[part] > 0.0:
@@ -247,6 +251,8 @@ func _bleed(heavy: bool, source: Variant) -> void:
 	if is_instance_valid(source):
 		cause.attacker = (source as Actor).display_name()
 		cause.weapon = (source as Actor).weapon.display_name()
+	elif origin != "":
+		cause = {"kind": "hazard", "part": part, "damage": 0.0, "weapon": origin}
 	actor.health.start_bleed(part, BodyHealth.Bleed.HEAVY if heavy else BodyHealth.Bleed.LIGHT, cause)
 
 

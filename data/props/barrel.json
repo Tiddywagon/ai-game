@@ -1,0 +1,18 @@
+{
+  "_comment": "An exploding barrel (DESIGN.md §5.2 Props and hazards; read by RoomProps, checked when the items load). Its id is the file's name. See room_props.json's _comment for every field.",
+  "name": "Explosive barrel",
+  "marker": "Barrel",
+  "look": "barrel",
+  "size": [0.76, 1.05, 0.76],
+  "color": [0.7, 0.16, 0.1],
+  "accent": [0.96, 0.78, 0.16],
+  "material": "metal",
+  "health": 30,
+  "floors": [1, 12],
+  "weight": 1.0,
+  "not_in": ["start"],
+  "cluster": {"chance": 0.45, "size": [2, 3]},
+  "explode": {"radius": 3.4, "damage": 110, "edge": 0.3, "fuse": 0.8, "chain_fuse": 0.3, "noise": 40,
+    "sound": [{"wave": "noise", "pitch": 90, "end": 0.4, "length": 0.55, "noise": 0.95, "at": 0.0}, {"wave": "saw", "pitch": 60, "end": 0.5, "length": 0.4, "noise": 0.5, "at": 0.02}],
+    "fuse_sound": [{"wave": "noise", "pitch": 2400, "end": 1.0, "length": 0.8, "noise": 0.85, "at": 0.0}, {"wave": "square", "pitch": 880, "end": 1.2, "length": 0.08, "noise": 0.1, "at": 0.0}]}
+}

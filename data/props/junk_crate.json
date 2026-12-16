@@ -1,0 +1,15 @@
+{
+  "_comment": "A crate of junk (DESIGN.md §5.2 Props and hazards; read by RoomProps, checked when the items load). Its id is the file's name. See room_props.json's _comment for every field.",
+  "name": "Junk crate",
+  "marker": "JunkCrate",
+  "look": "crate",
+  "size": [0.86, 0.7, 0.66],
+  "color": [0.5, 0.4, 0.26],
+  "accent": [0.3, 0.24, 0.16],
+  "material": "wood",
+  "health": 40,
+  "floors": [1, 12],
+  "weight": 1.0,
+  "breaks": {"loot_table": "res://data/loot_tables/junk_crate.tres", "debris": 6, "noise": 14,
+    "sound": [{"wave": "noise", "pitch": 420, "end": 0.5, "length": 0.22, "noise": 0.8, "at": 0.0}, {"wave": "triangle", "pitch": 150, "end": 0.7, "length": 0.16, "noise": 0.4, "at": 0.05}]}
+}

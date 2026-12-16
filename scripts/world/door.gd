@@ -25,6 +25,12 @@ const LEVER_COLOR := Color(0.35, 0.55, 0.85)
 const MECHANISM_CHECK := 0.25
 ## Metres from the doorway within which a locked door's key label shows.
 const KEY_LABEL_RANGE := 5.0
+## The key label (DESIGN.md §13.9): its font size and outline in the canvas's pixels (1920 x 1080), how high
+## over the doorway it hangs (metres), and the gap it keeps from the screen's edges and the HUD's panels.
+const KEY_LABEL_FONT := 22
+const KEY_LABEL_OUTLINE := 6
+const KEY_LABEL_RISE := 0.5
+const KEY_LABEL_GAP := 8.0
 
 @export var width := 1.2:
 	set(value):
@@ -64,7 +70,9 @@ var _mechanism_timer := 0.0
 var _pivot: Node3D
 var _panel: StaticBody3D
 var _tween: Tween
-var _key_label: Label3D
+## The key label: on the screen's own canvas (under the HUD), over the doorway but kept on screen and off
+## the HUD's fixed panels (_place_key_label()).
+var _key_label: Label
 
 const THICKNESS := 0.1
 
@@ -79,6 +87,11 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
 	add_to_group("interactables")
+
+
+func _process(_delta: float) -> void:
+	if _key_label and _key_label.visible:
+		_place_key_label()
 
 
 func _physics_process(delta: float) -> void:
@@ -281,19 +294,57 @@ func _build() -> void:
 	if _key_label:
 		_key_label.free()
 		_key_label = null
-	if locked and show_key and key_id != "" and not is_mechanical():
-		_key_label = Label3D.new()
+	if locked and show_key and key_id != "" and not is_mechanical() and not Engine.is_editor_hint():
+		_key_label = Label.new()
+		_key_label.name = "KeyLabel"
 		_key_label.text = "NEEDS: %s" % key_name().to_upper()
-		_key_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_key_label.no_depth_test = true
-		_key_label.font_size = 40
-		_key_label.pixel_size = 0.01
-		_key_label.outline_size = 10
-		_key_label.modulate = LOCKED_COLOR.lightened(0.3)
-		_key_label.position = Vector3(0, height + 0.6, 0)
+		_key_label.add_theme_font_size_override("font_size", KEY_LABEL_FONT)
+		_key_label.add_theme_constant_override("outline_size", KEY_LABEL_OUTLINE)
+		_key_label.add_theme_color_override("font_color", LOCKED_COLOR.lightened(0.35))
+		_key_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.03))
+		_key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_key_label.visible = false
-		add_child(_key_label)
+		add_child(_key_label)  # A Control under a 3D node draws on the viewport's canvas, below the HUD's layer.
+		_key_label.reset_size()
 	_pivot.add_child(_panel)
+
+
+## The key label over the doorway as the camera shows it, moved the least it takes to sit KEY_LABEL_GAP
+## inside the screen and clear of the HUD's fixed panels (Hud.panel_rects(); DESIGN.md §13.9).
+func _place_key_label() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var over := global_position + Vector3.UP * (height + KEY_LABEL_RISE)
+	if camera == null or camera.is_position_behind(over):
+		_key_label.visible = false
+		return
+	var size := _key_label.size
+	var at := camera.unproject_position(over) - Vector2(size.x / 2.0, size.y)
+	var hud := get_tree().get_first_node_in_group("hud")
+	var panels: Array[Rect2] = hud.panel_rects() if hud and hud.has_method("panel_rects") else []
+	_key_label.position = clear_spot(Rect2(at, size), get_viewport().get_visible_rect().grow(-KEY_LABEL_GAP), panels, KEY_LABEL_GAP)
+
+
+## Where `rect` goes (its top left) moved the least to be inside `screen` and `gap` clear of each of
+## `panels`: tried as it is, then each panel's four sides off it, the nearest that fits.
+static func clear_spot(rect: Rect2, screen: Rect2, panels: Array[Rect2], gap: float) -> Vector2:
+	var inside := func(spot: Vector2) -> Vector2:
+		return Vector2(clampf(spot.x, screen.position.x, maxf(screen.position.x, screen.end.x - rect.size.x)),
+			clampf(spot.y, screen.position.y, maxf(screen.position.y, screen.end.y - rect.size.y)))
+	var tries: Array[Vector2] = [inside.call(rect.position)]
+	for panel in panels:
+		var grown := panel.grow(gap)
+		tries.append_array([Vector2(rect.position.x, grown.position.y - rect.size.y), Vector2(rect.position.x, grown.end.y),
+			Vector2(grown.position.x - rect.size.x, rect.position.y), Vector2(grown.end.x, rect.position.y)].map(inside))
+	var best: Vector2 = tries[0]
+	var best_move := INF
+	for spot: Vector2 in tries:
+		var placed := Rect2(spot, rect.size)
+		if panels.any(func(panel: Rect2) -> bool: return panel.grow(gap - 0.5).intersects(placed)):
+			continue
+		if spot.distance_to(rect.position) < best_move:
+			best_move = spot.distance_to(rect.position)
+			best = spot
+	return best
 
 
 func _flat_distance(at: Vector3) -> float:
