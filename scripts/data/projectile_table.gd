@@ -110,6 +110,13 @@ static func budget_ms() -> float:
 	return float(data().get("budget", {}).get("update_ms", 3.0))
 
 
+## The most rounds carrying effect modules may cost a tick against plain rounds timed alongside them
+## (the same count, the same arena, in alternate windows): a measure of the code that holds on any
+## machine. Plain rounds take about 1.2 ms at the budget on the test machine, so 2.5 is the 3 ms budget.
+static func effects_ratio() -> float:
+	return float(data().get("budget", {}).get("effects_ratio", 2.5))
+
+
 static func line_step() -> float:
 	return float(data().get("line_step", 0.06))
 
@@ -148,6 +155,7 @@ static func problems_of(table: Dictionary) -> Array[String]:
 		if not colors is Dictionary or not colors.get(kind) is Array or (colors[kind] as Array).size() < 3:
 			found.append("projectiles.json: colour %s needs [r, g, b]" % kind)
 	var limits: Variant = table.get("budget", {})
-	if not limits is Dictionary or int(limits.get("live", 0)) < 50 or float(limits.get("update_ms", 0.0)) <= 0.0:
-		found.append("projectiles.json: budget needs live (50 or more) and update_ms above 0")
+	if not limits is Dictionary or int(limits.get("live", 0)) < 50 or float(limits.get("update_ms", 0.0)) <= 0.0 \
+			or float(limits.get("effects_ratio", 0.0)) < 1.0:
+		found.append("projectiles.json: budget needs live (50 or more), update_ms above 0 and effects_ratio of 1 or more")
 	return found

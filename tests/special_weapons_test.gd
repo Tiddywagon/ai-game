@@ -781,7 +781,9 @@ func _triggers() -> void:
 # --- The budget -------------------------------------------------------------------------------------
 
 func _budget() -> void:
-	section("The budget with effects: 400 live, splitting, homing, bouncing and orbiting, and a beam, under 3 ms a tick")
+	var table: GDScript = load("res://scripts/data/projectile_table.gd")
+	section("The budget with effects: 400 live, splitting, homing, bouncing and orbiting, and a beam, cost at most %.1fx plain rounds"
+		% table.effects_ratio())
 	await hold("bouncer_smg")
 	# A ring of walls 11 m out to bounce off, enemies just outside it for the homing rounds to steer at
 	# (a hit costs what any hit costs: damage, popups; measured below for beams).
@@ -794,77 +796,67 @@ func _budget() -> void:
 		enemy.health.hp.fill(100000.0)
 	await physics_frame
 	await physics_frame
-	var table: GDScript = load("res://scripts/data/projectile_table.gd")
 	var budget: int = table.budget()
 	var mix := [{"bounce": 3, "pierce": -1}, {"home": 200.0, "bounce": 3, "pierce": -1}, {"split": {"count": 2, "after": 4.0, "angle": 16.0}, "bounce": 3, "pierce": -1},
 		{"orbit": {"radius": 2.0, "speed": 240.0, "time": 4.0}}, {"home": 120.0, "bounce": 2, "pierce": -1}]
-	for i in budget:
-		var direction := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / budget)
-		var fx: Dictionary = mix[i % mix.size()].duplicate(true)
-		if fx.has("split"):
-			fx.split.after = 4.0 + (i * 7 % 37) * 0.5  # As if fired over time: they split on different ticks.
-		var shot: RefCounted = shoot(direction, fx)
-		shot.position += direction * (i % 20) * 0.45  # Spread out along their lines, as in a fight.
-		shot.travelled = (i % 20) * 0.45
-		shot.reach = 400.0
-	await physics_frame
 	var gun: Resource = db.get_item("prism_beam")
 	var beam_ammo: Resource = specials.round_of(gun)
 	var beam_fx: Dictionary = specials.effects(gun)
 	var bullet: Color = specials.color(gun)
-	var times: Array[int] = []
-	var kinds := {}
-	var bounced := 0
-	var splitting := [0, 0]
-	var homing := 0
+	# What the first window's rounds do (lambdas below fill these: an int they set wouldn't come back).
+	var seen := {"kinds": {}, "bounced": 0, "homing": 0, "splitting": [0, 0]}
+	var with_effects: Array = []
+	var bare: Array = []
 	var fewest := budget
 	var fired := 0
-	for i in WARMUP_TICKS + WINDOW_TICKS * WINDOWS:
-		var started := Time.get_ticks_usec()
-		# Your beam every tick, sweeping round (a beam gun fires one at its fire rate: 10 a second).
-		projectiles.beam(player, origin(), Vector3.FORWARD.rotated(Vector3.UP, i * 0.15), beam_ammo, origin(), gun.weapon, beam_fx, bullet)
-		var beam_usec := Time.get_ticks_usec() - started
+	# Timed against plain rounds in alternate windows (test_base.steady_ticks(), check_effects_cost()).
+	for w in BUDGET_WINDOWS * 2:
+		var effects_on := w % 2 == 0
+		projectiles.clear()
+		# 400 at once, spread out along their lines as in a fight (the splitting ones split on different ticks).
+		for i in budget:
+			var direction := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / budget)
+			var shot: RefCounted = shoot(direction, _budget_fx(mix, i) if effects_on else {})
+			shot.position += direction * (i % 20) * 0.45
+			shot.travelled = (i % 20) * 0.45
+			shot.reach = 400.0
 		await physics_frame
-		if i >= WARMUP_TICKS:
-			times.append(projectiles.last_update_usec + beam_usec)
-			fewest = mini(fewest, projectiles.live_count())
-		if i == 0 or i == 39:
-			splitting[0 if i == 0 else 1] = projectiles.live().filter(func(shot: RefCounted) -> bool: return shot.fx.has("split")).size()
-		# A fight goes on: rounds that stopped in a wall or a body are fired again, so every tick
-		# measured carries the full 400 (firing isn't part of the update's time).
-		while projectiles.live_count() < budget:
-			var again := Vector3.FORWARD.rotated(Vector3.UP, fired * 2.39996)
-			var fx_again: Dictionary = mix[fired % mix.size()].duplicate(true)
-			if fx_again.has("split"):
-				fx_again.split.after = 4.0 + (fired * 7 % 37) * 0.5
-			var replacement: RefCounted = shoot(again, fx_again)
-			replacement.reach = 400.0
-			fired += 1
-		if i == 30:
-			for shot in projectiles.live():
-				for key: String in shot.fx:
-					kinds[key] = int(kinds.get(key, 0)) + 1
-				if shot.bounces < int(shot.fx.get("bounce", 0)):
-					bounced += 1
-				if shot.home_target != null:
-					homing += 1
-	check(fewest >= budget - 20, "at least %d rounds in flight on every tick measured (of %d; %d fired again as others stopped)" % [fewest, budget, fired])
-	check(homing > 0 and bounced > 0 and kinds.get("orbit", 0) > 0 and splitting[0] > splitting[1],
-		"in the mix: homing (%d on a target), bouncing (%d have bounced), orbiting, splitting (%d to split, %d left)" % [homing, bounced, splitting[0], splitting[1]])
-	# The quietest of the windows: the machine's own hiccups only ever add time, so it's the truest
-	# measure of what the update costs (all three are reported).
-	var best: Array[int] = []
-	var averages: Array[String] = []
-	for w in WINDOWS:
-		var window: Array[int] = times.slice(w * WINDOW_TICKS, (w + 1) * WINDOW_TICKS)
-		var sum := 0
-		for tick in window:
-			sum += tick
-		averages.append("%.2f" % (sum / 1000.0 / window.size()))
-		if best.is_empty() or sum < _sum(best):
-			best = window
-	_report_ticks(best, table.budget_ms(), "400 rounds and a beam every tick, the quietest of %d windows of %d ticks (averages %s ms)"
-		% [WINDOWS, WINDOW_TICKS, ", ".join(averages)])
+		# A fight goes on: rounds that stopped in a wall or a body are fired again.
+		var fire_again := func(n: int) -> void:
+			var again: RefCounted = shoot(Vector3.FORWARD.rotated(Vector3.UP, n * 2.39996), _budget_fx(mix, n) if effects_on else {})
+			again.reach = 400.0
+		# Your beam every tick, sweeping round (a beam gun fires one at its fire rate: 10 a second).
+		var your_beam := func(i: int) -> int:
+			if not effects_on:
+				return 0
+			var started := Time.get_ticks_usec()
+			projectiles.beam(player, origin(), Vector3.FORWARD.rotated(Vector3.UP, i * 0.15), beam_ammo, origin(), gun.weapon, beam_fx, bullet)
+			return Time.get_ticks_usec() - started
+		var look := func(i: int) -> void:
+			if w != 0:
+				return
+			if i == 0 or i == 39:
+				seen.splitting[0 if i == 0 else 1] = projectiles.live().filter(func(shot: RefCounted) -> bool: return shot.fx.has("split")).size()
+			if i == 30:
+				for shot in projectiles.live():
+					for key: String in shot.fx:
+						seen.kinds[key] = int(seen.kinds.get(key, 0)) + 1
+					if shot.bounces < int(shot.fx.get("bounce", 0)):
+						seen.bounced += 1
+					if shot.home_target != null:
+						seen.homing += 1
+		var window: Dictionary = await steady_ticks(projectiles, budget, fire_again, your_beam, look)
+		if effects_on:
+			with_effects.append(window.ticks)
+			fewest = mini(fewest, window.fewest)
+			fired += window.fired
+		else:
+			bare.append(window.ticks)
+	check(fewest >= budget - 20, "at least %d rounds in flight on every tick timed (of %d; %d fired again as others stopped)" % [fewest, budget, fired])
+	check(seen.homing > 0 and seen.bounced > 0 and seen.kinds.get("orbit", 0) > 0 and seen.splitting[0] > seen.splitting[1],
+		"in the mix: homing (%d on a target), bouncing (%d have bounced), orbiting, splitting (%d to split, %d left)"
+		% [seen.homing, seen.bounced, seen.splitting[0], seen.splitting[1]])
+	check_effects_cost(with_effects, bare, table.effects_ratio(), "400 rounds and a beam every tick")
 	# Beams that land: six a tick (six beam guns' worth), each hitting a body and splitting in three.
 	projectiles.clear()
 	await reset()
@@ -872,35 +864,27 @@ func _budget() -> void:
 		var target: Node = dummy(Vector3.FORWARD.rotated(Vector3.UP, b * TAU / 6.0) * 5.0)
 		target.health.hp.fill(100000.0)
 	await physics_frame
-	times = []
+	var times: Array[int] = []
 	var landed := 0
-	for i in WARMUP_TICKS + 40:
+	for i in BUDGET_WARMUP + 40:
 		var started := Time.get_ticks_usec()
 		for b in 6:
 			landed += projectiles.beam(player, origin(), Vector3.FORWARD.rotated(Vector3.UP, b * TAU / 6.0), beam_ammo, origin(), gun.weapon, beam_fx, bullet).size()
 		var beam_usec := Time.get_ticks_usec() - started
 		await physics_frame
-		if i >= WARMUP_TICKS:
+		if i >= BUDGET_WARMUP:
 			times.append(projectiles.last_update_usec + beam_usec)
-	check(landed >= 6 * (WARMUP_TICKS + 40), "every beam lands (%d bodies hit)" % landed)
+	check(landed >= 6 * (BUDGET_WARMUP + 40), "every beam lands (%d bodies hit)" % landed)
 	_report_ticks(times, table.budget_ms(), "6 beams a tick that land and split")
 	await reset()
 
 
-## Ticks left out of a budget measurement: 400 rounds put in flight on one tick all look for a target
-## and settle together, a burst no fight makes (a gun fires them over time). The steady state is measured.
-const WARMUP_TICKS := 5
-## The effects budget is measured in WINDOWS windows of WINDOW_TICKS ticks at a steady 400 rounds; the
-## quietest counts (the shared test machine runs up to 60% slower at moments, whatever the code does).
-const WINDOWS := 3
-const WINDOW_TICKS := 60
-
-
-func _sum(ticks: Array[int]) -> int:
-	var total := 0
-	for tick in ticks:
-		total += tick
-	return total
+## Round `n`'s effects in the budget's mix (the splitting ones split on different ticks, as if fired over time).
+func _budget_fx(mix: Array, n: int) -> Dictionary:
+	var fx: Dictionary = mix[n % mix.size()].duplicate(true)
+	if fx.has("split"):
+		fx.split.after = 4.0 + (n * 7 % 37) * 0.5
+	return fx
 
 
 ## Checks a run of tick times (microseconds) against `budget_ms`: on average and in 9 ticks of 10.

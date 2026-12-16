@@ -1004,7 +1004,9 @@ func _save() -> void:
 # --- The budget --------------------------------------------------------------------------------------
 
 func _budget() -> void:
-	section("The budget with relics: 400 rounds carrying relic modules (ghost, bounce, home, chain, statuses), under 3 ms a tick")
+	var table: GDScript = load("res://scripts/data/projectile_table.gd")
+	section("The budget with relics: 400 rounds carrying relic modules (ghost, bounce, home, chain, statuses) cost at most %.1fx plain rounds"
+		% table.effects_ratio())
 	await hold_gun("ak_74n", "ammo_545_ps")
 	for i in 10:
 		var angle := i * TAU / 10.0
@@ -1016,7 +1018,6 @@ func _budget() -> void:
 		sponge(Vector3(cos(i * TAU / 8.0 + 0.2), 0.0, sin(i * TAU / 8.0 + 0.2)) * 11.0)
 	await physics_frame
 	await physics_frame
-	var table: GDScript = load("res://scripts/data/projectile_table.gd")
 	var budget: int = table.budget()
 	var sets := []
 	for bar: Array in [["ghost_rounds", "rubber_bullets", "hot_lead"], ["magnet_charm", "kinetic_coil", "thunder_jar"], ["infinity_loop", "static_sock", "venom_vial"],
@@ -1025,40 +1026,33 @@ func _budget() -> void:
 		for id: String in bar:
 			bar_fx.append(relic_table.get_relic(id).effects)
 		sets.append(modules.for_rounds(modules.combine(bar_fx)))
-	var fired := 0
-	var times: Array[int] = []
-	for i in 5 + 120:
-		while projectiles.live_count() < budget:
-			var direction := Vector3.FORWARD.rotated(Vector3.UP, fired * 2.39996)
-			var shot: RefCounted = shoot(direction, sets[fired % sets.size()])
+	# Timed against plain rounds in alternate windows (test_base.steady_ticks(), check_effects_cost()):
+	# each window starts from none and fires again as rounds stop, so every tick carries all 400.
+	var plain := [modules.for_rounds(modules.combine([]))]
+	var with_relics: Array = []
+	var bare: Array = []
+	var fewest := budget
+	for w in BUDGET_WINDOWS * 2:
+		var relics_on := w % 2 == 0
+		var kind: Array = sets if relics_on else plain
+		projectiles.clear()
+		var fire := func(fired: int) -> void:  # Fired again as rounds stop, so every tick carries all 400.
+			var shot: RefCounted = shoot(Vector3.FORWARD.rotated(Vector3.UP, fired * 2.39996), kind[fired % kind.size()])
 			shot.reach = 400.0
-			fired += 1
-		await physics_frame
-		if i >= 5:
-			times.append(projectiles.last_update_usec)
-	var best: Array[int] = []
-	for w in 2:
-		var window: Array[int] = times.slice(w * 60, (w + 1) * 60)
-		if best.is_empty() or _sum(window) < _sum(best):
-			best = window
-	var sorted := best.duplicate()
-	sorted.sort()
-	var average := _sum(best) / 1000.0 / best.size()
-	var typical: float = sorted[sorted.size() * 9 / 10] / 1000.0
-	check(average <= table.budget_ms() and typical <= table.budget_ms(), "400 relic rounds: %.2f ms a tick on average, %.2f ms in 9 ticks of 10 (budget %.1f ms; the quieter of 2 windows)"
-		% [average, typical, table.budget_ms()])
+		var window: Dictionary = await steady_ticks(projectiles, budget, fire)
+		if relics_on:
+			with_relics.append(window.ticks)
+			fewest = mini(fewest, window.fewest)
+		else:
+			bare.append(window.ticks)
+	check(fewest >= budget / 2, "at least %d relic rounds in flight after every tick timed (of %d, the rest fired again before the next)" % [fewest, budget])
+	check_effects_cost(with_relics, bare, table.effects_ratio(), "400 relic rounds")
 	await reset()
 	for child in arena.get_children():
 		if child.name == "Wall":
 			child.queue_free()
 	await physics_frame
 
-
-func _sum(ticks: Array[int]) -> int:
-	var total := 0
-	for tick in ticks:
-		total += tick
-	return total
 
 
 # --- A floor ---------------------------------------------------------------------------------------
