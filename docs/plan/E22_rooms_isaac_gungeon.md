@@ -233,6 +233,26 @@ Measure them.
 hazards appear only from their floors, each hazard applies its status on its cycle, the AI avoids them,
 the player's own rounds can set off barrels, and the budgets hold.
 
+**Carried over from E22a and E22b** (found while verifying them; fix in this step):
+- **The player under the HUD.** In a big room's corner the player can sit under the bottom-left body
+  panel (E22b's timed-trial shots on floor 6 show them at about x 260, y 770 of 1920×1080).
+  - `FloorLevel.clamp_view` keeps you inside camera.json rooms `keep_on_screen` with a rectangle on the
+    ground from `TopDownCamera.ground_view`. Its width is worked out at the screen's middle, so with the
+    camera's pitch the rectangle's near (lower) corners land further out on screen than the share says.
+  - Fix it on screen: wherever the room's clamp puts the view, you stay inside a safe area that is both
+    within `keep_on_screen` and clear of the HUD's fixed panels (§13.9), at every resolution the HUD
+    supports and through a scope's pull-out. Pin it with a check in camera_test or rooms_test that walks
+    the player into each corner of a big room and projects them onto the screen.
+- **The locked door's "NEEDS: … KEY" label** (`Door`, `_key_label`) is drawn in large red text over the
+  bottom-left HUD panel when the door is near the screen's bottom. Keep it readable and off the HUD
+  panels (smaller, clamped, or shown only near the door).
+- **AI PMCs can start inside a Combat room.** Start them outside Combat rooms (they don't hold its doors),
+  or say in DESIGN why not.
+- **Rewards and spawn spots:** a room's reward lands at its centre, and E22b's extra spawn spots use each
+  cell's middle. Props and hazards keep clear of both, of teleporter pads (`builder.teleporters`), ramps,
+  doorway clear zones and the 1.8 m corridors; spawn markers and rewards never land in a hazard.
+- **The Legendary table** (§5.6): regenerate it if junk crates add loot it counts, or say why they don't.
+
 ## Every step
 
 - Follow docs/plan/README.md's ground rules:
