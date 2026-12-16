@@ -6,7 +6,9 @@ extends Node3D
 ## special rooms (`spots`: "Trader", "Chest", "Plate", "Supply").
 ## It knows when you've seen it (seen: you stood in it, looked in through an open doorway, or had one of
 ## its extracts or its stairs on screen: FloorLevel) and visited it, for the minimap and the floor map;
-## seeing it finds its extracts and the stairs.
+## seeing it finds its extracts and the stairs. Before that it can be known (DESIGN.md §13.9): a room with a
+## door to one you've walked into shows on the maps as its outline and its icon, not what's in it
+## (FloorLevel; a Secret room only once it's found).
 ## A Combat room locks: when you are inside it (LOCK_MARGIN in from its walls) while any of its enemies
 ## is in it, every door of it shuts and stays shut (Door.hold()) until none of its enemies is left in it;
 ## then the doors swing open and it's cleared. Enemies that chased you out don't keep you locked in.
@@ -55,10 +57,13 @@ var enemy_points: Array[Vector3] = []
 var trader_stand: WanderingTraderStand
 ## A Challenge room's fight (FloorChallenge).
 var challenge: FloorChallenge
+## Its teleporter pad (DESIGN.md §5.2), or null.
+var teleporter: Teleporter
 ## The landmark it's named after (DESIGN.md §5.3), its PointOfInterest, and its name painted on the
 ## floor (under the lid in a Secret room); null for none.
 var poi: PointOfInterest
 var poi_label: Node3D
+var known := false
 var seen := false
 var visited := false
 var cleared := false
@@ -131,11 +136,17 @@ func wake() -> void:
 		zone.wake()
 
 
+## Marks it known: its outline and icon show on the maps (not what's in it).
+func know() -> void:
+	known = true
+
+
 ## Marks it seen: it shows on the maps, and its extracts and stairs are found.
 func reveal() -> void:
 	if seen:
 		return
 	seen = true
+	known = true
 	for zone in extracts:
 		zone.found = true
 	if floor_exit:

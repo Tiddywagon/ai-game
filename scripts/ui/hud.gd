@@ -24,6 +24,9 @@ extends CanvasLayer
 ## a few seconds near the top, with its tier and focus, and "NEW AREA" with the experience and how much of
 ## the map you've explored the first time ever ("HIDDEN AREA FOUND" for a hidden one). Raid events
 ## (airdrops, supply trucks, weapon caches) are announced in the same place (announce()).
+## On a generated floor (DESIGN.md §13.9) the minimap docks in the top right corner (dock_minimap()) and the
+## floor's panel (the floor line, the pressure mark, the extracts, the quest tracker) moves to the top left,
+## left-aligned at FLOOR_PANEL_WIDTH, both scaled with the HUD from their corners.
 ## Quests (DESIGN.md §11): the tracked quests' (and daily and weekly tasks') raid objectives for this map top-right under the clock
 ## (QuestTracker, live from the raid's QuestRaid), a toast when an objective moves or completes ("Kill
 ## Scavs: 3 / 5", "Objective complete: ..."), and while placing a quest item a PLACING countdown with a
@@ -76,6 +79,9 @@ const QUEST_TOAST_TIME := 3.0
 ## the item-use line and bar, the extract countdown, TRICK SHOT READY, the F prompt, then short messages.
 ## The middle third of the screen (CENTRE_ZONE, the player and the fight) is left clear.
 const COMPASS_TOP := 12.0
+## On a floor: the minimap's and the floor panel's distance from the screen's edges, and the panel's width.
+const DOCK_MARGIN := 20.0
+const FLOOR_PANEL_WIDTH := 250.0
 const POI_ROW := 104.0
 const SKILL_TOAST_ROW := 184.0
 const QUEST_TOAST_ROW := 224.0
@@ -108,6 +114,9 @@ var _skill_toast_left := 0.0
 var _raid_level := 0
 var _level_check := 0.0
 var _tracker: VBoxContainer
+## The floor's minimap once docked (dock_minimap()), and the side the floor's panel's text sits on.
+var _minimap: Control
+var _panel_side := "right"
 var _tracker_left := 0.0
 var _raid: RaidController
 var _raid_line := ""
@@ -362,7 +371,7 @@ func _update_tracker() -> void:
 		var label := Label.new()
 		label.text = line[0]
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if _panel_side == "right" else HORIZONTAL_ALIGNMENT_LEFT
 		label.theme_type_variation = &"HudLabel"
 		label.add_theme_font_size_override("font_size", TRACKER_FONT if line[0].begins_with("  ") else TRACKER_FONT + 1)
 		label.add_theme_color_override("font_color", line[1])
@@ -417,9 +426,9 @@ func _update_raid_info() -> void:
 		_raid = get_tree().get_first_node_in_group("raid_controller") as RaidController
 	var map := _raid.map if _raid else MapInfo.find(raid.get("map", ""))
 	var place := map.display_name.to_upper() if map else "TEST YARD"
-	if raid.has("floor"):  # A descent's floor: no map name, the floor and its theme.
-		place = "FLOOR %d  ·  %s" % [int(raid.floor), str(FloorConfig.tier_of(int(raid.floor)).get("name", "")).to_upper()]
-	_raid_line = "%s  ·  %s  ·  %s  ·  %s" % [place,
+	if raid.has("floor"):  # A descent's floor: no map name, the floor and its theme (its own line).
+		place = "FLOOR %d  ·  %s\n" % [int(raid.floor), str(FloorConfig.tier_of(int(raid.floor)).get("name", "")).to_upper()]
+	_raid_line = ("%s%s  ·  %s  ·  %s" if place.ends_with("\n") else "%s  ·  %s  ·  %s  ·  %s") % [place,
 		Factions.side_name(str(raid.get("side", raid.get("floor_side", "pmc")))).to_upper(), VisionSystem.time_name(VisionSystem.time_of_day).to_upper(),
 		VisionSystem.weather_name(VisionSystem.weather).to_upper()]
 	var climate := str(_raid.climate().name) if _raid else (map.climate if map else "Temperate")
@@ -477,11 +486,11 @@ func extract_list_text() -> String:
 	var zones := _raid.available_extracts().filter(func(zone: ExtractZone) -> bool: return zone.found)
 	if zones.is_empty():
 		return ""
-	var lines := ["[right][b]EXTRACTS[/b]  (%s)" % Settings.key_label("show_extracts")]
+	var lines := ["[%s][b]EXTRACTS[/b]  (%s)" % [_panel_side, Settings.key_label("show_extracts")]]
 	for zone in zones:
 		var color: Color = ExtractZone.STATE_COLORS[zone.status_state(player)]
 		lines.append("[color=#%s]%s  ·  %s[/color]" % [color.to_html(false), zone.extract_name, zone.status_for(player)])
-	return "\n".join(lines) + "[/right]"
+	return "\n".join(lines) + "[/%s]" % _panel_side
 
 
 ## The F prompt, the extract countdown and TRICK SHOT READY.
@@ -850,10 +859,47 @@ func _place_message() -> void:
 ## The HUD's parts by name, for the layout check (DESIGN.md §13.9): the panels, the compass, the tracker,
 ## the toasts and prompts in their places, the Relic bar.
 func layout_parts() -> Dictionary:
-	return {"Compass": _compass, "TopRight": %TopRight, "QuestTracker": _tracker, "BottomLeft": _bottom_left, "BottomRight": %BottomRight,
+	var parts := {"Compass": _compass, "TopRight": %TopRight, "QuestTracker": _tracker, "BottomLeft": _bottom_left, "BottomRight": %BottomRight,
 		"LootToasts": _loot_toasts, "PoiLabel": _poi_box, "SkillToast": _skill_toast, "QuestToast": _quest_toast, "Prompt": _prompt_row,
 		"ExtractCountdown": _extract, "TrickReady": _trick_ready, "UseLabel": _use_label, "UseBar": _use_bar, "Message": _message,
 		"RelicBar": _relic_view}
+	if _minimap:
+		parts["Minimap"] = _minimap
+	return parts
+
+
+## On a generated floor (DESIGN.md §13.9): `map` (FloorMap, sized) docks in the top right corner, and the
+## floor's panel (%TopRight) moves to the top left, FLOOR_PANEL_WIDTH wide, its text left-aligned; both
+## scale with the HUD from their corners.
+func dock_minimap(map: Control) -> void:
+	_minimap = map
+	var side := map.size
+	map.anchor_left = 1.0
+	map.anchor_right = 1.0
+	map.anchor_top = 0.0
+	map.anchor_bottom = 0.0
+	map.offset_left = -DOCK_MARGIN - side.x
+	map.offset_right = -DOCK_MARGIN
+	map.offset_top = DOCK_MARGIN
+	map.offset_bottom = DOCK_MARGIN + side.y
+	map.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_root.add_child(map)
+	InputHub.nudge_to_safe_area(map)
+	var panel: Control = %TopRight
+	panel.anchor_left = 0.0
+	panel.anchor_right = 0.0
+	panel.offset_left = DOCK_MARGIN
+	panel.offset_right = DOCK_MARGIN + FLOOR_PANEL_WIDTH
+	panel.offset_top = DOCK_MARGIN
+	panel.grow_horizontal = Control.GROW_DIRECTION_END
+	_panel_side = "left"
+	%RaidInfo.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_pressure_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	panel.remove_meta("safe_offsets")  # Its new place is the one the safe area nudges from.
+	InputHub.nudge_to_safe_area(panel)
+	_update_tracker()
+	_update_raid_clock()
+	_apply_settings()
 
 
 # --- Relics (DESIGN.md §6.10) ---------------------------------------------------------------------------
@@ -998,12 +1044,16 @@ func _apply_settings() -> void:
 	var hud_scale: float = Settings.get_value("interface", "hud_scale")
 	for control: Control in [_bottom_left, %TopRight, %BottomRight]:
 		control.scale = Vector2.ONE * hud_scale
+	if _minimap:
+		_minimap.scale = Vector2.ONE * hud_scale
 
 
 func _process(delta: float) -> void:
 	# Scale the panels from the corner they're anchored to.
 	_bottom_left.pivot_offset = Vector2(0.0, _bottom_left.size.y)
-	%TopRight.pivot_offset = Vector2(%TopRight.size.x, 0.0)
+	%TopRight.pivot_offset = Vector2(%TopRight.size.x if _panel_side == "right" else 0.0, 0.0)
+	if _minimap:
+		_minimap.pivot_offset = Vector2(_minimap.size.x, 0.0)
 	%BottomRight.pivot_offset = %BottomRight.size
 	_place_relic_view()
 	_message_time -= delta

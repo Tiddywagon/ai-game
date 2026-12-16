@@ -907,7 +907,8 @@ func _extraction() -> void:
 	await wait(1.0)
 	var info: String = hud.find_child("RaidInfo", true, false).text
 	check(is_equal_approx(controller.time_left, left) and controller.elapsed > 0.9, "no raid clock: nothing counts down on a floor")
-	check(info.begins_with("FLOOR 1  ·  CUSTOMS YARD  ·  ") and not "LEFT" in info and not "TEST YARD" in info, "the HUD shows the floor and its theme in place of the map and the clock: %s" % info.replace("\n", " / "))
+	check(info.begins_with("FLOOR 1  ·  CUSTOMS YARD\n") and not "LEFT" in info and not "TEST YARD" in info,
+		"the HUD shows the floor and its theme (their own line) in place of the map and the clock: %s" % info.replace("\n", " / "))
 	# A landmark room: its point of interest and painted name; walking in explores it (the theme's, ever).
 	var named: Dictionary = level.plan.landmarks()
 	var landmark_room: Node = null

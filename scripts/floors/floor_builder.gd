@@ -14,7 +14,8 @@ extends RefCounted
 ## there, guards and health by depth), stairs or elevator (FloorExit) and dormant post-boss extract, the
 ## extraction rooms' ExtractZones by kind, the power switch, the rooms' Scav and guard zones (ScavZone,
 ## seeded) and AI PMC starts (SpawnPoint, side PMC), and special weapons' ammo canisters by room type
-## (SpecialAmmoPickup). Each room gets a FloorRoom node.
+## (SpecialAmmoPickup), and a room's teleporter pad (Teleporter: at its Teleporter marker, or on the clear
+## cross through one of its cells, away from its markers). Each room gets a FloorRoom node.
 ## The level must have Navigation/Geometry, Navigation/Loot, Doors and Rooms nodes (maps/floor.tscn):
 ## everything solid goes under Navigation so the runtime bake walks round it.
 
@@ -25,6 +26,8 @@ const LIGHT_HEIGHT := 2.6
 const LIGHT_RANGE := 9.0
 ## Metres the dark ground reaches past the rooms (out of sight of the camera).
 const BACKDROP_MARGIN := 120.0
+## Metres from a cell's middle a teleporter pad with no marker stands, along its clear cross.
+const PAD_OFFSET := 2.6
 
 var plan: FloorPlan
 var rooms: Array[FloorRoom] = []
@@ -43,6 +46,8 @@ var extracts: Array[ExtractZone] = []
 var special_ammo: Array[SpecialAmmoPickup] = []
 ## The loot rooms' center chests (DESIGN.md §5.6; FloorLevel rolls their items).
 var center_chests: Array[CenterChest] = []
+## The rooms' teleporter pads (DESIGN.md §5.2; FloorLevel activates them).
+var teleporters: Array[Teleporter] = []
 var build_usec := 0
 
 var _look := {}
@@ -235,12 +240,18 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 	var enemy_points: Array[Vector3] = []
 	var count := {}
 	var has_light := false
+	var marked: Array[Vector3] = []
 	for marker in scene.find_children("*", "Marker3D", true, false):
 		var kind := RoomTemplate.marker_kind(str(marker.name))
 		var xform: Transform3D = scene.transform * (marker as Node3D).transform
 		var index := int(count.get(kind, 0))
 		count[kind] = index + 1
+		if not kind in ["Light", "Enemy"]:
+			marked.append(xform.origin)
 		match kind:
+			"Teleporter":
+				if bool(room.get("teleporter", false)) and node.teleporter == null:
+					_teleporter(room, node, xform.origin)
 			"Spawn":
 				if type == "start" and arrival == null:
 					arrival = SpawnPoint.new()
@@ -311,6 +322,8 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 		_extract(room, node, plan.room_centre(room.id), _extract_rules(room, scene))
 	if room.power_switch and not count.has("PowerSwitch"):
 		_power_switch(Transform3D(Basis.IDENTITY, plan.cell_centre(room.origin) + Vector3(-1.3, 0, -_half_in + _thick / 2.0 + 0.15)))
+	if bool(room.get("teleporter", false)) and node.teleporter == null:
+		_teleporter(room, node, _clear_spot(room, marked))
 	if not has_light:
 		for at: Vector2i in room.cells:
 			_light(plan.cell_centre(at))
@@ -328,6 +341,37 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 		start.side = "PMC"
 		start.position = enemy_points[0]
 		_content.add_child(start)
+
+
+## Room `room`'s teleporter pad at `at` (DESIGN.md §5.2).
+func _teleporter(room: Dictionary, node: FloorRoom, at: Vector3) -> void:
+	var pad := Teleporter.new()
+	pad.name = "Teleporter%d" % room.id
+	pad.room_id = room.id
+	pad.position = Vector3(at.x, 0.0, at.z)
+	_content.add_child(pad)
+	node.teleporter = pad
+	teleporters.append(pad)
+
+
+## A spot for a pad with no marker: on the clear cross through one of the room's cells (a template keeps
+## its cells' middles clear: RoomTemplate), PAD_OFFSET from the cell's middle, the one farthest from what
+## the room's markers put down and its middle (where an extract or chest goes without a marker).
+func _clear_spot(room: Dictionary, marked: Array[Vector3]) -> Vector3:
+	var avoid := marked.duplicate()
+	avoid.append(plan.room_centre(room.id))
+	var best := plan.room_centre(room.id)
+	var best_gap := -1.0
+	for at: Vector2i in room.cells:
+		for step: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+			var spot := plan.cell_centre(at) + step * PAD_OFFSET
+			var gap := 1000.0
+			for point: Vector3 in avoid:
+				gap = minf(gap, Vector2(point.x - spot.x, point.z - spot.z).length())
+			if gap > best_gap + 0.01:
+				best_gap = gap
+				best = spot
+	return best
 
 
 ## A loot room's center chest on its lit pedestal at `xform` (DESIGN.md §5.6), of the room's tier and twist

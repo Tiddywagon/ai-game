@@ -20,9 +20,10 @@ extends RefCounted
 ## thrown away and laid out again from the next sub-seed (FloorPlan.attempts).
 ## Then the landmarks (DESIGN.md §5.3): some rooms are named after the theme's landmarks (pois.json
 ## themes), the ones `wanted` (your quests' places) first: _place_landmarks().
+## Then the teleporters (DESIGN.md §5.2): _place_teleporters().
 ## Its own streams: the layout, the room types and templates ("layout"), the enemies and AI PMC starts
-## ("spawns") and the landmarks ("landmarks"); a container's loot is seeded by the builder from (seed,
-## floor, room, marker).
+## ("spawns"), the landmarks ("landmarks") and the teleporters ("teleporters"); a container's loot is
+## seeded by the builder from (seed, floor, room, marker).
 
 const ATTEMPTS := 24
 
@@ -40,6 +41,7 @@ static func plan(run_seed: int, floor_number: int, side := "pmc", wanted: Array 
 		push_error("FloorGenerator: no layout kept every rule for seed %d floor %d" % [run_seed, floor_number])
 		result = _attempt(run_seed, floor_number, side, ATTEMPTS, false)
 	_place_landmarks(result, wanted)
+	_place_teleporters(result)
 	result.plan_usec = Time.get_ticks_usec() - started
 	return result
 
@@ -191,7 +193,7 @@ static func _room(type: String, shape: String, origin: Vector2i) -> Dictionary:
 		cells.append(cell + origin)
 	return {"type": type, "shape": shape, "origin": origin, "cells": cells, "template": "", "template_name": "",
 		"distance": 0, "enemies": 0, "guards": 0, "extract": "", "condition": {}, "power_switch": false, "pmc_spawn": false,
-		"landmark": "", "chest_tier": "", "twist": ""}
+		"landmark": "", "chest_tier": "", "twist": "", "teleporter": false}
 
 
 ## Puts a `shape` room of `type` against a free edge of one of `parents`, with a door of `kind` (`key`)
@@ -474,6 +476,20 @@ static func _name_room(plan: FloorPlan, rng: RandomNumberGenerator, entry: Dicti
 
 
 ## True if a floor gets a `type` room this time (mix: chance, from a first floor). Always rolls once.
+## The teleporters (DESIGN.md §5.2; floors.json teleporters): a room of a type in "always" (Start) has one,
+## one of a type in "never" (Boss, Secret, Locked) never does, any other by "chance" (about 1 in 4), rolled
+## room by room on their own stream ("teleporters") so they move nothing else.
+static func _place_teleporters(plan: FloorPlan) -> void:
+	var table := FloorConfig.teleporters()
+	var always: Array = table.get("always", [])
+	var never: Array = table.get("never", [])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([plan.run_seed, plan.floor_number, "teleporters"])
+	for room in plan.rooms:
+		var type := str(room.type)
+		room.teleporter = type in always or (not type in never and rng.randf() < PmcAi.number(table, "chance", 0.0))
+
+
 static func _rolls(rng: RandomNumberGenerator, mix: Dictionary, type: String, floor_number: int) -> bool:
 	var entry := PmcAi.dict(mix.get(type))
 	var roll := rng.randf()

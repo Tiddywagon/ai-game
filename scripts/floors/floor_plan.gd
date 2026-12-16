@@ -10,7 +10,8 @@ extends RefCounted
 ## extract's: {"kind": pay, item or power, "price", "item"}), "power_switch" (a power switch stands
 ## here), "pmc_spawn" (AI PMCs can start here), "landmark" (the landmark it's named after, pois.json
 ## themes; "" for none), "chest_tier" and "twist" (a loot room's center chest tier and twist, LootRooms;
-## "" elsewhere), "doors" (door ids)}.
+## "" elsewhere), "teleporter" (a teleporter pad stands here: FloorGenerator._place_teleporters()), "doors"
+## (door ids)}.
 ## A door: {"id", "rooms": [a, b], "cells": [cell in a, cell in b], "kind" ("door", "locked": needs the
 ## tier's key, or "secret": a cracked wall to break), "key", "path" (the corridor's grid cells from a's side
 ## to b's, in order: empty when the two cells are neighbours)}.
@@ -236,6 +237,8 @@ func to_text() -> String:
 			extra += "  power switch"
 		if room.pmc_spawn:
 			extra += "  AI PMC start"
+		if bool(room.get("teleporter", false)):
+			extra += "  teleporter"
 		if str(room.get("landmark", "")) != "":
 			extra += "  landmark: %s" % str(PoiTable.find(theme, str(room.landmark)).get("name", room.landmark))
 		if str(room.get("chest_tier", "")) != "":

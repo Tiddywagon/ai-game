@@ -6,7 +6,7 @@ extends RaidLevel
 ## it is ready, so the RaidController runs it like any map: the raid's theme is the tier's (no map), you
 ## arrive at the Start room's SpawnPoint "Arrival", the AI PMC count is the floor's
 ## (scaling ai_pmcs) unless the raid sets "pmcs", and their gear rolls by the floor's pmc_difficulty. Then the navigation mesh is baked (RaidLevel), the
-## flippable cover placed at the templates' spots, the minimap put in the HUD's top left corner, and the
+## flippable cover placed at the templates' spots, the minimap docked in the HUD's top right corner, and the
 ## Map button opens the full-floor map (FloorMapOverlay; no map item needed). Rooms are seen when you
 ## stand in them, come within SEE_DISTANCE of an open doorway into them, or have one of their extracts or
 ## their stairs on screen, not under a Secret room's lid (FloorRoom.reveal(); there's no fog of war,
@@ -23,6 +23,10 @@ extends RaidLevel
 ## takes the next tier's entry item if it has one (Lab Zero's keycard below floor 10: refused, saying why,
 ## without one), saves the run at the next floor's entry with everything you carry and the run's tallies,
 ## and after a short fade with the floor's name builds the next floor (descend()).
+## Teleporters (DESIGN.md §5.2): a room's pad activates once its room is cleared (a Combat room when its
+## enemies are dead, any other when you walk in; Start's as you arrive), and from the full map you travel
+## to an activated one (travel_to(): a short fade, and you stand on it) whenever no enemy is alive for you
+## (travel_block() says why not). Nothing is saved mid-floor.
 
 const SCENE := "res://maps/floor.tscn"
 ## Metres from an open doorway within which you see into the next room.
@@ -31,10 +35,11 @@ const SEE_CHECK := 0.25
 ## Metres from a doorway's or corridor's middle line that count as in it (the camera pans along it).
 const WALKWAY_REACH := 1.6
 const MINIMAP_SIZE := 200.0
-const MINIMAP_MARGIN := 16.0
 const DESCEND_TEXT := "Loot quality rises, but so does danger."
 ## The descend fade sits where the extract fade does (RaidLevel.FADE_LAYER).
 const DESCEND_LAYER := 58
+## Bots hunting you (DESIGN.md §5.2: no travel then): after you, in a fight or looking for you.
+const HUNTING := [Bot.State.COMBAT, Bot.State.SEARCH, Bot.State.INVESTIGATE]
 
 var plan: FloorPlan
 var builder: FloorBuilder
@@ -44,10 +49,13 @@ var rooms: Array[FloorRoom] = []
 var generate_usec := 0
 var setup_usec := 0
 var minimap: FloorMap
+## The floor's teleporter pads (Teleporter; DESIGN.md §5.2).
+var teleporters: Array[Node3D] = []
 ## The floor's soft pressure (null on a debug floor).
 var pressure: FloorPressure
 
 var _see_timer := 0.0
+var _travelling := false
 
 
 func _enter_tree() -> void:
@@ -96,6 +104,15 @@ func _ready() -> void:
 			room.challenge.room = room
 			add_child(room.challenge)
 	_roll_center_chests()
+	teleporters.assign(builder.teleporters)
+	for pad: Teleporter in builder.teleporters:
+		var room := rooms[pad.room_id]
+		if room.type() == "combat":
+			room.cleared_room.connect(pad.activate)
+		else:
+			room.entered.connect(pad.activate)
+		if room.type() != "start":
+			pad.activated.connect(_on_teleporter_activated)
 	_add_minimap()
 	var camera := get_node_or_null("Camera3D") as TopDownCamera
 	if camera:  # The view stays in your room (DESIGN.md §15).
@@ -278,23 +295,29 @@ func reveal_map() -> void:
 
 
 ## You came into `room` for the first time: its enemies and its neighbours' spawn (out of sight behind
-## their doors).
+## their doors), and the rooms it has a door to are known on the maps (their outline and icon; a Secret
+## room only once it's found: DESIGN.md §13.9).
 func _on_room_entered(room: FloorRoom) -> void:
 	room.wake()
+	room.know()
 	for id in plan.neighbours(room.id()):
 		rooms[id].wake()
+		if rooms[id].type() != "secret" or rooms[id].seen:
+			rooms[id].know()
 
 
-## The minimap in the HUD's top left corner.
+## The minimap, docked in the HUD's top right corner (Hud.dock_minimap(): the floor's panel moves to the top
+## left), floors.json map minimap_size across.
 func _add_minimap() -> void:
-	var holder := get_node_or_null("HUD/HudRoot") as Control
+	var hud := get_node_or_null("HUD")
 	minimap = FloorMap.new()
 	minimap.name = "Minimap"
 	minimap.level = self
-	minimap.position = Vector2(MINIMAP_MARGIN, MINIMAP_MARGIN)
-	minimap.size = Vector2(MINIMAP_SIZE, MINIMAP_SIZE)
-	if holder:
-		holder.add_child(minimap)
+	minimap.pixels_per_metre = PmcAi.number(FloorConfig.map_config(), "minimap_scale", 2.4)
+	var side := PmcAi.number(FloorConfig.map_config(), "minimap_size", MINIMAP_SIZE)
+	minimap.size = Vector2(side, side)
+	if hud and hud.has_method("dock_minimap"):
+		hud.dock_minimap(minimap)
 	else:
 		var layer := CanvasLayer.new()
 		layer.name = "MinimapLayer"
@@ -312,6 +335,95 @@ func toggle_map() -> void:
 	overlay.name = "MapOverlay"
 	add_child(overlay)
 	overlay.show_floor(self)
+
+
+## Holding Tab (DESIGN.md §17.1; InventoryLayer): the full map shows while it's held (`held`), and goes
+## when it's let go. Not while it's already open from the Map button.
+func hold_map(held: bool) -> void:
+	var open := get_node_or_null("MapOverlay") as FloorMapOverlay
+	if held and open == null and _player and not _player.is_dead and not _raid.is_over():
+		toggle_map()
+		(get_node("MapOverlay") as FloorMapOverlay).held = true
+	elif not held and open and open.held:
+		open.close()
+
+
+func _on_teleporter_activated() -> void:
+	var hud := get_node_or_null("HUD")
+	if hud and hud.has_method("show_message"):
+		hud.show_message("Teleporter active: travel from the map (%s)" % Settings.key_label("map_view"), 3.0)
+
+
+## Why you can't travel to `pad` now ("" if you can; DESIGN.md §5.2): it must be activated and in another
+## room, and no enemy alive for you: none awake in the room you're in, none hunting you (after you, in a
+## fight or looking for you), no wave on (the floor's pressure, a challenge, a cursed chest's). A room's
+## enemies you've never come into don't count, though they're awake behind its doors.
+func travel_block(pad: Node3D) -> String:
+	if _travelling:
+		return "Already on the way"
+	if pad == null or not is_instance_valid(pad) or not pad.get("active"):
+		return "That teleporter isn't active: clear its room first"
+	if _player == null or _player.is_dead or _raid.is_over():
+		return "You can't travel now"
+	var here := room_at(_player.global_position)
+	if here and here.id() == int(pad.room_id):
+		return "You're already in that room"
+	if here and not here.enemies_alive().is_empty():
+		return "Enemies in this room: clear it first"
+	if pressure and not pressure.alive().is_empty():
+		return "A wave is hunting you"
+	for room in rooms:
+		if room.challenge and room.challenge.active and not room.challenge.done:
+			return "The challenge is on"
+		for chest in room.center_chests:
+			if chest.wave.any(func(bot: Bot) -> bool: return is_instance_valid(bot) and not bot.is_dead):
+				return "The cursed chest's wave is still alive"
+	for node in get_tree().get_nodes_in_group("bots"):
+		var bot := node as Bot
+		if bot and not bot.is_dead and bot.ai_enabled and bot.target == _player and bot.state in HUNTING:
+			return "Something is hunting you"
+	return ""
+
+
+## Travels to `pad` if you can (travel_block()): a short fade (floors.json teleporters fade_seconds) out,
+## you stand on the pad with the camera there (no pan across the floor), and a fade back in. True if it
+## went.
+func travel_to(pad: Node3D) -> bool:
+	if travel_block(pad) != "":
+		return false
+	_travelling = true
+	var seconds := PmcAi.number(FloorConfig.teleporters(), "fade_seconds", 0.35)
+	var layer := CanvasLayer.new()
+	layer.name = "TravelFade"
+	layer.layer = DESCEND_LAYER
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var black := ColorRect.new()
+	black.color = Color.BLACK
+	black.modulate.a = 0.0
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(black)
+	var tween := layer.create_tween()
+	tween.tween_property(black, "modulate:a", 1.0, seconds)
+	tween.tween_callback(_arrive.bind(pad))
+	tween.tween_property(black, "modulate:a", 0.0, seconds)
+	tween.tween_callback(func() -> void:
+		_travelling = false
+		layer.queue_free())
+	return true
+
+
+func _arrive(pad: Node3D) -> void:
+	if _player == null or _player.is_dead:
+		return
+	_player.global_position = pad.arrival_point()
+	_player.velocity = Vector3.ZERO
+	_player.reset_physics_interpolation()
+	var camera := get_node_or_null("Camera3D") as TopDownCamera
+	if camera:
+		camera.snap()
+	_see_timer = 0.0
 
 
 ## True on a descent's floor (ENTER RAID or RESUME; not a debug floor).
