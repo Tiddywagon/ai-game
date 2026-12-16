@@ -88,7 +88,7 @@ func _data() -> void:
 		["a drain of 0", func(d: Dictionary) -> void: d.themes.bayside.hydration_drain = 0.0],
 		["rooms [12, 8]", func(d: Dictionary) -> void: d.rooms.first = [12, 8]],
 		["a tiny cell", func(d: Dictionary) -> void: d.grid.cell = 4.0],
-		["an unknown shape", func(d: Dictionary) -> void: d.shapes["3x3"] = 1],
+		["an unknown shape", func(d: Dictionary) -> void: d.shapes["4x4"] = 1],
 		["no Supply room", func(d: Dictionary) -> void: d.mix.supply.count = 0],
 		["a chance of 2", func(d: Dictionary) -> void: d.mix.trader.chance = 2.0],  # E21c: loot rooms left the mix (data/config/loot_rooms.json)
 		["a Treasure chance back in the mix", func(d: Dictionary) -> void: d.mix.treasure = {"chance": 0.75, "from": 1}],
@@ -119,7 +119,7 @@ func _templates() -> void:
 		shapes[entry.shape] = true
 		for type: String in entry.types:
 			types[type] = int(types.get(type, 0)) + 1
-	check(shapes.size() == 5, "footprints 1x1, 2x1, 1x2, 2x2 and L: %s" % [shapes.keys()])
+	check(config.SHAPES.keys().all(func(shape: String) -> bool: return shapes.has(shape)), "every footprint has a template (1x1 to 3x3, halls, L, T and U): %s" % [shapes.keys()])
 	var every := true
 	for type: String in config.ROOM_TYPES:
 		every = every and int(types.get(type, 0)) >= 1
@@ -189,8 +189,8 @@ func _landmarks() -> void:
 		var found: Array = poi._landmark_problems(copy)
 		check(found.any(func(problem: String) -> bool: return entry[1] in problem), "a broken copy is caught: %s (%s)" % [entry[0], found])
 	var own: Array = library.all().filter(func(entry: Dictionary) -> bool: return not (entry.landmarks as Array).is_empty())
-	check(own.size() >= 10 and own.all(func(entry: Dictionary) -> bool: return entry.theme != "common" and entry.shape != "L"),
-		"%d theme templates are built as landmarks (none L-shaped)" % own.size())
+	check(own.size() >= 10 and own.all(func(entry: Dictionary) -> bool: return entry.theme != "common" and config.is_rect(entry.shape)),
+		"%d theme templates are built as landmarks (none L, T or U-shaped)" % own.size())
 	var corner: Node3D = load("res://rooms/common/combat_corner.tscn").instantiate()
 	corner.landmarks = PackedStringArray(["main_hall"])
 	check(corner.problems().any(func(p: String) -> bool: return "landmark" in p), "an L-shaped landmark template is caught")
@@ -209,19 +209,19 @@ func _landmarks() -> void:
 			for room: Dictionary in plan.rooms:
 				var id := str(room.landmark)
 				var entry: Dictionary = poi.find(plan.theme, id) if id != "" else {}
-				if id != "" and (entry.is_empty() or room.shape == "L" or not room.type in poi.landmark_rooms(entry)):
+				if id != "" and (entry.is_empty() or not config.is_rect(room.shape) or not room.type in poi.landmark_rooms(entry)):
 					sound = false
-				if room.shape != "L" and room.type in ["loot", "combat"]:
+				if config.is_rect(room.shape) and room.type in ["loot", "combat"]:
 					eligible += 1
 				var built_as: Array = library.entry_of(str(room.template)).get("landmarks", [])
-				if id == "" and room.shape != "L" and built_as.any(func(own_id: String) -> bool:
+				if id == "" and config.is_rect(room.shape) and built_as.any(func(own_id: String) -> bool:
 						return not named.has(own_id) and room.type in poi.landmark_rooms(poi.find(plan.theme, own_id))):
 					templates_ok = false
 			var plain: int = poi.for_place(plan.theme).filter(func(entry: Dictionary) -> bool:
 				return poi.landmark_rooms(entry).any(func(type: String) -> bool: return type in ["loot", "combat"])).size()
 			if named.size() < mini(config.landmark_count(floor_number), mini(eligible, plain)):
 				counts_ok = false
-	check(sound, "every named room is one of its theme's landmarks, of a type it can name, never L-shaped")
+	check(sound, "every named room is one of its theme's landmarks, of a type it can name, never L, T or U-shaped")
 	check(counts_ok, "each floor names at least its count of rooms (4 on floor 1 to 7 on floor 12) when it has the rooms and the landmarks")
 	check(templates_ok, "a room built as a landmark is named after it (unless that landmark is named elsewhere)")
 	# The quests' places first: wanted landmarks are named on every floor of the theme that has a room for them.
@@ -251,7 +251,7 @@ func _landmarks() -> void:
 			var kind := "secret" if "secret" in poi.landmark_rooms(entry) else "locked" if "locked" in poi.landmark_rooms(entry) else "plain"
 			for pair: Array in plans.slice(0, 20):
 				var plan: RefCounted = generator.plan(pair[0], pair[1], "pmc", [entry.id])
-				var room_for: bool = plan.rooms.any(func(room: Dictionary) -> bool: return room.type in poi.landmark_rooms(entry) and room.shape != "L")
+				var room_for: bool = plan.rooms.any(func(room: Dictionary) -> bool: return room.type in poi.landmark_rooms(entry) and config.is_rect(room.shape))
 				if room_for:
 					placed[kind][1] += 1
 					if plan.landmarks().has(str(entry.id)):
@@ -369,6 +369,16 @@ const SCENE := "res://maps/floor.tscn"
 
 
 ## A floor built into a level (headless): {"level", "usec"} (the whole build, with the navigation bake).
+## The first run seed from `from` whose floor `floor_number` has a room of each of `types` (a fixed seed's
+## layout moves whenever the generator's tables do).
+func _seed_having(from: int, floor_number: int, types: Array) -> int:
+	for run_seed in range(from, from + 300):
+		var plan: RefCounted = generator.plan(run_seed, floor_number)
+		if types.all(func(type: String) -> bool: return plan.rooms.any(func(room: Dictionary) -> bool: return room.type == type)):
+			return run_seed
+	return from
+
+
 func _build_level(run_seed: int, floor_number: int, wake_all := true) -> Dictionary:
 	gs.raid = {"seed": run_seed, "floor": floor_number, "floor_side": "pmc"}
 	var started := Time.get_ticks_usec()
@@ -422,7 +432,7 @@ func _path(level: Node3D, from: Vector3, to: Vector3) -> bool:
 
 func _built() -> void:
 	section("A built floor")
-	var made := await _build_level(42, 4)
+	var made := await _build_level(_seed_having(42, 4, ["locked", "secret"]), 4)
 	var level: Node3D = made.level
 	var plan: RefCounted = level.plan
 	print(plan.to_text())
@@ -553,10 +563,10 @@ func _built() -> void:
 			"item":
 				kinds_ok = kinds_ok and zone.required_item == str(room.condition.item) and zone.consumes_item
 			"power":
-				kinds_ok = kinds_ok and zone.needs_power and level.find_children("PowerSwitch*", "Node3D", true, false).size() == 1
+				kinds_ok = kinds_ok and zone.needs_power and level.find_children("*", "PowerSwitch", true, false).size() == 1
 			_:
 				kinds_ok = kinds_ok and zone.kind == "always"
-		kinds_ok = kinds_ok and not zone.found
+		kinds_ok = kinds_ok and zone.found == level.rooms[room.id].seen
 	check(kinds_ok, "every extraction room has its extract zone, by kind, unfound until its room is seen")
 	# Seen rooms, the minimap and the floor map.
 	var minimap: Node = level.minimap
@@ -992,7 +1002,8 @@ func _extraction() -> void:
 	controller = level.get_node("Raid")
 	player = level.get_node("Player")
 	zone = _zone_of(level, "power")
-	var switch: Node = level.find_child("PowerSwitch", true, false)
+	var switches: Array = level.find_children("*", "PowerSwitch", true, false)  # Not a template's PowerSwitch marker.
+	var switch: Node = switches[0] if not switches.is_empty() else null
 	check(zone.block_reason(player).begins_with("No power") and switch != null and not level.rooms.filter(func(r: Node) -> bool: return r.extracts.has(zone))[0].contains(switch.global_position),
 		"a power extract needs the floor's power, switched on in another room")
 	controller.switch_power_on()

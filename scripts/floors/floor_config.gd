@@ -6,13 +6,24 @@ extends RefCounted
 ## (one row per floor) and each theme's look. problems() checks it when the items load.
 
 const PATH := "res://data/config/floors.json"
-## Room footprints on the grid, as cells from the room's origin cell (x east, y south).
+## Room footprints on the grid, as cells from the room's origin cell (x east, y south) (DESIGN.md §5.2): one
+## cell, two-cell rooms, the long halls (3x1, 1x3), the big rooms (2x2, 3x2, 2x3, 3x3) and the shapes that
+## aren't boxes (L, T: three across with one under the middle, U: three across with the middle one's top
+## cell missing).
 const SHAPES := {
 	"1x1": [Vector2i(0, 0)],
 	"2x1": [Vector2i(0, 0), Vector2i(1, 0)],
 	"1x2": [Vector2i(0, 0), Vector2i(0, 1)],
 	"2x2": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
 	"L": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
+	"3x1": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
+	"1x3": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)],
+	"3x2": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
+	"2x3": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2), Vector2i(1, 2)],
+	"3x3": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(0, 2),
+		Vector2i(1, 2), Vector2i(2, 2)],
+	"T": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)],
+	"U": [Vector2i(0, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
 }
 const ROOM_TYPES: Array[String] = ["start", "combat", "loot", "treasure", "locked", "supply", "trader", "secret",
 	"challenge", "extraction", "boss"]
@@ -158,6 +169,41 @@ static func grid() -> Dictionary:
 	return PmcAi.dict(data().get("grid"))
 
 
+## True if `shape` fills its box (every footprint but L, T and U): a landmark's PointOfInterest is a box.
+static func is_rect(shape: String) -> bool:
+	var cells: Array = SHAPES.get(shape, [])
+	var rect := Rect2i(Vector2i.ZERO, Vector2i.ONE)
+	for cell: Vector2i in cells:
+		rect = rect.expand(cell).expand(cell + Vector2i.ONE)
+	return not cells.is_empty() and rect.size.x * rect.size.y == cells.size()
+
+
+## How rooms are joined (DESIGN.md §5.2; floors.json "corridors"): "apart" (the chance a room is put a
+## corridor away from the room it grows from instead of wall to wall), "length" ([min, max] empty cells
+## the corridor crosses) and "bend" (the chance it turns once on the way).
+static func corridors() -> Dictionary:
+	return PmcAi.dict(data().get("corridors"))
+
+
+## Multi-level rooms (floors.json "levels"): "max_height" (metres: the highest a raised platform may
+## stand) and "max_slope" (degrees: the steepest its ramps may climb).
+static func levels() -> Dictionary:
+	return PmcAi.dict(data().get("levels"))
+
+
+## The teleporters (floors.json "teleporters"): "chance" (a room has one), "never" (room types that
+## never do), "always" (room types that always do), "fade_seconds" (the travel's fade out and in).
+static func teleporters() -> Dictionary:
+	return PmcAi.dict(data().get("teleporters"))
+
+
+## The full-floor map (floors.json "map"): "minimap_size" (px), "minimap_scale" (px a metre), "zoom"
+## ([out, in]: times the floor fitted to the screen), "open_zoom", "zoom_step", "pan_speed" (px a second
+## on the right stick or the arrows), "tab_hold" (seconds Tab is held before the map shows).
+static func map_config() -> Dictionary:
+	return PmcAi.dict(data().get("map"))
+
+
 static func cell_size() -> float:
 	return PmcAi.number(grid(), "cell", 12.0)
 
@@ -244,7 +290,8 @@ static func problems_of(table: Dictionary) -> Array[String]:
 		found.append("floors.json: shapes must weigh 1x1 above 0")
 	for shape: String in shapes:
 		if not SHAPES.has(shape) or float(shapes[shape]) < 0.0:
-			found.append("floors.json: shapes.%s is not a footprint (1x1, 2x1, 1x2, 2x2, L) with a weight" % shape)
+			found.append("floors.json: shapes.%s is not a footprint (%s) with a weight" % [shape, ", ".join(SHAPES.keys())])
+	found.append_array(_layout_problems(table))
 	found.append_array(_mix_problems(PmcAi.dict(table.get("mix")), bottom_floor))
 	found.append_array(_extraction_problems(PmcAi.dict(table.get("extraction"))))
 	found.append_array(_run_problems(PmcAi.dict(table.get("pressure")), PmcAi.dict(table.get("run")), bottom_floor))
@@ -289,6 +336,45 @@ static func problems_of(table: Dictionary) -> Array[String]:
 			if not str(shape.get("shape", "")) in ["box", "cylinder"] or not size is Array or size.size() != 3 \
 					or (size as Array).any(func(v: Variant) -> bool: return float(v) <= 0.0) or not shape.get("color") is Array:
 				found.append("floors.json: theme %s has a prop without a shape (box or cylinder), size and colour" % theme)
+	return found
+
+
+## The corridors, the multi-level rooms, the teleporters and the full map (DESIGN.md §5.2, §5.8).
+static func _layout_problems(table: Dictionary) -> Array[String]:
+	var found: Array[String] = []
+	var ways := PmcAi.dict(table.get("corridors"))
+	var length: Variant = ways.get("length")
+	if PmcAi.number(ways, "apart", -1.0) < 0.0 or PmcAi.number(ways, "apart", -1.0) > 1.0 or PmcAi.number(ways, "bend", -1.0) < 0.0 \
+			or PmcAi.number(ways, "bend", -1.0) > 1.0:
+		found.append("floors.json: corridors.apart and corridors.bend must be chances, 0 to 1")
+	if not length is Array or length.size() != 2 or int(length[0]) < 1 or int(length[1]) < int(length[0]) or int(length[1]) > 3:
+		found.append("floors.json: corridors.length must be [min, max] cells, 1 to 3")
+	var levels_entry := PmcAi.dict(table.get("levels"))
+	if PmcAi.number(levels_entry, "max_height", 0.0) <= 0.0 or PmcAi.number(levels_entry, "max_height", 0.0) > 0.8:
+		found.append("floors.json: levels.max_height must be above 0 and at most 0.8 m (low enough to shoot over)")
+	if PmcAi.number(levels_entry, "max_slope", 0.0) <= 0.0 or PmcAi.number(levels_entry, "max_slope", 0.0) > 40.0:
+		found.append("floors.json: levels.max_slope must be above 0 and at most 40 degrees (the AI and you walk up it)")
+	var pads := PmcAi.dict(table.get("teleporters"))
+	var chance := PmcAi.number(pads, "chance", -1.0)
+	var never: Variant = pads.get("never")
+	var always: Variant = pads.get("always")
+	if chance < 0.0 or chance > 1.0 or PmcAi.number(pads, "fade_seconds", 0.0) <= 0.0:
+		found.append("floors.json: teleporters needs a chance 0 to 1 and fade_seconds above 0")
+	if not never is Array or not always is Array or (never as Array).any(func(v: Variant) -> bool: return not str(v) in ROOM_TYPES) \
+			or (always as Array).any(func(v: Variant) -> bool: return not str(v) in ROOM_TYPES or v in never) or not "start" in (always as Array) \
+			or not ["boss", "secret", "locked"].all(func(type: String) -> bool: return type in (never as Array)):
+		found.append("floors.json: teleporters.never must hold boss, secret and locked, always must hold start, both room types, none in both")
+	var map := PmcAi.dict(table.get("map"))
+	var zoom: Variant = map.get("zoom")
+	if not zoom is Array or zoom.size() != 2 or float(zoom[0]) <= 0.0 or float(zoom[1]) <= float(zoom[0]) \
+			or PmcAi.number(map, "open_zoom", 0.0) < float(zoom[0]) or PmcAi.number(map, "open_zoom", 0.0) > float(zoom[1]):
+		found.append("floors.json: map.zoom must be [out, in] above 0 with open_zoom between")
+	if PmcAi.number(map, "zoom_step", 0.0) <= 1.0 or PmcAi.number(map, "pan_speed", 0.0) <= 0.0 or PmcAi.number(map, "minimap_size", 0.0) < 120.0 \
+			or PmcAi.number(map, "minimap_scale", 0.0) <= 0.0:
+		found.append("floors.json: map needs a zoom_step above 1, a pan_speed above 0, a minimap_size of 120 px or more and a minimap_scale above 0")
+	var hold := PmcAi.number(map, "tab_hold", 0.0)
+	if hold < 0.1 or hold > 0.6:
+		found.append("floors.json: map.tab_hold must be 0.1 to 0.6 s (a tap still opens the inventory, a hold shows the map)")
 	return found
 
 

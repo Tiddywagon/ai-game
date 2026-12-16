@@ -156,13 +156,22 @@ func landmarks() -> Dictionary:
 	return result
 
 
-## A room's centre: its first cell's (where its template's origin is), or the middle of a 2x2.
+## A room's centre: the middle of its cells for a room that fills its box (a 1x1's cell centre, the middle
+## of a 2x2 or a 3x1), else the centre of its cell nearest their middle (an L's corner cell, a T's middle
+## top cell, a U's bottom middle): always inside it and on its clear centre cross.
 func room_centre(id: int) -> Vector3:
 	var room := rooms[id]
 	var sum := Vector3.ZERO
 	for at: Vector2i in room.cells:
 		sum += cell_centre(at)
-	return sum / room.cells.size() if room.shape != "L" else cell_centre(room.origin)
+	var middle: Vector3 = sum / room.cells.size()
+	if FloorConfig.is_rect(str(room.shape)):
+		return middle
+	var best: Vector3 = cell_centre(room.origin)
+	for at: Vector2i in room.cells:
+		if cell_centre(at).distance_to(middle) < best.distance_to(middle) - 0.001:
+			best = cell_centre(at)
+	return best
 
 
 ## The room layout as text (the debug regenerate prints it): a line per room, the extracts, and a grid.

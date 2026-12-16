@@ -5,7 +5,8 @@ extends RefCounted
 ## A theme's pool is its own folder's templates and the common ones. Each is read once into an entry:
 ## {"path", "name", "theme" (its folder), "shape", "cells", "types", "weight", "sockets" (the edges a door
 ## can go on, "x,y,side"), "landmarks" (the landmark ids it's built as), "markers" ({kind: count}), "marker_names" (every marker's name in scene order,
-## as FloorBuilder meets them: FloorLoot.spots() reads a floor's loot spots from them)}.
+## as FloorBuilder meets them: FloorLoot.spots() reads a floor's loot spots from them), "platforms" (its
+## raised platforms: a multi-level room has one or more)}.
 
 const ROOT := "res://rooms"
 const COMMON := "common"
@@ -94,7 +95,7 @@ static func read(path: String, theme: String) -> Dictionary:
 	var entry := {"path": path, "name": path.get_file().get_basename(), "theme": theme, "shape": room.shape,
 		"cells": room.cells(), "types": room.types, "weight": room.weight, "sockets": room.socket_edges(),
 		"markers": markers, "marker_names": names, "display_name": room.display_name, "landmarks": Array(room.landmarks),
-		"problems": room.problems()}
+		"platforms": room.find_children("*", "RaisedPlatform", true, false).size(), "problems": room.problems()}
 	room.free()
 	return entry
 

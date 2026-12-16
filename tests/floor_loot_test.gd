@@ -604,7 +604,9 @@ func _special_floor() -> void:
 	controller.elapsed = 400.0
 	await wait(0.3)
 	var cache_spot: Dictionary = floor_loot.spots(plan).filter(func(spot: Dictionary) -> bool: return spot.kind == "cache")[0]
-	var cache_items: Array = floor_loot.roll_spot(cache_spot).map(func(it: RefCounted) -> String: return it.data.id)
+	var fit_grid: RefCounted = load("res://scripts/inventory/inventory_grid.gd").new(floor_loot.container(str(cache_spot.container)).grid_size, &"loot")
+	var cache_items: Array = floor_loot.roll_spot(cache_spot).filter(func(it: RefCounted) -> bool: return it.data.has_tag("special") or fit_grid.add(it)) \
+		.map(func(it: RefCounted) -> String: return it.data.id)  # What doesn't fit the crate is skipped, as on the maps.
 	check(events_node.events.size() == 2 and cache and not cache.sealed and cache.rolled_items.filter(func(it: RefCounted) -> bool: return it.data.category != FIGURE)
 		.map(func(it: RefCounted) -> String: return it.data.id) == cache_items, "at its time on the floor it opens, holding its seeded roll with the floor's rules")
 	var hud: Node = level.get_node_or_null("HUD")

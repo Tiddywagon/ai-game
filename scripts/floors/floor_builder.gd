@@ -138,6 +138,11 @@ func _build_room(room: Dictionary) -> void:
 	scene.position = plan.cell_centre(room.origin)
 	for box in scene.find_children("*", "CoverBox", true, false):
 		box.tint = CoverBox.COLORS[box.cover_material].lerp(_wall_color, 0.45)
+	for deck in scene.find_children("*", "RaisedPlatform", true, false):  # Multi-level rooms: a lighter deck, the accent round its edge.
+		deck.tint = floor_color.lightened(0.14)
+		deck.edge_color = FloorConfig.color(plan.theme, "accent")
+	for ramp in scene.find_children("*", "PlatformRamp", true, false):
+		ramp.tint = floor_color.lightened(0.07)
 	_geometry.add_child(scene)
 	_markers(room, node, scene)
 	_landmark(room, node)

@@ -385,8 +385,8 @@ static func _place_enemies(plan: FloorPlan) -> void:
 ## `wanted` that is this theme's (the list turned by the floor, so the next floor starts on another), in
 ## a room of a type it can name; then each room whose template is built as landmarks
 ## (RoomTemplate.landmarks) is one of those not yet named; then landmarks at random until the floor has
-## FloorConfig.landmark_count(). A landmark names one room a floor, and never an L-shaped room (its
-## PointOfInterest is a box).
+## FloorConfig.landmark_count(). A landmark names one room a floor, and never an L, T or U-shaped room
+## (its PointOfInterest is a box: FloorConfig.is_rect()).
 static func _place_landmarks(plan: FloorPlan, wanted: Array) -> void:
 	if not PoiTable.is_theme(plan.theme):
 		return
@@ -400,7 +400,7 @@ static func _place_landmarks(plan: FloorPlan, wanted: Array) -> void:
 	for id: Variant in mine:
 		_name_room(plan, rng, PoiTable.find(plan.theme, str(id)), placed)
 	for room in plan.rooms:
-		if room.landmark != "" or room.shape == "L":
+		if room.landmark != "" or not FloorConfig.is_rect(str(room.shape)):
 			continue
 		var own: Array = RoomLibrary.entry_of(str(room.template)).get("landmarks", [])
 		var options := own.filter(func(id: String) -> bool:
@@ -424,7 +424,7 @@ static func _name_room(plan: FloorPlan, rng: RandomNumberGenerator, entry: Dicti
 	if id == "" or placed.has(id):
 		return false
 	var types := PoiTable.landmark_rooms(entry)
-	var options := plan.rooms.filter(func(room: Dictionary) -> bool: return room.landmark == "" and room.shape != "L" and room.type in types)
+	var options := plan.rooms.filter(func(room: Dictionary) -> bool: return room.landmark == "" and FloorConfig.is_rect(str(room.shape)) and room.type in types)
 	if options.is_empty():
 		return false
 	options[rng.randi_range(0, options.size() - 1)].landmark = id
