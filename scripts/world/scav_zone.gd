@@ -60,7 +60,8 @@ func _spawn() -> void:
 
 
 ## Where its `count` Scavs start (world, seeded: the same every call until `avoid` changes): a random point
-## of the zone each, a little off it; one within avoid_radius of `avoid` goes to the point farthest from it.
+## of the zone each, a little off it; one within avoid_radius of `avoid` goes to the point farthest from it
+## (on it, if a little off would still be too near).
 func starts() -> Array[Vector3]:
 	var points := patrol_points()
 	var result: Array[Vector3] = []
@@ -83,6 +84,8 @@ func starts() -> Array[Vector3]:
 		var jitter := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
 		if avoid != Vector3.INF and _flat(start + jitter - avoid) < avoid_radius:
 			start = far
+			if _flat(start + jitter - avoid) < avoid_radius:
+				jitter = Vector3.ZERO
 		result.append(start + jitter)
 	return result
 

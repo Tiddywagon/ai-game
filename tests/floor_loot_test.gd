@@ -584,6 +584,9 @@ func _special_floor() -> void:
 		_calm_all()
 		sizes.append(challenge.alive().size())
 	check(challenge.wave == challenge.wave_count() and not challenge.done and sizes[1] > sizes[0], "the next waves come once each is dead, bigger: %s" % [sizes])
+	var wave_table: GDScript = load("res://scripts/floors/wave_table.gd")
+	check(challenge.wave_ids.size() == challenge.wave_count() and challenge.wave_ids.all(func(id: String) -> bool: return wave_table.fits(wave_table.find(id), 4, plan.theme, "challenge")),
+		"each wave is a challenge wave file for the floor (data/waves): %s" % [challenge.wave_ids])
 	for bot in challenge.alive():
 		bot.die()
 	await wait(0.3)

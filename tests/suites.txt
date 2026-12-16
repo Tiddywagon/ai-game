@@ -22,3 +22,4 @@ special_weapons
 relics
 loot_rooms
 rooms
+combat_rooms
