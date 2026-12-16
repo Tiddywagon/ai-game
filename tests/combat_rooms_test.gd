@@ -864,7 +864,8 @@ func _build_level(run_seed: int, floor_number: int) -> Node3D:
 	var arrival: Vector3 = level.plan.cell_centre(level.plan.rooms[1].origin)
 	for i in 600:
 		await physics_frame
-		if NavigationServer3D.map_get_iteration_id(map) > 0 and NavigationServer3D.map_get_closest_point(map, arrival).distance_to(arrival) < 1.0:
+		if NavigationServer3D.map_get_iteration_id(map) > 0 and NavigationServer3D.map_get_closest_point(map, arrival).distance_to(arrival) < 1.0 \
+				and NavigationServer3D.map_get_closest_point_owner(map, arrival) == level.get_node("Navigation").get_rid():  # This floor's mesh, not the last one's.
 			break
 	for bot in root.get_tree().get_nodes_in_group("bots"):
 		bot.ai_enabled = false

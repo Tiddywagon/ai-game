@@ -67,6 +67,8 @@ var entry := {}
 var phase := Phase.ON
 ## Hits it dealt so far.
 var hits := 0
+## How far its spikes are up, 0-1 (a spike trap: down, poking up as the tell, up while on).
+var spike_rise := 0.0
 ## Microseconds its physics took this run, and the ticks it ran (the budget's numbers).
 static var spent_usec := 0
 static var ticks := 0
@@ -196,6 +198,7 @@ func _animate(delta: float) -> void:
 			height = 0.1 + 0.04 * sin(_clock * 40.0)
 		elif phase == Phase.ON:
 			height = 1.0
+		spike_rise = height
 		var multimesh := _spikes.multimesh
 		for i in multimesh.instance_count:
 			var at := multimesh.get_instance_transform(i).origin

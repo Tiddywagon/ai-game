@@ -395,7 +395,8 @@ func _build_level(run_seed: int, floor_number: int, wake_all := true) -> Diction
 	var arrival: Vector3 = level.plan.cell_centre(level.plan.rooms[1].origin)  # Not the origin: an empty map answers that.
 	for i in 120:  # Until the navigation map has the baked floor in it.
 		await physics_frame
-		if NavigationServer3D.map_get_iteration_id(map) > 0 and NavigationServer3D.map_get_closest_point(map, arrival).distance_to(arrival) < 1.0:
+		if NavigationServer3D.map_get_iteration_id(map) > 0 and NavigationServer3D.map_get_closest_point(map, arrival).distance_to(arrival) < 1.0 \
+				and NavigationServer3D.map_get_closest_point_owner(map, arrival) == level.get_node("Navigation").get_rid():  # This floor's mesh, not the last one's.
 			break
 	return {"level": level, "usec": usec, "bots": placed}
 
