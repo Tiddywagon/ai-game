@@ -4,7 +4,8 @@ extends RefCounted
 ## war. The cutaway round the player (Cutaway), the silhouettes of actors behind walls (Silhouette), how
 ## projectiles show behind walls (Projectiles), the Secret room's cover (SecretCover), what counts as on
 ## screen (on_screen(): sound markers, subtitles, finding exits), how far a vision range stim pulls the
-## camera out (Player) and the frame budget. Read once;
+## camera out (Player), the frame budget and the camera on a generated floor (rooms: its lean toward your
+## aim and how it keeps the view in your room, FloorLevel.clamp_view()). Read once;
 ## problems() runs when the items load (ItemDB).
 
 const PATH := "res://data/config/camera.json"
@@ -104,4 +105,16 @@ static func problems_of(table: Dictionary) -> Array[String]:
 		found.append("camera.json: stims vision_range_zoom must be 0 to 2")
 	if not table.get("budget") is Dictionary or float(table.budget.get("update_ms", 0.0)) <= 0.0:
 		found.append("camera.json: budget needs update_ms above 0")
+	var rooms: Variant = table.get("rooms", {})
+	if not rooms is Dictionary:
+		found.append("camera.json: no rooms")
+		rooms = {}
+	if float(rooms.get("lean_share", -1.0)) < 0.0 or float(rooms.get("lean_share", 0.0)) > 0.5:
+		found.append("camera.json: rooms lean_share must be 0 to 0.5 (more and you lose sight of yourself)")
+	if float(rooms.get("lean_cap", -1.0)) < 0.0 or float(rooms.get("lean_cap", 0.0)) > 6.0:
+		found.append("camera.json: rooms lean_cap must be 0 to 6 m")
+	if float(rooms.get("past_walls", -1.0)) < 0.5 or float(rooms.get("past_walls", 0.0)) > 4.0:
+		found.append("camera.json: rooms past_walls must be 0.5 to 4 m (a room's walls stay in view)")
+	if float(rooms.get("keep_on_screen", 0.0)) < 0.4 or float(rooms.get("keep_on_screen", 0.0)) > 0.9:
+		found.append("camera.json: rooms keep_on_screen must be 0.4 to 0.9 (you're never at the screen's edge)")
 	return found

@@ -1143,10 +1143,18 @@ func _can_sprint() -> bool:
 
 ## Through a scope the camera pulls out and leads toward the aim point, so the longer view is on screen.
 ## A vision range bonus (a stim) pulls it out too: camera.json stims vision_range_zoom of the bonus.
+## On a generated floor (the camera kept in your room) it leans toward the aim point, mouse or right stick:
+## camera.json rooms lean_share of the way, at most lean_cap metres, fading out as a scope comes up.
 func _update_camera_view() -> void:
 	var camera := get_viewport().get_camera_3d() as TopDownCamera
 	if camera == null:
 		return
+	var lean := Vector3.ZERO
+	if camera.view_bounds.is_valid() and has_aim:
+		var to_point := aim_point - global_position
+		lean = (Vector3(to_point.x, 0.0, to_point.z) * CameraConfig.number("rooms", "lean_share", 0.25)) \
+			.limit_length(CameraConfig.number("rooms", "lean_cap", 3.0)) * (1.0 - optic_blend)
+	camera.lean_offset = lean
 	var sight := maxf(1.0, 1.0 + CameraConfig.number("stims", "vision_range_zoom", 0.6) * (status_range_multiplier() - 1.0))
 	var optic := VisionSystem.config.optic(current_optic())
 	if optic == null or optic_blend <= 0.0:

@@ -28,6 +28,8 @@ const SCENE := "res://maps/floor.tscn"
 ## Metres from an open doorway within which you see into the next room.
 const SEE_DISTANCE := 7.0
 const SEE_CHECK := 0.25
+## Metres from a doorway's or corridor's middle line that count as in it (the camera pans along it).
+const WALKWAY_REACH := 1.6
 const MINIMAP_SIZE := 200.0
 const MINIMAP_MARGIN := 16.0
 const DESCEND_TEXT := "Loot quality rises, but so does danger."
@@ -95,6 +97,10 @@ func _ready() -> void:
 			add_child(room.challenge)
 	_roll_center_chests()
 	_add_minimap()
+	var camera := get_node_or_null("Camera3D") as TopDownCamera
+	if camera:  # The view stays in your room (DESIGN.md §15).
+		camera.view_bounds = clamp_view
+		camera.snap()
 	if _player:  # Relics (DESIGN.md §6.10): Crown of the Deep counts the floors down, the Compass shows the floor.
 		if is_run():
 			_player.relics.set_floors_down(int(GameState.run.get("floor", 1)) - int(GameState.run.get("start", 1)))
@@ -134,6 +140,80 @@ func room_at(point: Vector3) -> FloorRoom:
 		if room.contains(point):
 			return room
 	return null
+
+
+## The doorway or corridor `point` is in (within WALKWAY_REACH of its middle line): {"link" (a
+## FloorBuilder link), "t" (0 at room a's doorway to 1 at room b's, by the distance along it)}; {} if none.
+func walkway_at(point: Vector3) -> Dictionary:
+	var flat := Vector2(point.x, point.z)
+	var best := {}
+	var nearest := WALKWAY_REACH
+	for link: Dictionary in builder.links:
+		var points: Array = link.path
+		var total := 0.0
+		for i in points.size() - 1:
+			total += (points[i] as Vector3).distance_to(points[i + 1])
+		var walked := 0.0
+		for i in points.size() - 1:
+			var a := Vector2(points[i].x, points[i].z)
+			var along := Vector2(points[i + 1].x, points[i + 1].z) - a
+			var length := along.length()
+			var share := clampf((flat - a).dot(along) / maxf(length * length, 0.0001), 0.0, 1.0)
+			var off := flat.distance_to(a + along * share)
+			if off < nearest:
+				nearest = off
+				best = {"link": link, "t": clampf((walked + share * length) / maxf(total, 0.0001), 0.0, 1.0)}
+			walked += length
+	return best
+
+
+## The camera on a floor (DESIGN.md §15; TopDownCamera.view_bounds): `wanted` (the followed point, leaned
+## toward your aim) moved so `camera`'s view round it at `zoom_factor` shows no more than camera.json rooms
+## past_walls beyond the walls of the room you stand in (`at`), a room smaller than the view centred on
+## screen (room_view()). In a doorway or corridor it's part way from one room's view to the other's by how
+## far along you are (walkway_at()): a pan, never a snap. You always stay inside keep_on_screen of the
+## screen's half width and height from its middle. Anywhere else it follows freely.
+func clamp_view(at: Vector3, wanted: Vector3, camera: TopDownCamera, zoom_factor := 1.0) -> Vector3:
+	var result := wanted
+	var room := room_at(at)
+	if room:
+		result = room_view(room, wanted, camera, zoom_factor)
+	else:
+		var way := walkway_at(at)
+		if way.is_empty():
+			return wanted
+		var from := room_view(rooms[int(way.link.rooms[0])], wanted, camera, zoom_factor)
+		var to := room_view(rooms[int(way.link.rooms[1])], wanted, camera, zoom_factor)
+		result = from.lerp(to, smoothstep(0.0, 1.0, float(way.t)))
+	var keep := camera.ground_view(zoom_factor, CameraConfig.number("rooms", "keep_on_screen", 0.6))
+	result.x = clampf(result.x, at.x - keep.end.x, at.x - keep.position.x)
+	result.z = clampf(result.z, at.z - keep.end.y, at.z - keep.position.y)
+	return result
+
+
+## `wanted` moved so `camera`'s view round it shows no more than camera.json rooms past_walls beyond
+## `room`'s inner walls; on an axis the room (with that margin) is smaller than the view, the room is
+## centred on screen (north to south by its edges' places on screen: the far side looks shorter).
+static func room_view(room: FloorRoom, wanted: Vector3, camera: TopDownCamera, zoom_factor := 1.0) -> Vector3:
+	var view := camera.ground_view(zoom_factor)
+	var box := room.bounds().grow(CameraConfig.number("rooms", "past_walls", 1.5))
+	var low := box.position - view.position
+	var high := box.end - view.end
+	var result := wanted
+	result.x = box.get_center().x if low.x > high.x else clampf(wanted.x, low.x, high.x)
+	if low.y <= high.y:
+		result.z = clampf(wanted.z, low.y, high.y)
+		return result
+	var lo := high.y  # Where its north and south edges are as far above and below the screen's middle.
+	var hi := low.y
+	for i in 24:
+		var mid := (lo + hi) / 2.0
+		if camera.screen_share(mid - box.position.y, zoom_factor) + camera.screen_share(mid - box.end.y, zoom_factor) > 0.0:
+			hi = mid
+		else:
+			lo = mid
+	result.z = (lo + hi) / 2.0
+	return result
 
 
 func player_node() -> Player:

@@ -98,6 +98,16 @@ func contains(point: Vector3, margin := 0.0) -> bool:
 	return false
 
 
+## Its inside on the ground (x, z): the box round its cells, to their inner wall faces (an L, T or U's
+## notch included).
+func bounds() -> Rect2:
+	var result := Rect2()
+	for at: Vector2i in room.get("cells", []):
+		var cell := Rect2(Vector2(at.x, at.y) * cell_size - Vector2.ONE * half_inside, Vector2.ONE * half_inside * 2.0)
+		result = cell if result.size == Vector2.ZERO else result.merge(cell)
+	return result
+
+
 ## Its enemies still alive (in it only, if `inside`): its zones' Scavs and guards, and in the Boss room
 ## the boss and its guards.
 func enemies_alive(inside := false) -> Array[Bot]:
