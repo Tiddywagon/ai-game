@@ -35,7 +35,7 @@ behaves; these files say what is left to build and how the work is done, so the 
 | E21c | Loot rooms 1-3 a floor: valuables and center chests, six chest tiers with per-floor odds, locks, mimic, cursed and pick-one-of-two twists, synergy weighting (pack 4.2c): [E21_special_weapons_relics_loot_rooms.md](E21_special_weapons_relics_loot_rooms.md) (suite `tests/loot_rooms_test.gd`) | done |
 | E22a | Gungeon layout (new room shapes, multi-level rooms, short corridors), room-bounded camera that leans toward the cursor, Isaac-style top-right minimap, zoomable map, teleporters: [E22_rooms_isaac_gungeon.md](E22_rooms_isaac_gungeon.md) (suite `tests/rooms_test.gd`) | done |
 | E22b | Combat rooms: door slam, spawn warnings, cleared sound; enemy waves as data; room-clear rewards; timed, no-reload and ambush trials: [E22_rooms_isaac_gungeon.md](E22_rooms_isaac_gungeon.md) (suite `tests/combat_rooms_test.gd`) | done |
-| E22c | Exploding barrels, junk crates, flippable tables in every room, spike, fire, toxic and electric hazards by depth: [E22_rooms_isaac_gungeon.md](E22_rooms_isaac_gungeon.md) | to do |
+| E22c | Exploding barrels, junk crates, flippable tables in every room, spike, fire, toxic and electric hazards by depth: [E22_rooms_isaac_gungeon.md](E22_rooms_isaac_gungeon.md) (suite `tests/props_hazards_test.gd`) | done |
 | | **The first batch (through E9) is complete**: every step is done and no known bug is open | |
 
 The tables the original requests referred to ("the 6 loadouts from the table", the barter table) never came
