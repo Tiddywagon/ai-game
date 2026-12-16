@@ -1,0 +1,2 @@
+{"name": "Scav patrol", "floors": [1, 12], "themes": [], "fights": [], "weight": 4,
+ "enemies": [{"profile": "scav", "count": 1}, {"profile": "guard", "count": 1}]}

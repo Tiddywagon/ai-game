@@ -1,0 +1,16 @@
+{
+  "_comment": "Combat rooms on the floors (DESIGN.md §5.2, plan E22b; read by CombatRooms, checked when the items load: CombatRooms.problems()). Walking into a Combat room (FloorRoom LOCK_MARGIN in from its walls) with enemies to fight: its doors slam shut (slam: seconds the doors take, shake the camera shake 0-1, sound: parts mixed into one clip, each a SpecialSounds block {wave, pitch, end, length, noise} with at: seconds into the clip) and a glowing marker shows on the floor where each enemy will appear (markers: seconds before they appear, radius metres, color [r, g, b], keep_away: metres from you within which an enemy never appears, moved to the room's enemy spot farthest from you). The doors open when every enemy is dead, with the cleared sound and a short banner (cleared: banner_seconds, sound). trials: the room challenge variants of a Combat room, rolled for each Combat room with enemies on its own stream: chance [floor 1, bottom floor] evenly between, then a kind by weight among those from their floor (from): timed (clear the room within seconds [base, more per enemy] for the bonus; warn: seconds left when the timer turns red; time out: no reward from the room at all), no_reload (no reloading while the doors are shut; a special weapon's pool counts as its magazine, so it still reloads from it) and ambush (a second wave, as big as the first, comes gap seconds after the first is dead, with its markers). A trial beaten gives room_rewards.json trial_bonus.",
+  "slam": {"seconds": 0.12, "shake": 0.45,
+    "sound": [{"wave": "noise", "pitch": 120, "end": 0.4, "length": 0.32, "noise": 0.85, "at": 0.0}, {"wave": "square", "pitch": 70, "end": 0.5, "length": 0.28, "noise": 0.35, "at": 0.0}, {"wave": "saw", "pitch": 220, "end": 0.6, "length": 0.12, "noise": 0.5, "at": 0.05}]},
+  "markers": {"seconds": 0.8, "radius": 0.55, "color": [1.0, 0.32, 0.18], "keep_away": 3.0},
+  "cleared": {"banner_seconds": 1.6,
+    "sound": [{"wave": "triangle", "pitch": 523, "end": 1.0, "length": 0.18, "noise": 0.0, "at": 0.0}, {"wave": "triangle", "pitch": 659, "end": 1.0, "length": 0.18, "noise": 0.0, "at": 0.1}, {"wave": "sine", "pitch": 784, "end": 1.0, "length": 0.45, "noise": 0.0, "at": 0.2}, {"wave": "sine", "pitch": 1046, "end": 1.0, "length": 0.5, "noise": 0.0, "at": 0.3}]},
+  "trials": {
+    "chance": [0.12, 0.35],
+    "kinds": {
+      "timed": {"name": "Timed trial", "weight": 1, "from": 1, "seconds": [16, 7], "warn": 5},
+      "no_reload": {"name": "No reloading", "weight": 1, "from": 2},
+      "ambush": {"name": "Ambush", "weight": 1, "from": 3, "gap": 1.5}
+    }
+  }
+}

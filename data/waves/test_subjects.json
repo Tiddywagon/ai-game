@@ -1,0 +1,2 @@
+{"name": "Test subjects", "floors": [11, 12], "themes": ["lab_zero"], "fights": [], "weight": 3,
+ "enemies": [{"profile": "scav", "name": "Test subject", "count": 2, "health": 1.3, "pushes": true}, {"profile": "guard", "name": "Orderly", "count": 1, "health": 1.2}]}

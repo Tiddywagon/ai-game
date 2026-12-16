@@ -1,0 +1,18 @@
+{
+  "_comment": "Room-clear rewards (Isaac style: DESIGN.md §5.6, plan E22b; read by RoomRewards, checked when the items load: RoomRewards.problems()). Each Combat room, once cleared, has chance [floor 1, bottom floor] (evenly between) of dropping one reward at its centre, the kind by weight (kinds: {first, last} per kind, evenly between), seeded by the room. health_small and health_big: a health pickup of hp HP you walk over, spread over your damaged parts worst first as a medkit's pool is (it stays if you're unhurt). ammo: rounds of what's loaded in the gun in hand (its commonest round if none), magazines × its magazine, at most a stack; with a special weapon in hand a canister for it; nothing in hand: the next gun on you, else roubles. key: the floor's key (a lockpick's job too: the tier's key, or on a keyless floor the next tier's, LootRooms.floor_key()) with one use left. roubles: base on floor 1, per_floor more each floor down, × a roll in spread. ticket: a scratch ticket from the lottery table with the floor's rules. chest: a small chest you open with F: a Wooden or an Iron one (iron: the share of Iron chests [floor 1, bottom floor]) holding items [min, max] of loose loot with the floor's rules, kept to its tier's rarity range (loot_rooms.json tiers: Wooden Common-Uncommon, Iron Uncommon-Rare), marked as from a chest. trial_bonus: a trial beaten (combat_rooms.json trials) always drops the room's reward (chance) and a chest of that tier beside it.",
+  "chance": [0.35, 0.6],
+  "kinds": {
+    "health_small": {"first": 30, "last": 20},
+    "health_big": {"first": 8, "last": 14},
+    "ammo": {"first": 24, "last": 20},
+    "key": {"first": 4, "last": 8},
+    "roubles": {"first": 20, "last": 16},
+    "ticket": {"first": 8, "last": 8},
+    "chest": {"first": 6, "last": 14}
+  },
+  "health": {"health_small": 40, "health_big": 100},
+  "ammo": {"magazines": 1.5},
+  "roubles": {"base": 1500, "per_floor": 500, "spread": [0.75, 1.25]},
+  "chest": {"iron": [0.15, 0.7], "items": [1, 2]},
+  "trial_bonus": {"chance": 1.0, "chest": "iron"}
+}

@@ -241,6 +241,10 @@ func to_text() -> String:
 			extra += "  teleporter"
 		if str(room.get("landmark", "")) != "":
 			extra += "  landmark: %s" % str(PoiTable.find(theme, str(room.landmark)).get("name", room.landmark))
+		if str(room.get("wave", "")) != "":
+			extra += "  wave: %s" % WaveTable.name_of(str(room.wave))
+		if str(room.get("trial", "")) != "":
+			extra += "  trial: %s%s" % [CombatRooms.trial_name(str(room.trial)), " (then %s)" % WaveTable.name_of(str(room.ambush_wave)) if str(room.get("ambush_wave", "")) != "" else ""]
 		if str(room.get("chest_tier", "")) != "":
 			extra += "  chest: %s%s" % [LootRooms.tier_name(str(room.chest_tier)), ", " + LootRooms.twist_name(str(room.twist)) if str(room.twist) != "" else ""]
 		var links := PackedStringArray()

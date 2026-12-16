@@ -11,7 +11,8 @@ extends RaidLevel
 ## stand in them, come within SEE_DISTANCE of an open doorway into them, or have one of their extracts or
 ## their stairs on screen, not under a Secret room's lid (FloorRoom.reveal(); there's no fog of war,
 ## DESIGN.md §13.6); a room's enemies spawn when you first come into it or a room with a door to it
-## (_on_room_entered()).
+## (_on_room_entered()), a Combat room's as you walk into it (RoomFight: the slam, spawn markers, its trial
+## and its reward).
 ## Debug (DESIGN.md §5.3): start(seed, floor, side) opens a debug floor (the test level's F11, or
 ## `-- --floor=N --seed=S [--side=scav]` on the command line: cmdline_request()); on a floor F11 builds the
 ## next seed's floor, Shift+F11 the next floor down, and the room layout is printed (FloorPlan.to_text())
@@ -103,6 +104,12 @@ func _ready() -> void:
 			room.challenge.level = self
 			room.challenge.room = room
 			add_child(room.challenge)
+		if room.type() == "combat":  # Its fight (DESIGN.md §5.2): the slam, spawn markers, waves, trial, reward.
+			room.fight = RoomFight.new()
+			room.fight.name = "Fight%d" % room.id()
+			room.fight.level = self
+			room.fight.room = room
+			add_child(room.fight)
 	_roll_center_chests()
 	teleporters.assign(builder.teleporters)
 	for pad: Teleporter in builder.teleporters:
@@ -295,13 +302,16 @@ func reveal_map() -> void:
 
 
 ## You came into `room` for the first time: its enemies and its neighbours' spawn (out of sight behind
-## their doors), and the rooms it has a door to are known on the maps (their outline and icon; a Secret
-## room only once it's found: DESIGN.md §13.9).
+## their doors), but a Combat room's only as you walk into it (its RoomFight, with spawn markers), and the
+## rooms it has a door to are known on the maps (their outline and icon; a Secret room only once it's
+## found: DESIGN.md §13.9).
 func _on_room_entered(room: FloorRoom) -> void:
-	room.wake()
+	if room.type() != "combat":
+		room.wake()
 	room.know()
 	for id in plan.neighbours(room.id()):
-		rooms[id].wake()
+		if rooms[id].type() != "combat":
+			rooms[id].wake()
 		if rooms[id].type() != "secret" or rooms[id].seen:
 			rooms[id].know()
 
@@ -356,9 +366,10 @@ func _on_teleporter_activated() -> void:
 
 ## Why you can't travel to `pad` now ("" if you can; DESIGN.md §5.2): it must be activated and in another
 ## room, and no enemy alive for you: none awake in the room you're in (its own, or any hostile standing in
-## it), none hunting you (after you, in a fight or looking for you), no wave on (the floor's pressure, a
-## challenge, a cursed chest's). A room's enemies you've never come into don't count, though they're awake
-## behind its doors.
+## it) and no fight on in it (a Combat room's from its slam until its doors open: its markers, an ambush's
+## wait), none hunting you (after you, in a fight or looking for you), no wave on (the floor's pressure, a
+## challenge, a cursed chest's). A room's enemies you've never come into don't count: a Combat room's
+## haven't spawned, other rooms' are awake behind its doors.
 func travel_block(pad: Node3D) -> String:
 	if _travelling:
 		return "Already on the way"
@@ -369,7 +380,7 @@ func travel_block(pad: Node3D) -> String:
 	var here := room_at(_player.global_position)
 	if here and here.id() == int(pad.room_id):
 		return "You're already in that room"
-	if here and not here.enemies_alive().is_empty():
+	if here and (not here.enemies_alive().is_empty() or here.fighting()):
 		return "Enemies in this room: clear it first"
 	if pressure and not pressure.alive().is_empty():
 		return "A wave is hunting you"

@@ -5,7 +5,8 @@ extends Node
 ## challenge is on") and sends `waves` waves at you, one after another, each coming in at the room's Enemy
 ## markers once the last is dead and `gap` seconds have passed. Harder than the floor: the first wave on
 ## floor 1 is size[0] enemies, size[1] more per floor below, more_per_wave more each wave; guard_share of a
-## wave (more per floor) are boss guards rather than Scavs, everyone with health × health. Beat the last
+## wave (more per floor) are boss guards rather than Scavs, everyone with health × health; who they are
+## comes from a "challenge" wave file for the floor and theme (WaveTable, one picked per wave). Beat the last
 ## wave and the doors open and the reward chest unseals (rolled then with the room's rules: at least Rare,
 ## Epic and Legendary ×1.5 on top of the floor's, 4-6 items: FloorLoot). Its enemies are seeded by the
 ## run, the floor, the room and the wave. Die in it and it's over like any death.
@@ -13,8 +14,6 @@ extends Node
 signal wave_started(number: int, bots: Array)
 signal beaten
 
-const SCAV_PROFILE := preload("res://data/bots/scav.tres")
-const GUARD_PROFILE := preload("res://data/bots/guard.tres")
 const HOLD_REASON := "Sealed: the challenge is on"
 const ANNOUNCE_COLOR := Color(1.0, 0.45, 0.3)
 
@@ -25,6 +24,8 @@ var active := false
 var done := false
 ## Every enemy the challenge has sent.
 var spawned: Array[Bot] = []
+## The wave file (WaveTable) each wave so far came from, in order.
+var wave_ids: Array[String] = []
 
 var _held: Array[Door] = []
 var _gap := -1.0
@@ -98,17 +99,23 @@ func _spawn_wave() -> Array[Bot]:
 	var guards := guards_in(size, floor_number)
 	var health := PmcAi.number(config(), "health", 1.0)
 	var bots: Array[Bot] = []
-	for part: Array in [["Scavs", SCAV_PROFILE, size - guards], ["Guards", GUARD_PROFILE, guards]]:
-		if int(part[2]) <= 0:
-			continue
-		var profile: BotProfile = (part[1] as BotProfile).duplicate()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = level.plan.seed_of(["challenge_wave", room.id(), wave])
+	wave_ids.append(WaveTable.pick(rng, floor_number, level.plan.theme, "challenge"))
+	var labels: Array[String] = []
+	for part in WaveTable.roster(wave_ids.back(), size - guards, guards):
+		var label := WaveTable.label_of(part.kind, bool(part.guard))
+		if label in labels:
+			label += str(labels.size())
+		labels.append(label)
+		var profile: BotProfile = WaveTable.profile_of(part.kind).duplicate()
 		profile.health_multiplier *= health
 		var zone := ScavZone.new()
-		zone.name = "Challenge%d_%d_%s" % [room.id(), wave, part[0]]
+		zone.name = "Challenge%d_%d_%s" % [room.id(), wave, label]
 		zone.zone_name = "Challenge wave %d" % wave
 		zone.profile = profile
-		zone.count = int(part[2])
-		zone.spawn_seed = level.plan.seed_of(["challenge", room.id(), wave, part[0]])
+		zone.count = int(part.count)
+		zone.spawn_seed = level.plan.seed_of(["challenge", room.id(), wave, label])
 		for point: Vector3 in room.enemy_points:
 			var marker := Marker3D.new()
 			marker.position = point

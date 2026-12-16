@@ -17,7 +17,8 @@ extends Node
 ## weapons' shared rarity odds, status effects, effect modules and the weapons themselves (SpecialOdds.problems(),
 ## StatusEffects.problems(), EffectModules.config_problems(), SpecialWeapons.problems()), and the relics and
 ## synergies (RelicTable.problems(), SynergyTable.problems()), and the loot rooms' chest tiers, odds, locks
-## and twists (LootRooms.problems()).
+## and twists (LootRooms.problems()), and the Combat rooms' slam, markers and trials, the enemy waves and the
+## room-clear rewards (CombatRooms.problems(), WaveTable.problems(), RoomRewards.problems()).
 ## Usage: ItemDB.get_item("bandage").display_name
 
 const ITEMS_DIR := "res://data/items"
@@ -71,6 +72,8 @@ func _ready() -> void:
 		push_warning("Relics: " + problem)
 	for problem in LootRooms.problems():
 		push_warning("LootRooms: " + problem)
+	for problem in CombatRooms.problems() + WaveTable.problems() + RoomRewards.problems():
+		push_warning("CombatRooms: " + problem)
 
 
 ## Returns the definition for `id`, or null (with a warning) if no item has that id.

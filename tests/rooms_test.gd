@@ -764,7 +764,7 @@ func _build_level(run_seed: int, floor_number: int) -> Dictionary:
 		bot.ai_enabled = false
 	var map := level.get_world_3d().navigation_map
 	var arrival: Vector3 = level.plan.cell_centre(level.plan.rooms[1].origin)
-	for i in 120:
+	for i in 600:  # Until the navigation map has the baked floor (its sync runs on a thread: slower on a busy machine).
 		await physics_frame
 		if NavigationServer3D.map_get_iteration_id(map) > 0 and NavigationServer3D.map_get_closest_point(map, arrival).distance_to(arrival) < 1.0:
 			break

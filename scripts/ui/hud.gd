@@ -85,6 +85,8 @@ const FLOOR_PANEL_WIDTH := 250.0
 const POI_ROW := 104.0
 const SKILL_TOAST_ROW := 184.0
 const QUEST_TOAST_ROW := 224.0
+## A Combat room's trial bar (DESIGN.md §5.2: "TIMED TRIAL  ·  0:27") while its doors are shut.
+const TRIAL_ROW := 272.0
 const USE_ROW := -356.0
 const EXTRACT_ROW := -300.0
 const TRICK_ROW := -234.0
@@ -133,6 +135,12 @@ var _extract_ring: Control
 ## Seconds the extract list stays up.
 var _extract_list_left := 0.0
 var _trick_ready: Label
+## The trial bar (show_trial()) and the ROOM CLEARED banner (show_room_banner(), DESIGN.md §5.2).
+var _trial_bar: Label
+var _room_banner: Control
+var _room_title: Label
+var _room_detail: Label
+var _room_tween: Tween
 var _sting: AudioStreamPlayer
 var _banner: Control
 var _banner_title: Label
@@ -210,6 +218,9 @@ func _ready() -> void:
 	_skill_toast.name = "SkillToast"
 	_quest_toast = _add_top_label(QUEST_TOAST_ROW, 26, QUEST_COLOR)
 	_quest_toast.name = "QuestToast"
+	_trial_bar = _add_top_label(TRIAL_ROW, 24, UiTheme.AMBER)
+	_trial_bar.name = "TrialBar"
+	_build_room_banner()
 	GameState.skill_levelled.connect(_on_skill_levelled)
 	_raid_level = GameState.level
 	for label: Label in [%Rounds, %WeaponName, %HealthTotal]:
@@ -567,6 +578,8 @@ func _on_trick_shot_hit(target: Actor, _damage: float, _at: Vector3, killed: boo
 ## The kill banner: a dark band across the screen with "360 TRICK SHOT" sliding in, then fading.
 func show_trick_banner(detail: String) -> void:
 	_banner_detail.text = detail
+	if _room_banner:
+		_room_banner.hide()
 	_banner.show()
 	_banner.modulate.a = 1.0
 	if _banner_tween:
@@ -862,7 +875,7 @@ func layout_parts() -> Dictionary:
 	var parts := {"Compass": _compass, "TopRight": %TopRight, "QuestTracker": _tracker, "BottomLeft": _bottom_left, "BottomRight": %BottomRight,
 		"LootToasts": _loot_toasts, "PoiLabel": _poi_box, "SkillToast": _skill_toast, "QuestToast": _quest_toast, "Prompt": _prompt_row,
 		"ExtractCountdown": _extract, "TrickReady": _trick_ready, "UseLabel": _use_label, "UseBar": _use_bar, "Message": _message,
-		"RelicBar": _relic_view}
+		"RelicBar": _relic_view, "TrialBar": _trial_bar}
 	if _minimap:
 		parts["Minimap"] = _minimap
 	return parts
@@ -970,6 +983,8 @@ func show_synergy_banner(id: String) -> void:
 	_synergy_title.text = "SYNERGY!  %s" % SynergyTable.name_of(id).to_upper()
 	_synergy_detail.text = str(SynergyTable.get_synergy(id).get("text", ""))
 	_banner.hide()
+	if _room_banner:
+		_room_banner.hide()
 	_synergy_banner.show()
 	_synergy_banner.modulate.a = 1.0
 	if _synergy_tween:
@@ -983,6 +998,96 @@ func show_synergy_banner(id: String) -> void:
 	_sting.pitch_scale = 1.3
 	_sting.volume_db = -4.0
 	_sting.play()
+
+
+## A Combat room's trial bar under the toasts (DESIGN.md §5.2): `text` in `color` ("TIMED TRIAL  ·  0:27",
+## "NO RELOADING", "AMBUSH  ·  WAVE 1 OF 2"); "" hides it.
+func show_trial(text: String, color := UiTheme.AMBER) -> void:
+	_trial_bar.text = text
+	_trial_bar.add_theme_color_override("font_color", color)
+	_trial_bar.visible = text != ""
+
+
+## The trial bar's text while it shows ("" when it doesn't).
+func trial_text() -> String:
+	return _trial_bar.text if _trial_bar.visible else ""
+
+
+## "ROOM CLEARED" on a short band across the top quarter (the trick-shot banner's place) with `detail`
+## under it, for combat_rooms.json cleared banner_seconds; it replaces the other banners.
+func show_room_banner(title: String, detail: String, color := UiTheme.GOOD) -> void:
+	_room_title.text = title
+	_room_title.add_theme_color_override("font_color", color)
+	_room_detail.text = detail
+	for line: ColorRect in _room_banner.get_children().filter(func(child: Node) -> bool: return child is ColorRect and child.name.begins_with("Rule")):
+		line.color = color
+	_banner.hide()
+	_synergy_banner.hide()
+	_room_banner.show()
+	_room_banner.modulate.a = 1.0
+	if _room_tween:
+		_room_tween.kill()
+	var seconds := PmcAi.number(CombatRooms.cleared(), "banner_seconds", 1.6)
+	var reduced: bool = Settings.get_value("accessibility", "reduce_flashing")
+	_room_banner.scale = Vector2(1.0, 0.2 if not reduced else 1.0)
+	_room_tween = create_tween()
+	_room_tween.tween_property(_room_banner, "scale:y", 1.0, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_room_tween.tween_property(_room_banner, "modulate:a", 0.0, 0.4).set_delay(maxf(seconds - 0.4, 0.1))
+	_room_tween.tween_callback(_room_banner.hide)
+
+
+## The ROOM CLEARED banner's title while it shows ("" when it doesn't).
+func room_banner_text() -> String:
+	return _room_title.text if _room_banner.visible else ""
+
+
+func _build_room_banner() -> void:
+	_room_banner = Control.new()
+	_room_banner.name = "RoomBanner"
+	_room_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_room_banner.anchor_right = 1.0
+	_room_banner.anchor_top = 0.22
+	_room_banner.anchor_bottom = 0.22
+	_room_banner.offset_bottom = 96.0
+	_room_banner.pivot_offset = Vector2(0, 48)
+	_room_banner.hide()
+	_root.add_child(_room_banner)
+	var band := ColorRect.new()
+	band.color = Color(UiTheme.BG, 0.7)
+	band.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_room_banner.add_child(band)
+	for edge in [0.0, 1.0]:
+		var line := ColorRect.new()
+		line.name = "Rule%d" % int(edge)
+		line.color = UiTheme.GOOD
+		line.anchor_right = 1.0
+		line.anchor_top = edge
+		line.anchor_bottom = edge
+		line.offset_top = -2.0 if edge > 0.0 else 0.0
+		line.offset_bottom = 0.0 if edge > 0.0 else 2.0
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_room_banner.add_child(line)
+	_room_title = Label.new()
+	_room_title.name = "Title"
+	_room_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_room_title.anchor_right = 1.0
+	_room_title.offset_top = 8.0
+	_room_title.offset_bottom = 60.0
+	_room_title.add_theme_font_size_override("font_size", 40)
+	_room_title.add_theme_font_override("font", UiTheme.DISPLAY_FONT)
+	_room_title.add_theme_color_override("font_outline_color", Color(UiTheme.OUTLINE, 0.9))
+	_room_title.add_theme_constant_override("outline_size", 10)
+	_room_banner.add_child(_room_title)
+	_room_detail = Label.new()
+	_room_detail.name = "Detail"
+	_room_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_room_detail.anchor_right = 1.0
+	_room_detail.offset_top = 60.0
+	_room_detail.offset_bottom = 90.0
+	_room_detail.add_theme_font_size_override("font_size", 18)
+	_room_detail.add_theme_color_override("font_color", UiTheme.TEXT_BRIGHT)
+	_room_banner.add_child(_room_detail)
 
 
 ## The SYNERGY! banner's text while it shows ("" when it doesn't).

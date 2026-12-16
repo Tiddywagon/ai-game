@@ -1,0 +1,2 @@
+{"name": "Scav rushers", "floors": [1, 12], "themes": [], "fights": [], "weight": 2,
+ "enemies": [{"profile": "scav", "name": "Scav rusher", "count": 2, "speed": 1.15, "health": 0.85, "pushes": true}, {"profile": "scav", "count": 1}]}

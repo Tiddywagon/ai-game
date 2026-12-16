@@ -8,7 +8,8 @@ extends Node3D
 ## in these zones too (SpawnPoint, side Scav). Shown on the map item as a Scav area. Place zones before
 ## the RaidController in the scene, so its spawn choice knows where the Scavs are. A generated floor's
 ## rooms have zones of their own (DESIGN.md §5.3), seeded by `spawn_seed` and `dormant` (nobody there)
-## until wake(): you came into the room or one next to it (FloorLevel).
+## until wake(): you came into the room or one next to it (FloorLevel), or for a Combat room, its fight's
+## markers are done (RoomFight: starts() says where they'll stand, so the markers glow there first).
 
 const BOT_SCENE := preload("res://scenes/actors/bot.tscn")
 
@@ -22,6 +23,10 @@ const BOT_SCENE := preload("res://scenes/actors/bot.tscn")
 
 ## The Scavs spawned this raid.
 var spawned: Array[Bot] = []
+## A point no Scav starts within `avoid_radius` of (you, as a Combat room's doors slam: RoomFight); a
+## start that near moves to the zone's point farthest from it. Vector3.INF: none.
+var avoid := Vector3.INF
+var avoid_radius := 0.0
 
 
 func _enter_tree() -> void:
@@ -42,8 +47,25 @@ func wake() -> void:
 
 func _spawn() -> void:
 	var points := patrol_points()
+	var places := starts()
+	for i in places.size():
+		var bot: Bot = BOT_SCENE.instantiate()
+		bot.name = "%s_Scav%d" % [name, i + 1]
+		bot.profile = profile
+		bot.zone = self
+		bot.wander_points = points
+		bot.position = places[i]
+		add_child(bot)
+		spawned.append(bot)
+
+
+## Where its `count` Scavs start (world, seeded: the same every call until `avoid` changes): a random point
+## of the zone each, a little off it; one within avoid_radius of `avoid` goes to the point farthest from it.
+func starts() -> Array[Vector3]:
+	var points := patrol_points()
+	var result: Array[Vector3] = []
 	if points.is_empty() or count <= 0:
-		return
+		return result
 	var rng := RandomNumberGenerator.new()
 	if spawn_seed != 0:
 		rng.seed = spawn_seed
@@ -51,16 +73,22 @@ func _spawn() -> void:
 		rng.seed = int(GameState.raid.seed) + hash(name)
 	else:
 		rng.randomize()
+	var far := points[0]
+	if avoid != Vector3.INF:
+		for point in points:
+			if _flat(point - avoid) > _flat(far - avoid):
+				far = point
 	for i in count:
 		var start: Vector3 = points[rng.randi_range(0, points.size() - 1)]
-		var bot: Bot = BOT_SCENE.instantiate()
-		bot.name = "%s_Scav%d" % [name, i + 1]
-		bot.profile = profile
-		bot.zone = self
-		bot.wander_points = points
-		bot.position = start + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
-		add_child(bot)
-		spawned.append(bot)
+		var jitter := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
+		if avoid != Vector3.INF and _flat(start + jitter - avoid) < avoid_radius:
+			start = far
+		result.append(start + jitter)
+	return result
+
+
+static func _flat(offset: Vector3) -> float:
+	return Vector2(offset.x, offset.z).length()
 
 
 ## Where Scavs spawn and walk to: the zone's Marker3D children, in world space.

@@ -11,8 +11,8 @@ extends Node3D
 ## middle of the doorway at floor level; the panel lies along local X, opening toward local -Z (or +Z
 ## with `opens_back`). An open panel blocks sight, bullets and you, but not the AI (let_through()): the
 ## navmesh is baked with the doorway clear, so a bot walking past the hinge side would run into it.
-## A room can hold a door shut for a while (hold(): a generated floor's Combat room until its enemies
-## are dead, DESIGN.md §5.3): it closes, nobody opens it and F says why, until release(). A locked door
+## A room can hold a door shut for a while (hold(): a generated floor's Combat room slams it as you walk
+## in and holds it until its enemies are dead, DESIGN.md §5.2): it closes, nobody opens it and F says why, until release(). A locked door
 ## with `show_key` shows the key it needs over the doorway when you come near.
 
 const SWING_TIME := 0.35
@@ -107,7 +107,8 @@ func _physics_process(delta: float) -> void:
 
 ## Opens or closes the door (swinging; sight and movement follow the panel). The AI walks through it
 ## from the moment it starts to open until it starts to close (let_through()).
-func set_open(open: bool) -> void:
+## `seconds`: how long the swing takes (a Combat room's slam is quicker: hold()).
+func set_open(open: bool, seconds := SWING_TIME) -> void:
 	if open == is_open:
 		return
 	is_open = open
@@ -115,7 +116,7 @@ func set_open(open: bool) -> void:
 		_tween.kill()
 	_tween = create_tween()
 	var angle := (90.0 if not opens_back else -90.0) if open else 0.0
-	_tween.tween_property(_pivot, "rotation_degrees:y", angle, SWING_TIME)
+	_tween.tween_property(_pivot, "rotation_degrees:y", angle, seconds).set_trans(Tween.TRANS_BACK if seconds < SWING_TIME else Tween.TRANS_LINEAR)
 	for bot in get_tree().get_nodes_in_group("bots"):
 		let_through(bot)
 
@@ -203,10 +204,11 @@ func _held_key(player: Player) -> ItemInstance:
 	return null
 
 
-## Shuts the door and keeps it shut (nobody can open it; F shows `reason`) until release().
-func hold(reason: String) -> void:
+## Shuts the door and keeps it shut (nobody can open it; F shows `reason`) until release(). `seconds`: how
+## fast it swings shut (a Combat room slams its doors: DESIGN.md §5.2).
+func hold(reason: String, seconds := SWING_TIME) -> void:
 	held_reason = reason
-	set_open(false)
+	set_open(false, seconds)
 
 
 ## Lets go of a held door, swinging it open if `open`.

@@ -1,0 +1,2 @@
+{"name": "Beachcombers", "floors": [7, 8], "themes": ["bayside"], "fights": [], "weight": 3,
+ "enemies": [{"profile": "scav", "name": "Beachcomber", "count": 3, "speed": 1.1, "health": 0.9}]}

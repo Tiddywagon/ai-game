@@ -1,0 +1,2 @@
+{"name": "Mall rats", "floors": [9, 10], "themes": ["megamall"], "fights": [], "weight": 3,
+ "enemies": [{"profile": "scav", "name": "Mall rat", "count": 3, "speed": 1.2, "health": 0.8, "pushes": true}, {"profile": "scav", "name": "Scav brute", "count": 1, "health": 1.4, "speed": 0.9}]}

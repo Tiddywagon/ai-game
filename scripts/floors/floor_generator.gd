@@ -20,10 +20,11 @@ extends RefCounted
 ## thrown away and laid out again from the next sub-seed (FloorPlan.attempts).
 ## Then the landmarks (DESIGN.md §5.3): some rooms are named after the theme's landmarks (pois.json
 ## themes), the ones `wanted` (your quests' places) first: _place_landmarks().
-## Then the teleporters (DESIGN.md §5.2): _place_teleporters().
+## Then the teleporters (DESIGN.md §5.2): _place_teleporters(); then each Combat room's trial (timed, no
+## reloading, ambush: _place_trials()) and its enemy wave (data/waves, WaveTable: _place_waves()).
 ## Its own streams: the layout, the room types and templates ("layout"), the enemies and AI PMC starts
-## ("spawns"), the landmarks ("landmarks") and the teleporters ("teleporters"); a container's loot is
-## seeded by the builder from (seed, floor, room, marker).
+## ("spawns"), the landmarks ("landmarks"), the teleporters ("teleporters"), the trials ("trials") and the
+## waves ("waves"); a container's loot is seeded by the builder from (seed, floor, room, marker).
 
 const ATTEMPTS := 24
 
@@ -42,6 +43,8 @@ static func plan(run_seed: int, floor_number: int, side := "pmc", wanted: Array 
 		result = _attempt(run_seed, floor_number, side, ATTEMPTS, false)
 	_place_landmarks(result, wanted)
 	_place_teleporters(result)
+	_place_trials(result)
+	_place_waves(result)
 	result.plan_usec = Time.get_ticks_usec() - started
 	return result
 
@@ -193,7 +196,7 @@ static func _room(type: String, shape: String, origin: Vector2i) -> Dictionary:
 		cells.append(cell + origin)
 	return {"type": type, "shape": shape, "origin": origin, "cells": cells, "template": "", "template_name": "",
 		"distance": 0, "enemies": 0, "guards": 0, "extract": "", "condition": {}, "power_switch": false, "pmc_spawn": false,
-		"landmark": "", "chest_tier": "", "twist": "", "teleporter": false}
+		"landmark": "", "chest_tier": "", "twist": "", "teleporter": false, "wave": "", "trial": "", "ambush_wave": ""}
 
 
 ## Puts a `shape` room of `type` against a free edge of one of `parents`, with a door of `kind` (`key`)
@@ -488,6 +491,30 @@ static func _place_teleporters(plan: FloorPlan) -> void:
 	for room in plan.rooms:
 		var type := str(room.type)
 		room.teleporter = type in always or (not type in never and rng.randf() < PmcAi.number(table, "chance", 0.0))
+
+
+## The trials (DESIGN.md §5.2; combat_rooms.json trials): each Combat room with enemies may be a timed, a
+## no-reloading or an ambush room (CombatRooms.roll_trial(): its floor's chance, then a kind by weight from
+## its floor), room by room on their own stream ("trials"), so they move nothing else.
+static func _place_trials(plan: FloorPlan) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([plan.run_seed, plan.floor_number, "trials"])
+	for room in plan.rooms:
+		if room.type == "combat" and int(room.enemies) + int(room.guards) > 0:
+			room.trial = CombatRooms.roll_trial(rng, plan.floor_number)
+
+
+## The waves (DESIGN.md §5.5; data/waves): each Combat room with enemies takes a wave that fits its floor and
+## theme (WaveTable.pick(), by weight), an ambush room a second one for its second wave, on their own
+## stream ("waves"): who its enemies are, while the floor's row (_place_enemies()) says how many.
+static func _place_waves(plan: FloorPlan) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([plan.run_seed, plan.floor_number, "waves"])
+	for room in plan.rooms:
+		if room.type == "combat" and int(room.enemies) + int(room.guards) > 0:
+			room.wave = WaveTable.pick(rng, plan.floor_number, plan.theme, "combat")
+			var second := WaveTable.pick(rng, plan.floor_number, plan.theme, "ambush")
+			room.ambush_wave = second if room.trial == "ambush" else ""
 
 
 static func _rolls(rng: RandomNumberGenerator, mix: Dictionary, type: String, floor_number: int) -> bool:

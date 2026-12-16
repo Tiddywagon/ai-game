@@ -1043,6 +1043,11 @@ func try_reload() -> bool:
 	return super()
 
 
+## The inventory item of the gun in hand (null for none).
+func weapon_in_hand() -> ItemInstance:
+	return _weapon_item
+
+
 ## Swaps the loaded round type, keeping the counts and their status (debug key F3).
 func set_ammo(id: String) -> void:
 	super(id)

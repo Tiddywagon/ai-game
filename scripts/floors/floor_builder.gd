@@ -13,9 +13,10 @@ extends RefCounted
 ## plate and its sealed reward chest, the Wandering Trader's stand, the Boss room's BossSpawn (always
 ## there, guards and health by depth), stairs or elevator (FloorExit) and dormant post-boss extract, the
 ## extraction rooms' ExtractZones by kind, the power switch, the rooms' Scav and guard zones (ScavZone,
-## seeded) and AI PMC starts (SpawnPoint, side PMC), and special weapons' ammo canisters by room type
-## (SpecialAmmoPickup), and a room's teleporter pad (Teleporter: at its Teleporter marker, or on the clear
-## cross through one of its cells, away from its markers). Each room gets a FloorRoom node.
+## seeded; a Combat room's one per kind of its wave: WaveTable.roster()) and AI PMC starts (SpawnPoint,
+## side PMC), and special weapons' ammo canisters by room type (SpecialAmmoPickup), and a room's teleporter
+## pad (Teleporter: at its Teleporter marker, or on the clear cross through one of its cells, away from its
+## markers). Each room gets a FloorRoom node.
 ## The level must have Navigation/Geometry, Navigation/Loot, Doors and Rooms nodes (maps/floor.tscn):
 ## everything solid goes under Navigation so the runtime bake walks round it.
 
@@ -331,10 +332,19 @@ func _markers(room: Dictionary, node: FloorRoom, scene: RoomTemplate) -> void:
 		enemy_points.append(plan.room_centre(room.id))
 	node.enemy_points = enemy_points
 	_special_ammo(room, enemy_points[0])
-	if int(room.enemies) > 0:
-		node.zones.append(_zone(room, "Scavs", SCAV_PROFILE, int(room.enemies), enemy_points))
-	if int(room.guards) > 0 and type != "boss":
-		node.zones.append(_zone(room, "Guards", GUARD_PROFILE, int(room.guards), enemy_points))
+	if type == "combat" and str(room.get("wave", "")) != "":  # Its wave's kinds, as many as the floor's row says.
+		var labels: Array[String] = []
+		for part in WaveTable.roster(str(room.wave), int(room.enemies), int(room.guards)):
+			var label := WaveTable.label_of(part.kind, bool(part.guard))
+			if label in labels:
+				label += str(labels.size())
+			labels.append(label)
+			node.zones.append(_zone(room, label, WaveTable.profile_of(part.kind), int(part.count), enemy_points))
+	else:
+		if int(room.enemies) > 0:
+			node.zones.append(_zone(room, "Scavs", SCAV_PROFILE, int(room.enemies), enemy_points))
+		if int(room.guards) > 0 and type != "boss":
+			node.zones.append(_zone(room, "Guards", GUARD_PROFILE, int(room.guards), enemy_points))
 	if room.pmc_spawn:
 		var start := SpawnPoint.new()
 		start.name = "PmcStart%d" % room.id
@@ -610,7 +620,7 @@ func _zone(room: Dictionary, label: String, profile: BotProfile, count: int, poi
 	zone.profile = profile
 	zone.count = count
 	zone.spawn_seed = seed_of([label, room.id])
-	zone.dormant = true  # Woken when you come into the room or one next to it (FloorLevel).
+	zone.dormant = true  # Woken when you come into the room or one next to it (FloorLevel); a Combat room's by its fight.
 	for point in points:
 		var marker := Marker3D.new()
 		marker.position = point

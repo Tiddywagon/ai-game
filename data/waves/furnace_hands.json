@@ -1,0 +1,2 @@
+{"name": "Furnace hands", "floors": [3, 4], "themes": ["foundry"], "fights": [], "weight": 3,
+ "enemies": [{"profile": "scav", "name": "Furnace hand", "count": 2, "health": 1.2, "speed": 0.95}, {"profile": "scav", "count": 1}]}

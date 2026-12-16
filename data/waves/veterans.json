@@ -1,0 +1,2 @@
+{"name": "Veterans", "floors": [7, 12], "themes": [], "fights": ["combat", "ambush", "challenge"], "weight": 2,
+ "enemies": [{"profile": "scav", "name": "Scav brute", "count": 1, "health": 1.4, "speed": 0.9}, {"profile": "scav", "name": "Scav rusher", "count": 1, "speed": 1.15, "health": 0.85, "pushes": true}, {"profile": "guard", "name": "Guard veteran", "count": 1, "health": 1.15, "speed": 1.05}]}

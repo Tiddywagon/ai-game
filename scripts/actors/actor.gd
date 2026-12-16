@@ -1242,7 +1242,9 @@ func _on_dry_fire() -> void:
 	if auto_reload and weapon.reload():
 		return
 	var reason := weapon.reload_block_reason()
-	if reason == "no spare ammo":
+	if weapon.reload_locked():
+		action_blocked.emit("Magazine empty: %s" % reason)
+	elif reason == "no spare ammo":
 		action_blocked.emit("Out of ammo")
 	elif reason == "":
 		action_blocked.emit("Magazine empty: press %s to reload" % Settings.key_label("reload"))

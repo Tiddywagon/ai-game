@@ -55,6 +55,9 @@ var rounds := 0
 ## Spare rounds of the loaded type, or -1 for unlimited.
 var spare_rounds := 0
 var is_reloading := false
+## Why it can't be reloaded now ("" while it can): a Combat room's no-reloading trial (RoomFight, DESIGN.md
+## §5.2). Not for a special weapon: its pool counts as its magazine.
+var reload_lock := ""
 ## Where recoil has kicked the aim right now, in degrees: x sideways (+ right), y climb (+ up). The next
 ## shot goes there; it recovers toward zero.
 var recoil_kick := Vector2.ZERO
@@ -388,7 +391,7 @@ func cancel_charge() -> void:
 ## The trigger "reload" (DESIGN.md §13.5.1): the magazine tops up from the spare rounds at once (a
 ## reload in progress finishes now). False if there's nothing to load.
 func instant_reload() -> bool:
-	if not has_gun() or is_jammed or rounds >= data.magazine_size or spare_rounds == 0:
+	if not has_gun() or is_jammed or rounds >= data.magazine_size or spare_rounds == 0 or reload_locked():
 		return false
 	cancel_reload()
 	_finish_reload()
@@ -471,6 +474,8 @@ func reload_block_reason() -> String:
 		return "no weapon"
 	if is_reloading:
 		return "already reloading"
+	if reload_locked():
+		return reload_lock
 	if is_jammed:
 		return "jammed"
 	if data.magazine_size <= 0:
@@ -480,6 +485,11 @@ func reload_block_reason() -> String:
 	if spare_rounds == 0:
 		return "no spare ammo"
 	return ""
+
+
+## True while reload_lock holds for the gun in hand (never a special weapon's: its pool is its magazine).
+func reload_locked() -> bool:
+	return reload_lock != "" and not (item != null and SpecialWeapons.is_special(item))
 
 
 ## Starts a reload. Returns false if one can't start (see reload_block_reason()).

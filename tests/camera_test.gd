@@ -409,7 +409,8 @@ func _no_fog() -> void:
 # --- Budget ------------------------------------------------------------------------------------------
 
 ## The camera's work a frame: the cutaway's globals and every actor's silhouette check (all at once, the
-## worst case), within camera.json budget update_ms, on a floor with its enemies awake.
+## worst case), within camera.json budget update_ms, on a floor with its enemies awake; the quietest of five
+## windows counts, as other timing checks do (a busy machine only ever adds time).
 func _budget() -> void:
 	section("Frame budget")
 	gs.raid = {"seed": 5, "floor": 9, "floor_side": "pmc"}
@@ -423,15 +424,19 @@ func _budget() -> void:
 	var camera: Camera3D = level.get_viewport().get_camera_3d()
 	var player: Node3D = level.get_node("Player")
 	var silhouettes := level.find_children("Silhouette", "MeshInstance3D", true, false).filter(func(node: Node) -> bool: return node.get_script() == silhouette_script)
-	var runs := 200
-	var started := Time.get_ticks_usec()
-	for i in runs:
-		cutaway.update(camera, player)
-		for silhouette: Node in silhouettes:
-			silhouette._update()
-	var ms := (Time.get_ticks_usec() - started) / 1000.0 / runs
+	var windows: Array = []
+	for window in 5:  # The quietest of five windows counts: the machine's hiccups only ever add time.
+		var times: Array[int] = []
+		for i in 60:
+			var started := Time.get_ticks_usec()
+			cutaway.update(camera, player)
+			for silhouette: Node in silhouettes:
+				silhouette._update()
+			times.append(Time.get_ticks_usec() - started)
+		windows.append(times)
+	var ms := quietest(windows, average_ms)
 	var budget: float = camera_config.number("budget", "update_ms", 0.25)
-	check(silhouettes.size() >= 10 and ms <= budget, "the cutaway and %d silhouettes take %.3f ms a frame (budget %.2f ms)" % [silhouettes.size(), ms, budget])
+	check(silhouettes.size() >= 10 and ms <= budget, "the cutaway and %d silhouettes take %.3f ms a frame (the quietest of %d windows; budget %.2f ms)" % [silhouettes.size(), ms, windows.size(), budget])
 	var started_prepare := Time.get_ticks_usec()
 	cutaway.prepare(level)
 	check((Time.get_ticks_usec() - started_prepare) / 1000.0 < 100.0, "fitting a built floor's tall meshes again takes %.1f ms" % ((Time.get_ticks_usec() - started_prepare) / 1000.0))

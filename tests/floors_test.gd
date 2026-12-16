@@ -635,11 +635,13 @@ func _budget() -> void:
 		var distance := int(room.room.distance)
 		if room.zones.is_empty():
 			continue
-		if distance <= 1:
+		if room.type() == "combat":
+			far_ok = far_ok and not spawned
+		elif distance <= 1:
 			near_ok = near_ok and spawned
 		else:
 			far_ok = far_ok and not spawned
-	check(near_ok and far_ok, "a room's enemies spawn only once you're in it or next door: the rooms round Start have theirs, the rest none yet")
+	check(near_ok and far_ok, "a room's enemies spawn only once you're in it or next door (a Combat room's only once you step in): the loot rooms round Start have theirs, the rest none yet")
 	await _free_level(other.level)
 	var slowest := 0
 	for floor_number in [1, 6, 12]:

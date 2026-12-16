@@ -9,12 +9,14 @@ extends Node3D
 ## seeing it finds its extracts and the stairs. Before that it can be known (DESIGN.md §13.9): a room with a
 ## door to one you've walked into shows on the maps as its outline and its icon, not what's in it
 ## (FloorLevel; a Secret room only once it's found).
-## A Combat room locks: when you are inside it (LOCK_MARGIN in from its walls) while any of its enemies
-## is in it, every door of it shuts and stays shut (Door.hold()) until none of its enemies is left in it;
-## then the doors swing open and it's cleared. Enemies that chased you out don't keep you locked in.
-## Standing on a Challenge room's plate sends plate_stepped once (the challenge itself is E19c's).
-## Its enemies spawn when you first come into it or a room with a door to it (wake(), FloorLevel), so a
-## floor loads fast and only the rooms round you are running.
+## A Combat room's fight is its RoomFight (`fight`, DESIGN.md §5.2, plan E22b): walking in (LOCK_MARGIN in
+## from its walls) slams every door of it shut and holds it (lock(), Door.hold()), its enemies appear after
+## their spawn markers, and once none of its enemies is left in it the doors swing open and it's cleared
+## (unlock(): cleared_room). Standing on a Challenge room's plate sends plate_stepped once (the challenge
+## itself is E19c's).
+## A Combat room's enemies spawn as you walk in (RoomFight); any other room's when you first come into it
+## or a room with a door to it (wake(), FloorLevel), so a floor loads fast and only the rooms round you
+## are running.
 
 signal entered
 signal locked
@@ -57,6 +59,8 @@ var enemy_points: Array[Vector3] = []
 var trader_stand: WanderingTraderStand
 ## A Challenge room's fight (FloorChallenge).
 var challenge: FloorChallenge
+## A Combat room's fight (RoomFight): the slam, the spawn markers, its waves, its trial and its reward.
+var fight: RoomFight
 ## Its teleporter pad (DESIGN.md §5.2), or null.
 var teleporter: Teleporter
 ## The landmark it's named after (DESIGN.md §5.3), its PointOfInterest, and its name painted on the
@@ -163,7 +167,9 @@ func _physics_process(delta: float) -> void:
 		visited = true
 		reveal()
 		entered.emit()
-	if type() == "combat" and not cleared:
+	if type() == "combat" and fight:
+		fight.check(at)
+	elif type() == "combat" and not cleared:
 		if not is_locked and contains(at, LOCK_MARGIN) and not enemies_alive(true).is_empty():
 			lock()
 		elif is_locked and enemies_alive(true).is_empty():
@@ -178,13 +184,19 @@ func _physics_process(delta: float) -> void:
 			plate_stepped.emit()
 
 
-## Shuts and holds every door of the room that isn't locked by a key.
-func lock() -> void:
+## True while its fight is on (RoomFight: from the slam until the doors open), its enemies there or not yet.
+func fighting() -> bool:
+	return fight != null and fight.is_on()
+
+
+## Shuts and holds every door of the room that isn't locked by a key, swinging shut in `seconds` (a
+## Combat room's slam).
+func lock(seconds := Door.SWING_TIME) -> void:
 	is_locked = true
 	_held.clear()
 	for door in doors:
 		if not door.locked:
-			door.hold(HOLD_REASON)
+			door.hold(HOLD_REASON, seconds)
 			_held.append(door)
 	locked.emit()
 
