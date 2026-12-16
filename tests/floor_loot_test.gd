@@ -431,6 +431,50 @@ func _events_data() -> void:
 
 
 ## A floor-4 seed with every special room and both events (a Locked room is always there on floor 4).
+## The locked door's key label (DESIGN.md §13.9; plan E22c): small, and wherever the camera puts the door
+## on a 1920 x 1080 screen it sits inside the screen and clear of the HUD's fixed panels, over the doorway
+## when nothing's in the way.
+func _key_label(level: Node3D, door: Node3D, player: Node3D) -> void:
+	var size_before := root.size
+	root.size = Vector2i(1920, 1080)
+	var camera: Camera3D = level.get_node("Camera3D")
+	var hud: Node = level.get_node("HUD")
+	var label: Label = door._key_label
+	camera.set_process(false)
+	camera.set_physics_process(false)
+	player.global_position = door.global_position + door.global_basis.z * 1.5
+	player.reset_physics_interpolation()
+	await physics_frame
+	await process_frame
+	await process_frame
+	var screen: Rect2 = level.get_viewport().get_visible_rect()
+	var over: Vector3 = door.global_position + Vector3.UP * (door.height + door.get_script().KEY_LABEL_RISE)
+	var distance := camera.global_position.distance_to(over)
+	var bad: Array[String] = []
+	var over_door := false
+	for share: Vector2 in [Vector2(0.1, 0.93), Vector2(0.18, 0.75), Vector2(0.5, 0.97), Vector2(0.9, 0.93), Vector2(0.08, 0.05), Vector2(0.93, 0.06), Vector2(0.5, 0.5)]:
+		var pixel := screen.position + screen.size * share
+		camera.global_position = over - camera.project_ray_normal(pixel) * distance
+		camera.reset_physics_interpolation()
+		await process_frame
+		await process_frame
+		label.visible = true
+		door._place_key_label()
+		var rect := Rect2(label.position, label.size)
+		var panels: Array[Rect2] = hud.panel_rects()
+		if not screen.encloses(rect) or panels.any(func(panel: Rect2) -> bool: return panel.intersects(rect)):
+			bad.append("the door at %s: the label at %s" % [pixel, rect])
+		if share == Vector2(0.5, 0.5):
+			over_door = Vector2(rect.get_center().x, rect.end.y).distance_to(pixel) < 2.0
+	check(label.get_theme_font_size("font_size") <= 24 and label.size.y < 48.0, "the key label is small (%d px text, %.0f px tall)" % [label.get_theme_font_size("font_size"), label.size.y])
+	check(bad.is_empty(), "wherever the door is on screen (by each corner, under the HUD's panels), its label is on screen and off them: %s" % [bad])
+	check(over_door, "and over the doorway when nothing's in the way")
+	camera.set_process(true)
+	camera.set_physics_process(true)
+	root.size = size_before
+	await process_frame
+
+
 func _rich_seed(floor_number: int) -> int:
 	for run_seed in range(1, 4000):
 		var plan: RefCounted = generator.plan(run_seed, floor_number, "pmc")
@@ -483,6 +527,7 @@ func _special_floor() -> void:
 			door = each
 	check(door != null and door.key_id == "foundry_office_key" and door._key_label != null and "NEEDS: FOUNDRY OFFICE KEY" == door._key_label.text,
 		"the locked door needs the Foundry office key and says so over the doorway")
+	await _key_label(level, door, player)
 	door.interact(player)
 	check(door.locked and "Locked: needs the Foundry office key" in messages.back(), "without the key it stays shut, saying why: %s" % [messages.back()])
 	var key: RefCounted = item("foundry_office_key")
