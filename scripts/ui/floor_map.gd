@@ -18,14 +18,14 @@ extends Control
 ## seconds.
 
 const REDRAW := 0.1
-const ROOM_KNOWN := Color(0.227, 0.259, 0.196, 0.35)
+const ROOM_KNOWN := Color(UiTheme.BORDER, 0.35)
 const ROOM_SEEN := UiTheme.BORDER
 const ROOM_VISITED := UiTheme.BORDER_LIGHT
 const ROOM_EDGE := UiTheme.TEXT_DIM
 const CORRIDOR := UiTheme.BORDER
 const LOCKED := UiTheme.DANGER
 const LANDMARK := UiTheme.KHAKI
-const TELEPORTER := Color("63d6e0")
+const TELEPORTER := Teleporter.GLOW
 const ICONS := {"extraction": ["EXIT", UiTheme.GOOD], "boss": ["B", UiTheme.DANGER],
 	"supply": ["S", UiTheme.INFO], "trader": ["$", UiTheme.KHAKI], "challenge": ["!", UiTheme.WARNING], "locked": ["K", UiTheme.DANGER],
 	"secret": ["?", UiTheme.OLIVE]}

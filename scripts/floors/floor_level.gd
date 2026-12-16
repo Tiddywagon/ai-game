@@ -355,9 +355,10 @@ func _on_teleporter_activated() -> void:
 
 
 ## Why you can't travel to `pad` now ("" if you can; DESIGN.md §5.2): it must be activated and in another
-## room, and no enemy alive for you: none awake in the room you're in, none hunting you (after you, in a
-## fight or looking for you), no wave on (the floor's pressure, a challenge, a cursed chest's). A room's
-## enemies you've never come into don't count, though they're awake behind its doors.
+## room, and no enemy alive for you: none awake in the room you're in (its own, or any hostile standing in
+## it), none hunting you (after you, in a fight or looking for you), no wave on (the floor's pressure, a
+## challenge, a cursed chest's). A room's enemies you've never come into don't count, though they're awake
+## behind its doors.
 func travel_block(pad: Node3D) -> String:
 	if _travelling:
 		return "Already on the way"
@@ -380,7 +381,11 @@ func travel_block(pad: Node3D) -> String:
 				return "The cursed chest's wave is still alive"
 	for node in get_tree().get_nodes_in_group("bots"):
 		var bot := node as Bot
-		if bot and not bot.is_dead and bot.ai_enabled and bot.target == _player and bot.state in HUNTING:
+		if bot == null or bot.is_dead:
+			continue
+		if here and here.contains(bot.global_position) and bot.is_hostile(_player):
+			return "Enemies in this room: clear it first"
+		if bot.ai_enabled and bot.target == _player and bot.state in HUNTING:
 			return "Something is hunting you"
 	return ""
 

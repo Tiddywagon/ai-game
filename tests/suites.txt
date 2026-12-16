@@ -21,3 +21,4 @@ camera
 special_weapons
 relics
 loot_rooms
+rooms
