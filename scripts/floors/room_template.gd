@@ -142,6 +142,12 @@ func problems() -> Array[String]:
 		var kind := RoomTemplate.marker_kind(str(child.name))
 		if kind == "Container" and not ResourceLoader.exists(RoomTemplate.container_path(str(child.name))):
 			found.append("%s: marker %s names no container in data/loot_tables/containers" % [label, child.name])
+	var stairs_size := Vector2(FloorExit.SIZE.x, FloorExit.SIZE.z)
+	for stairs in markers("Stairs"):  # The stairs are solid: never on a cell's centre (the way across) or in a doorway.
+		var rect := Rect2(Vector2(stairs.position.x, stairs.position.z) - stairs_size / 2.0, stairs_size)
+		if cells().any(func(cell: Vector2i) -> bool: return rect.grow(0.5).has_point(Vector2(cell) * half * 2.0)) \
+				or _doorway_rects().any(func(clear: Rect2) -> bool: return clear.intersects(rect)):
+			found.append("%s: the stairs (%s) stand on a cell's centre or in a doorway's way in" % [label, stairs.name])
 	found.append_array(_level_problems(label))
 	return found
 

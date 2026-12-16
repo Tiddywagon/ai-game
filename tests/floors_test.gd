@@ -440,7 +440,9 @@ func _built() -> void:
 	var doors := level.get_node("Doors").get_children()
 	var walls := level.find_children("SecretWall*", "StaticBody3D", true, false)
 	var plain: int = plan.doors.filter(func(door: Dictionary) -> bool: return door.kind != "secret").size()
-	check(doors.size() == plain and walls.size() == plan.doors.size() - plain, "a door for each connection (%d) and a cracked wall for each Secret room (%d)" % [doors.size(), walls.size()])
+	var corridors: int = plan.corridors().size()
+	check(doors.size() == plain + corridors and walls.size() == plan.doors.size() - plain,
+		"a door for each connection, two for a corridor (%d) and a cracked wall for each Secret room (%d)" % [doors.size(), walls.size()])
 	check(level.get_node("Raid").map == null and gs.raid.map == "" and gs.raid.theme == plan.theme and level.get_node("Raid").place() == plan.theme,
 		"the raid runs on the tier's theme, no map (%s)" % plan.theme)
 	var arrival: Node3D = level.find_child("Arrival", true, false)
@@ -494,8 +496,9 @@ func _built() -> void:
 		var room: Node = combat[0]
 		var held_doors: Array = room.doors.filter(func(door: Node) -> bool: return not door.locked)
 		player.global_position = plan.cell_centre(room.room.origin) + Vector3(0, 0.1, 0)
-		for bot in room.enemies_alive():
-			bot.global_position = plan.cell_centre(room.room.origin) + Vector3(2.5, 0.1, 2.5)
+		var points: Array = room.enemy_points
+		for i in room.enemies_alive().size():  # At its Enemy markers: clear ground in the room.
+			room.enemies_alive()[i].global_position = points[i % points.size()] + Vector3(0, 0.1, 0)
 		await wait(0.5)
 		check(room.is_locked and held_doors.all(func(door: Node) -> bool: return door.held_reason != "" and not door.is_open), "walking into it locks its doors")
 		door_interact_check(held_doors[0], player)
@@ -594,13 +597,18 @@ func _budget() -> void:
 	var seen_first: Array = rooms.filter(func(room: Node) -> bool: return room.seen and room != start)
 	check(start.seen and start.visited and seen_first.all(func(room: Node) -> bool: return not room.extracts.is_empty() or room.floor_exit != null),
 		"at the start only the Start room is seen, and any room whose way out is on screen (%d)" % seen_first.size())
-	var next_id: int = first.level.plan.neighbours(first.level.plan.start)[0]
+	var next_ids: Array = first.level.plan.neighbours(first.level.plan.start).filter(func(id: int) -> bool:
+		return not rooms[id].seen and rooms[id].extracts.is_empty() and rooms[id].floor_exit == null)  # No way out to see on screen.
+	var next_id: int = next_ids[0]
 	var link: Dictionary = first.level.builder.links.filter(func(l: Dictionary) -> bool: return first.level.plan.start in l.rooms and next_id in l.rooms)[0]
-	player.global_position = link.at + (first.level.plan.cell_centre(first.level.plan.rooms[first.level.plan.start].origin) - link.at).normalized() * 2.0
+	var end: int = link.rooms.find(next_id)
+	var door_at: Vector3 = link.ends[end]
+	var back: Vector3 = ((link.path[1] if end == 0 else link.path[link.path.size() - 2]) - door_at).normalized()
+	player.global_position = door_at + back * 2.0  # By its closed door, on this side (down a corridor, at the far end).
 	await wait(0.4)
 	check(not rooms[next_id].seen, "a closed door hides the next room")
-	if link.node.has_method("set_open"):
-		link.node.set_open(true)
+	if link.nodes[end].has_method("set_open"):
+		link.nodes[end].set_open(true)
 	await wait(0.4)
 	check(rooms[next_id].seen and not rooms[next_id].visited, "through an open doorway you see into it (on the maps, not yet visited)")
 	var map: Node = first.level.minimap

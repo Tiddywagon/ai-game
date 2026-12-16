@@ -94,9 +94,7 @@ func _draw() -> void:
 			continue
 		if link.kind == "secret" and not (link.node as SecretWall).is_broken:
 			continue
-		var at := to_canvas(Vector2(link.at.x, link.at.z))
-		var half := Vector2(1.2, 1.2) * scale_now
-		draw_rect(Rect2(at - half, half * 2.0), CORRIDOR)
+		_draw_walkway(link, scale_now)
 	for room in seen_rooms():
 		var inside := room.contains(player.global_position) if player else false
 		for at: Vector2i in room.room.cells:
@@ -129,6 +127,17 @@ func _draw() -> void:
 		var side := Vector2(-forward.y, forward.x) * 0.6
 		draw_colored_polygon(PackedVector2Array([at + forward, at - forward * 0.6 + side, at - forward * 0.6 - side]), UiTheme.AMBER)
 	draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BORDER, false, 1.0)
+
+
+## A link's walkway: the passage between neighbours, or a corridor's length, 2.4 m wide.
+func _draw_walkway(link: Dictionary, scale_now: float) -> void:
+	var points: Array = link.get("path", [link.at, link.at])
+	for i in points.size() - 1:
+		var from: Vector3 = points[i]
+		var to: Vector3 = points[i + 1]
+		var rect := Rect2(Vector2(minf(from.x, to.x), minf(from.z, to.z)), Vector2.ZERO).grow(1.2)
+		rect = rect.expand(Vector2(maxf(from.x, to.x), maxf(from.z, to.z)) + Vector2.ONE * 1.2)
+		draw_rect(Rect2(to_canvas(rect.position), rect.size * scale_now), CORRIDOR)
 
 
 ## A cell's inside on the ground (to its walls, or to the next cell of the same room).

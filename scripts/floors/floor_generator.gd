@@ -4,10 +4,12 @@ extends RefCounted
 ## seeded RandomNumberGenerators, so the same three always give the same floor. FloorBuilder builds it.
 ## The layout: Start is a 1x1 room at grid cell (0, 0); the rest of the body grows from it one room at a
 ## time (a footprint picked by floors.json shapes, put against a free edge of a random room already
-## placed, through a door); then extra doors between some neighbouring rooms (grid.loops); then the Boss
-## room against a room at the greatest distance from Start (so the Boss room is the farthest, by doors),
-## with one door; then the Locked Key Rooms and Secret rooms as 1x1 dead ends (a locked door, or a
-## cracked wall) off rooms nearer Start than the Boss room's neighbour, never against the Boss room.
+## placed, through a door, or by floors.json corridors "apart" a cell or two away down a corridor:
+## _attach()); then extra doors between some neighbouring rooms (grid.loops); then the Boss room against
+## (or down a corridor from) a room at the greatest distance from Start (so the Boss room is the farthest,
+## by doors), with one door; then the Locked Key Rooms and Secret rooms as 1x1 dead ends (a locked door,
+## or a cracked wall, never down a corridor) off rooms nearer Start than the Boss room's neighbour, never
+## against the Boss room.
 ## Then the room types: one always-open Extraction room a few rooms from Start (extraction.always_distance),
 ## the extra extracts rolled for the floor (conditional: pay, an item or a power switch in another room;
 ## hidden: inside a Secret room), the Supply room, the floor's loot rooms (Treasure rooms: LootRooms
@@ -117,8 +119,12 @@ static func _attempt(run_seed: int, floor_number: int, side: String, attempt: in
 	# The body, grown from Start.
 	plan.start = plan.add_room(_room("start", "1x1", Vector2i.ZERO))
 	var shapes := PmcAi.dict(FloorConfig.data().get("shapes"))
+	var apart := PmcAi.number(FloorConfig.corridors(), "apart", 0.0)
 	for i in body - 1:
-		var placed := _attach(plan, rng, _weighted(rng, shapes), "", range(plan.rooms.size()), [])
+		var shape := _weighted(rng, shapes)
+		var placed := _attach(plan, rng, shape, "", range(plan.rooms.size()), [], "door", "", rng.randf() < apart)
+		if placed < 0:
+			placed = _attach(plan, rng, shape, "", range(plan.rooms.size()), [])
 		if placed < 0:
 			_attach(plan, rng, "1x1", "", range(plan.rooms.size()), [])
 	var body_ids: Array[int] = []
@@ -146,7 +152,9 @@ static func _attempt(run_seed: int, floor_number: int, side: String, attempt: in
 	while plan.boss < 0 and not boss_shapes.is_empty():
 		var shape := _weighted(rng, boss_shapes)
 		boss_shapes.erase(shape)
-		plan.boss = _attach(plan, rng, shape, "boss", far, [])
+		plan.boss = _attach(plan, rng, shape, "boss", far, [], "door", "", rng.randf() < apart)
+		if plan.boss < 0:
+			plan.boss = _attach(plan, rng, shape, "boss", far, [])
 	if plan.boss < 0:
 		if strict:
 			return null
@@ -187,31 +195,65 @@ static func _room(type: String, shape: String, origin: Vector2i) -> Dictionary:
 
 
 ## Puts a `shape` room of `type` against a free edge of one of `parents`, with a door of `kind` (`key`)
-## between them, none of its cells touching a room in `avoid`. Returns its id, or -1 if it fits nowhere.
+## between them, none of its cells touching a room in `avoid`; `apart`: a cell or more away instead, down a
+## corridor from that edge (_corridor()). Returns its id, or -1 if it fits nowhere.
 static func _attach(plan: FloorPlan, rng: RandomNumberGenerator, shape: String, type: String, parents: Array,
-		avoid: Array, kind := "door", key := "") -> int:
+		avoid: Array, kind := "door", key := "", apart := false) -> int:
 	var options := []
 	for parent: int in parents:
 		for at: Vector2i in plan.rooms[parent].cells:
 			for step: Vector2i in RoomTemplate.SIDES.values():
-				if plan.room_at(at + step) < 0:
-					options.append([parent, at, at + step])
+				if plan.is_free(at + step):
+					options.append([parent, at, step])
 	_shuffle(options, rng)
 	var footprint: Array = FloorConfig.SHAPES[shape].duplicate()
 	for option: Array in options:
+		var path: Array[Vector2i] = []
+		var entry: Vector2i = option[1] + option[2]
+		if apart:
+			path = _corridor(plan, rng, option[1], option[2])
+			if path.is_empty():
+				continue
+			entry = path.pop_back()
 		_shuffle(footprint, rng)
 		for anchor: Vector2i in footprint:
-			var origin: Vector2i = option[2] - anchor
+			var origin: Vector2i = entry - anchor
 			var room := _room(type, shape, origin)
-			if room.cells.any(func(cell: Vector2i) -> bool: return plan.room_at(cell) >= 0):
+			if room.cells.any(func(cell: Vector2i) -> bool: return not plan.is_free(cell) or cell in path):
+				continue
+			if apart and room.cells.any(func(cell: Vector2i) -> bool:  # Down a corridor: not against the room it leaves.
+					return RoomTemplate.SIDES.values().any(func(step: Vector2i) -> bool: return plan.room_at(cell + step) == int(option[0]))):
 				continue
 			if room.cells.any(func(cell: Vector2i) -> bool:
 					return RoomTemplate.SIDES.values().any(func(step: Vector2i) -> bool: return plan.room_at(cell + step) in avoid)):
 				continue
 			var id := plan.add_room(room)
-			plan.add_door(option[0], id, option[1], option[2], kind, key)
+			plan.add_door(option[0], id, option[1], entry, kind, key, path)
 			return id
 	return -1
+
+
+## A corridor's way out of cell `at` through its `step` edge (floors.json corridors: "length" cells long,
+## a "bend" chance of one turn): its free cells in order, then the cell the room beyond starts on (the last
+## entry). Empty if a cell on the way is taken.
+static func _corridor(plan: FloorPlan, rng: RandomNumberGenerator, at: Vector2i, step: Vector2i) -> Array[Vector2i]:
+	var table := FloorConfig.corridors()
+	var span := PmcAi.pair(table.get("length"), [1, 2])
+	var length := rng.randi_range(int(span[0]), int(span[1]))
+	var turn := step
+	var bend_at := length + 1  # The step that turns (1..length); past the end: straight.
+	if rng.randf() < PmcAi.number(table, "bend", 0.0):
+		turn = Vector2i(step.y, step.x) * (1 if rng.randf() < 0.5 else -1)
+		bend_at = rng.randi_range(1, length)
+	var result: Array[Vector2i] = []
+	var cell := at + step
+	for i in length + 1:
+		if i > 0:
+			cell += step if i < bend_at else turn
+		if i < length and not plan.is_free(cell):
+			return []
+		result.append(cell)
+	return result
 
 
 ## The cell pairs (one in `a`, one in `b`) where the two rooms touch.
@@ -230,10 +272,9 @@ static func door_edges(plan: FloorPlan, id: int) -> PackedStringArray:
 	var room := plan.rooms[id]
 	for door_id: int in room.doors:
 		var door := plan.doors[door_id]
-		var mine: Vector2i = door.cells[0] if int(door.rooms[0]) == id else door.cells[1]
-		var other: Vector2i = door.cells[1] if int(door.rooms[0]) == id else door.cells[0]
+		var mine := plan.door_cell(door, id)
 		for side: String in RoomTemplate.SIDES:
-			if RoomTemplate.SIDES[side] == other - mine:
+			if RoomTemplate.SIDES[side] == plan.door_step(door, id):
 				var local: Vector2i = mine - room.origin
 				edges.append("%d,%d,%s" % [local.x, local.y, side])
 	return edges

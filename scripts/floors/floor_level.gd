@@ -151,15 +151,15 @@ func _physics_process(delta: float) -> void:
 		return
 	_see_timer = SEE_CHECK
 	for link: Dictionary in builder.links:
-		var a: FloorRoom = rooms[link.rooms[0]]
-		var b: FloorRoom = rooms[link.rooms[1]]
-		if a.visited == b.visited or (a.seen and b.seen):
-			continue
-		var node: Node = link.node
-		var open: bool = (node as Door).is_open if node is Door else (node as SecretWall).is_broken
-		var at: Vector3 = link.at
-		if open and Vector2(at.x - _player.global_position.x, at.z - _player.global_position.z).length() <= SEE_DISTANCE:
-			(b if a.visited else a).reveal()
+		for end in 2:  # Each end: near its open doorway, coming from a room you've been in, you see into its room.
+			var room: FloorRoom = rooms[link.rooms[end]]
+			if room.seen or not rooms[link.rooms[1 - end]].visited:
+				continue
+			var node: Node = link.nodes[end]
+			var open: bool = (node as Door).is_open if node is Door else (node as SecretWall).is_broken
+			var at: Vector3 = link.ends[end] if link.nodes[0] != link.nodes[1] else link.at
+			if open and Vector2(at.x - _player.global_position.x, at.z - _player.global_position.z).length() <= SEE_DISTANCE:
+				room.reveal()
 	for room in rooms:
 		if not room.seen and _way_out_on_screen(room):
 			room.reveal()

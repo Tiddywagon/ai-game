@@ -101,10 +101,10 @@ position = Vector3(12, 0, 6)
 position = Vector3(12, 0, 18)
 
 [node name="Stairs" type="Marker3D" parent="."]
-position = Vector3(24, 0, 24)
+position = Vector3(27, 0, 27)
 
 [node name="BossExtract" type="Marker3D" parent="."]
-position = Vector3(24, 0, 18.2)
+position = Vector3(21.5, 0, 26.5)
 
 [node name="FlipTable1" type="Marker3D" parent="."]
 position = Vector3(-3.4, 0, 27.4)

@@ -11,8 +11,12 @@ extends RefCounted
 ## here), "pmc_spawn" (AI PMCs can start here), "landmark" (the landmark it's named after, pois.json
 ## themes; "" for none), "chest_tier" and "twist" (a loot room's center chest tier and twist, LootRooms;
 ## "" elsewhere), "doors" (door ids)}.
-## A door: {"id", "rooms": [a, b], "cells": [cell in a, cell in b] (neighbours), "kind" ("door", "locked":
-## needs the tier's key, or "secret": a cracked wall to break), "key"}.
+## A door: {"id", "rooms": [a, b], "cells": [cell in a, cell in b], "kind" ("door", "locked": needs the
+## tier's key, or "secret": a cracked wall to break), "key", "path" (the corridor's grid cells from a's side
+## to b's, in order: empty when the two cells are neighbours)}.
+## A corridor (DESIGN.md §5.2): two rooms a cell or more apart joined by a narrow passage through the cells
+## between them (straight, or with one bend), a door at each end. It's no room: it counts toward no total
+## and its cells hold no room.
 
 const LETTERS := {"start": "S", "combat": "C", "loot": "L", "treasure": "T", "locked": "K", "supply": "U",
 	"trader": "M", "secret": "H", "challenge": "X", "extraction": "E", "boss": "B"}
@@ -37,6 +41,7 @@ var loot_rooms := 0
 var plan_usec := 0
 
 var _cell_rooms := {}
+var _corridor_cells := {}
 
 
 ## A seed for one roll of this floor: (run seed, floor, parts...), never 0 (FloorBuilder, FloorLoot).
@@ -58,12 +63,49 @@ func add_room(room: Dictionary) -> int:
 	return room.id
 
 
-func add_door(a: int, b: int, cell_a: Vector2i, cell_b: Vector2i, kind := "door", key := "") -> int:
-	var door := {"id": doors.size(), "rooms": [a, b], "cells": [cell_a, cell_b], "kind": kind, "key": key}
+## True if grid cell `at` holds neither a room nor a corridor.
+func is_free(at: Vector2i) -> bool:
+	return not _cell_rooms.has(at) and not _corridor_cells.has(at)
+
+
+## The door whose corridor runs through grid cell `at` (-1 if none).
+func corridor_at(at: Vector2i) -> int:
+	return int(_corridor_cells.get(at, -1))
+
+
+## `path`: the corridor's cells from cell_a's side to cell_b's (empty for neighbouring cells).
+func add_door(a: int, b: int, cell_a: Vector2i, cell_b: Vector2i, kind := "door", key := "", path: Array[Vector2i] = []) -> int:
+	var door := {"id": doors.size(), "rooms": [a, b], "cells": [cell_a, cell_b], "kind": kind, "key": key, "path": path}
 	doors.append(door)
+	for at in path:
+		_corridor_cells[at] = door.id
 	rooms[a].doors.append(door.id)
 	rooms[b].doors.append(door.id)
 	return door.id
+
+
+## The doors with a corridor (their "path" not empty).
+func corridors() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for door in doors:
+		if not (door.get("path", []) as Array).is_empty():
+			result.append(door)
+	return result
+
+
+## Room `id`'s cell on `door` (it must be one of the door's rooms).
+func door_cell(door: Dictionary, id: int) -> Vector2i:
+	return door.cells[0] if int(door.rooms[0]) == id else door.cells[1]
+
+
+## The grid step from room `id`'s cell on `door` out through its doorway (to the other room's cell, or the
+## corridor's first cell on its side).
+func door_step(door: Dictionary, id: int) -> Vector2i:
+	var mine := door_cell(door, id)
+	var path: Array = door.get("path", [])
+	if path.is_empty():
+		return (door.cells[1] if int(door.rooms[0]) == id else door.cells[0]) - mine
+	return (path[0] if int(door.rooms[0]) == id else path[path.size() - 1]) - mine
 
 
 ## The rooms `id` has a door to.
@@ -133,12 +175,14 @@ func extraction_rooms() -> Array[Dictionary]:
 	return result
 
 
-## The grid's bounds in cells.
+## The grid's bounds in cells (rooms and corridors).
 func grid_rect() -> Rect2i:
 	var rect := Rect2i(rooms[0].cells[0], Vector2i.ONE)
 	for room in rooms:
 		for at: Vector2i in room.cells:
 			rect = rect.expand(at).expand(at + Vector2i.ONE)
+	for at: Vector2i in _corridor_cells:
+		rect = rect.expand(at).expand(at + Vector2i.ONE)
 	return rect
 
 
@@ -174,11 +218,12 @@ func room_centre(id: int) -> Vector3:
 	return best
 
 
-## The room layout as text (the debug regenerate prints it): a line per room, the extracts, and a grid.
+## The room layout as text (the debug regenerate prints it): a line per room, the corridors, and a grid
+## (a corridor's cells are #).
 func to_text() -> String:
 	var lines := PackedStringArray()
-	lines.append("Floor %d (%s), seed %d, %s: %d rooms, %d doors; Boss %d doors from Start" % [floor_number,
-		str(tier.get("name", theme)), run_seed, side.to_upper(), rooms.size(), doors.size(), int(boss_room().get("distance", -1))])
+	lines.append("Floor %d (%s), seed %d, %s: %d rooms, %d doors (%d through a corridor); Boss %d doors from Start" % [floor_number,
+		str(tier.get("name", theme)), run_seed, side.to_upper(), rooms.size(), doors.size(), corridors().size(), int(boss_room().get("distance", -1))])
 	for room in rooms:
 		var extra := ""
 		if int(room.enemies) + int(room.guards) > 0:
@@ -199,16 +244,22 @@ func to_text() -> String:
 		for door_id: int in room.doors:
 			var door := doors[door_id]
 			var other: int = door.rooms[1] if int(door.rooms[0]) == room.id else door.rooms[0]
-			links.append(str(other) + ("" if door.kind == "door" else " (%s%s)" % [door.kind, ": " + str(door.key) if door.key != "" else ""]))
+			var through := " (corridor)" if not (door.get("path", []) as Array).is_empty() else ""
+			links.append(str(other) + through + ("" if door.kind == "door" else " (%s%s)" % [door.kind, ": " + str(door.key) if door.key != "" else ""]))
 		lines.append("  #%-2d %-10s %-3s at %-8s %-26s dist %d  doors to %s%s" % [room.id, room.type, room.shape,
 			"%d,%d" % [room.origin.x, room.origin.y], room.template_name, room.distance, ", ".join(links), extra])
+	for door in corridors():
+		var cells := PackedStringArray()
+		for at: Vector2i in door.path:
+			cells.append("%d,%d" % [at.x, at.y])
+		lines.append("  Corridor %d-%d through %s" % [door.rooms[0], door.rooms[1], " ".join(cells)])
 	var rect := grid_rect()
-	lines.append("  Grid (%s):" % ", ".join(LETTERS.keys().map(func(type: String) -> String: return "%s %s" % [LETTERS[type], type])))
+	lines.append("  Grid (%s, # corridor):" % ", ".join(LETTERS.keys().map(func(type: String) -> String: return "%s %s" % [LETTERS[type], type])))
 	for y in range(rect.position.y, rect.end.y):
 		var row := "    "
 		for x in range(rect.position.x, rect.end.x):
 			var id := room_at(Vector2i(x, y))
-			row += ("%s%-2d" % [LETTERS.get(rooms[id].type, "?"), id]) if id >= 0 else " . "
+			row += ("%s%-2d" % [LETTERS.get(rooms[id].type, "?"), id]) if id >= 0 else " # " if corridor_at(Vector2i(x, y)) >= 0 else " . "
 			row += " "
 		lines.append(row)
 	return "\n".join(lines)

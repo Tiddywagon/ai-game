@@ -2,9 +2,11 @@ class_name FloorBuilder
 extends RefCounted
 ## Builds a FloorPlan into a level from world nodes (DESIGN.md §5.3): for each room its floor, its outer
 ## walls (in the theme's colour) with a doorway on every edge it has a door on, its template scene (the
-## gray-box cover takes the theme's tint) and what its markers stand for; between rooms a short corridor
-## with a Door (a locked one for a Locked Key Room, showing its key) or, for a Secret room, a SecretWall
-## where the doorway would be and a dark lid over the room until it breaks (SecretCover). Markers: the Start room's arrival (SpawnPoint "Arrival"), containers
+## gray-box cover takes the theme's tint; raised platforms a lighter deck) and what its markers stand for;
+## between neighbouring rooms a short passage with a Door (a locked one for a Locked Key Room, showing its
+## key) or, for a Secret room, a SecretWall where the doorway would be and a dark lid over the room until
+## it breaks (SecretCover); between rooms a cell or more apart a corridor through the cells between, a
+## Door at each end (_build_corridor()). Markers: the Start room's arrival (SpawnPoint "Arrival"), containers
 ## (LootBox) and loose loot (LootPickup) with seeds from (seed, floor, room, marker), lights, the theme's
 ## props, flippable cover spots (placed after the bake), Supply crates, a loot room's valuables chest and
 ## its center chest on a lit pedestal (CenterChest: two open pedestals for a pick-one-of-two room), the Challenge
@@ -26,7 +28,10 @@ const BACKDROP_MARGIN := 120.0
 
 var plan: FloorPlan
 var rooms: Array[FloorRoom] = []
-## A connection: {"node": Door or SecretWall, "kind", "rooms": [a, b], "at": the doorway's middle}.
+## A connection: {"node": Door or SecretWall (room a's end), "kind", "rooms": [a, b], "at": its middle (the
+## doorway between neighbours, half way down a corridor), "nodes": [a's end, b's end] (a corridor has a
+## Door at each end; neighbours share one), "ends": [a's doorway, b's doorway] (the middle of each room's
+## wall gap), "path": the walkway's points from a's doorway to b's (a corridor's bend between)}.
 var links: Array[Dictionary] = []
 ## Flippable cover to place after the bake: {"kind", "at": [x, z], "yaw"}.
 var flip_spots: Array = []
@@ -199,10 +204,9 @@ func _outer_wall(room: Dictionary, at: Vector2i, side: String) -> void:
 
 ## True if a door or a secret wall sits on cell `at`'s `side`.
 func _has_gap(room: Dictionary, at: Vector2i, side: String) -> bool:
-	var other: Vector2i = at + RoomTemplate.SIDES[side]
 	for door_id: int in room.doors:
 		var door := plan.doors[door_id]
-		if (door.cells[0] == at and door.cells[1] == other) or (door.cells[1] == at and door.cells[0] == other):
+		if plan.door_cell(door, int(room.id)) == at and plan.door_step(door, int(room.id)) == RoomTemplate.SIDES[side]:
 			return true
 	return false
 
@@ -573,6 +577,9 @@ func _zone(room: Dictionary, label: String, profile: BotProfile, count: int, poi
 
 ## A door (or the secret wall) and the corridor between two rooms.
 func _build_link(door: Dictionary) -> void:
+	if not (door.get("path", []) as Array).is_empty():
+		_build_corridor(door)
+		return
 	var a: int = door.rooms[0]
 	var b: int = door.rooms[1]
 	var cell_a: Vector2i = door.cells[0]
@@ -620,7 +627,77 @@ func _build_link(door: Dictionary) -> void:
 		rooms[a].doors.append(gate)
 		rooms[b].doors.append(gate)
 		node = gate
-	links.append({"node": node, "kind": door.kind, "rooms": [a, b], "at": middle})
+	links.append({"node": node, "kind": door.kind, "rooms": [a, b], "at": middle, "nodes": [node, node],
+		"ends": [at, at + dir * (plan.cell - 2.0 * _half_in)], "path": [at, at + dir * (plan.cell - 2.0 * _half_in)]})
+
+
+## A corridor (DESIGN.md §5.2) between two rooms a cell or more apart: a walkway of the door's width
+## through its cells, walled both sides (the outer wall round a bend's corner closed), lit at each cell, a
+## Door at each room's doorway (opening into that room: each room's own door, so a combat lock holds it).
+func _build_corridor(door: Dictionary) -> void:
+	var a: int = door.rooms[0]
+	var b: int = door.rooms[1]
+	var cells: Array[Vector2i] = [door.cells[0]]
+	cells.append_array(door.path)
+	cells.append(door.cells[1])
+	var ends: Array[Vector3] = []
+	var steps: Array[Vector3] = []
+	for id: int in [a, b]:
+		var step := plan.door_step(door, id)
+		steps.append(Vector3(step.x, 0, step.y))
+		ends.append(plan.cell_centre(plan.door_cell(door, id)) + steps[-1] * _half_in)
+	var points: Array[Vector3] = [ends[0]]
+	for i in range(1, cells.size() - 1):
+		if cells[i] - cells[i - 1] != cells[i + 1] - cells[i]:
+			points.append(plan.cell_centre(cells[i]))
+	points.append(ends[1])
+	var inner := _door_width / 2.0  # How far a wall runs past a bend's centre line: short inside, long outside.
+	var outer := _door_width / 2.0 + _thick
+	var floor_color := FloorConfig.color(plan.theme, "corridor")
+	var total := 0.0
+	for i in points.size() - 1:
+		var from := points[i]
+		var dir := (points[i + 1] - from).normalized()
+		var length := from.distance_to(points[i + 1])
+		total += length
+		var normal := Vector3(-dir.z, 0, dir.x)
+		var x_wise := absf(dir.x) > 0.5
+		var first := i == 0
+		var last := i == points.size() - 2
+		var low := -_thick / 2.0 if first else -outer
+		var high := length + _thick / 2.0 if last else length + outer
+		var slab_mid := from + dir * (low + high) / 2.0
+		_slab("Corridor%d_%d" % [door.id, i], slab_mid, Vector2(high - low, 2.0 * outer) if x_wise else Vector2(2.0 * outer, high - low), floor_color)
+		for side: float in [-1.0, 1.0]:
+			var out := normal * side
+			var start := _thick / 2.0 if first else (inner if out.dot(points[i - 1] - from) > 0.01 else -outer)
+			var finish := length - _thick / 2.0 if last else (length - inner if out.dot(points[i + 2] - points[i + 1]) > 0.01 else length + outer)
+			var centre := from + dir * (start + finish) / 2.0 + out * (_door_width / 2.0 + _thick / 2.0)
+			var size := Vector3(finish - start, _wall_height, _thick) if x_wise else Vector3(_thick, _wall_height, finish - start)
+			_wall("CorridorWall%d_%d_%d" % [door.id, i, int(side)], centre, size, _wall_color)
+	for at: Vector2i in door.path:
+		_light(plan.cell_centre(at))
+	var gates: Array[Door] = []
+	for end in 2:
+		var gate := Door.new()
+		gate.name = "Door%d%s" % [door.id, "" if end == 0 else "b"]
+		gate.width = _door_width
+		gate.cover_material = 2 if plan.theme in ["lab_zero", "megamall"] else 0
+		gate.transform = Transform3D(Basis(Vector3.UP.cross(steps[end]), Vector3.UP, steps[end]), ends[end])
+		gate.door_name = "Gate" if bool(_look.get("outdoor", false)) else "Door"
+		_doors.add_child(gate)
+		rooms[int(door.rooms[end])].doors.append(gate)
+		gates.append(gate)
+	var middle := ends[0]
+	var walked := 0.0
+	for i in points.size() - 1:
+		var length := points[i].distance_to(points[i + 1])
+		if walked + length >= total / 2.0:
+			middle = points[i].lerp(points[i + 1], (total / 2.0 - walked) / length)
+			break
+		walked += length
+	links.append({"node": gates[0], "kind": door.kind, "rooms": [a, b], "at": middle, "nodes": [gates[0], gates[1]],
+		"ends": ends, "path": points})
 
 
 ## The dark lid over Secret room `id` until `wall` breaks (SecretCover; DESIGN.md §13.6), with a panel in
