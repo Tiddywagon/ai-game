@@ -24,9 +24,17 @@ const BOT_SCENE := preload("res://scenes/actors/bot.tscn")
 ## The Scavs spawned this raid.
 var spawned: Array[Bot] = []
 ## A point no Scav starts within `avoid_radius` of (you, as a Combat room's doors slam: RoomFight); a
-## start that near moves to the zone's point farthest from it. Vector3.INF: none.
+## start that near moves to one of the zone's points beyond it (starts()). Vector3.INF: none.
 var avoid := Vector3.INF
 var avoid_radius := 0.0
+## Which of those points the first moved start takes (RoomFight: the markers already up, so the room's
+## zones take turns rather than all using the farthest).
+var avoid_turn := 0
+## Points other zones' starts already use (RoomFight, for a room's zones together): starts() takes a free
+## point while there is one.
+var taken: Array[Vector3] = []
+## The points starts() last chose, one a Scav (before the little offset).
+var chosen: Array[Vector3] = []
 
 
 func _enter_tree() -> void:
@@ -60,8 +68,10 @@ func _spawn() -> void:
 
 
 ## Where its `count` Scavs start (world, seeded: the same every call until `avoid` changes): a random point
-## of the zone each, a little off it; one within avoid_radius of `avoid` goes to the point farthest from it
-## (on it, if a little off would still be too near).
+## of the zone each (the next free one along if it's already used, by this zone or in `taken`, while any
+## is free), a little off it; one within avoid_radius of `avoid` goes instead to one of the points beyond
+## it, farthest first and in turn from avoid_turn (so several moved don't stack on one spot; on the point
+## itself if a little off would still be too near; the farthest point if none is beyond it).
 func starts() -> Array[Vector3]:
 	var points := patrol_points()
 	var result: Array[Vector3] = []
@@ -74,18 +84,33 @@ func starts() -> Array[Vector3]:
 		rng.seed = int(GameState.raid.seed) + hash(name)
 	else:
 		rng.randomize()
-	var far := points[0]
+	var away: Array[Vector3] = []
 	if avoid != Vector3.INF:
 		for point in points:
-			if _flat(point - avoid) > _flat(far - avoid):
-				far = point
+			away.append(point)
+		away.sort_custom(func(a: Vector3, b: Vector3) -> bool: return _flat(a - avoid) > _flat(b - avoid))
+		var beyond := away.filter(func(point: Vector3) -> bool: return _flat(point - avoid) >= avoid_radius)
+		if not beyond.is_empty():
+			away.assign(beyond)
+		else:
+			away.resize(1)
+	var moved := 0
+	chosen.clear()
 	for i in count:
-		var start: Vector3 = points[rng.randi_range(0, points.size() - 1)]
+		var index := rng.randi_range(0, points.size() - 1)
+		for step in points.size():  # The next free point along, if there is one.
+			var at := points[(index + step) % points.size()]
+			if not at in chosen and not at in taken:
+				index = (index + step) % points.size()
+				break
+		var start: Vector3 = points[index]
 		var jitter := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
 		if avoid != Vector3.INF and _flat(start + jitter - avoid) < avoid_radius:
-			start = far
+			start = away[(avoid_turn + moved) % away.size()]
+			moved += 1
 			if _flat(start + jitter - avoid) < avoid_radius:
 				jitter = Vector3.ZERO
+		chosen.append(start)
 		result.append(start + jitter)
 	return result
 

@@ -3,11 +3,12 @@ extends Node
 ## A Combat room's fight (DESIGN.md §5.2, plan E22b; numbers in combat_rooms.json, CombatRooms). Its
 ## enemies don't wait in it: walking in (FloorRoom LOCK_MARGIN in from its walls) with any to fight, the
 ## doors slam shut (Door.hold() at the slam's speed: "Locked: clear the room first") with the slam sound and
-## a camera shake, a glowing marker shows on the floor where each enemy will appear (SpawnWarning; never
-## within keep_away of you) and after markers seconds they appear there (ScavZone.wake()). The doors open
-## when every enemy in it is dead: the cleared sound and a ROOM CLEARED banner, the room is cleared
-## (FloorRoom.cleared_room: its teleporter, on_room_clear relics) and it may drop a reward at its centre
-## (RoomRewards: rolled from the room's seed; a beaten trial's always, with a bonus chest).
+## a camera shake, a glowing marker shows on the floor where each enemy will appear (SpawnWarning; spread
+## over the room's enemy spots, never within keep_away of you: those go to its farther spots, in turn) and
+## after markers seconds they appear there (ScavZone.wake()). The doors open when every enemy in it is dead: the cleared sound and a
+## ROOM CLEARED banner, the room is cleared (FloorRoom.cleared_room: its teleporter, on_room_clear relics)
+## and it may drop a reward at its centre (RoomRewards: rolled from the room's seed; a beaten trial's
+## always, with a bonus chest).
 ## Its trial (the plan's "trial": CombatRooms) shows its rule on the HUD as the doors slam and in the trial
 ## bar while they're shut: timed (clear it within the seconds, the timer counting down; out of time, no
 ## reward at all), no reloading (Weapon.reload_lock while the doors are shut; a special weapon's pool is its
@@ -133,10 +134,15 @@ func _warn(zones: Array[ScavZone]) -> void:
 	var away := _player.global_position if _player and is_instance_valid(_player) else Vector3.INF
 	var marks := CombatRooms.markers()
 	var points: Array[Vector3] = []
+	var taken: Array[Vector3] = []
 	for zone in zones:
 		zone.avoid = away
 		zone.avoid_radius = PmcAi.number(marks, "keep_away", 3.0)
-		for point in zone.starts():
+		zone.avoid_turn = points.size()
+		zone.taken = taken.duplicate()
+		var starts := zone.starts()
+		taken.append_array(zone.chosen)
+		for point in starts:
 			var warning := SpawnWarning.new()
 			warning.name = "SpawnWarning%d_%d" % [room.id(), warnings.size()]
 			warning.seconds = CombatRooms.marker_seconds()

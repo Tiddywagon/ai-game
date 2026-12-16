@@ -444,6 +444,14 @@ func _fight() -> void:
 	for point: Vector3 in marker_points:
 		nearest = minf(nearest, Vector2(point.x - at.x, point.z - at.z).length())
 	check(nearest >= keep - 0.01, "none within %.1f m of you (nearest %.1f m)" % [keep, nearest])
+	var spots := {}
+	for point: Vector3 in marker_points:
+		var closest: Vector3 = room.enemy_points[0]
+		for spot_point: Vector3 in room.enemy_points:
+			if spot_point.distance_to(point) < closest.distance_to(point):
+				closest = spot_point
+		spots[closest] = true
+	check(spots.size() == mini(size, room.enemy_points.size()), "spread over the room's enemy spots: %d markers on %d of its %d spots" % [size, spots.size(), room.enemy_points.size()])
 	if pad:
 		pad.active = true
 		check(level.travel_block(pad) == "Enemies in this room: clear it first", "while the markers glow you can't teleport away: \"%s\"" % level.travel_block(pad))
