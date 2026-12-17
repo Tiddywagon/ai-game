@@ -25,4 +25,9 @@ your real savegame.
   "seed": 4, "boss": false, "pmcs": 0}` is the same raid every run; a test that moves `raid.elapsed` sets
   `raid.next_wave = -1.0` first so no Scav wave arrives). A check that depends on a roll is a flaky check.
 - Screens: `change_scene_to_file()`, `find_child(name, true, false)`, `button.pressed.emit()`.
+- Let a built floor run at least 30 physics frames before freeing it. A floor freed within its first few
+  frames leaves physics bodies inside the engine (Jolt), about 180 per floor freed after one frame, fewer
+  after three. Its nodes are all freed, and freeing them early doesn't help either. About 58 such floors
+  fill Jolt's default table of 10,240 bodies, and the engine then aborts with no message. Play never
+  frees a floor that soon, and with 30 frames 120 floors in a row leave nothing behind.
 - Temporary copies in the project root (`_*.gd`) are never committed.
