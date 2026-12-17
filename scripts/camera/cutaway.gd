@@ -14,18 +14,22 @@ const SHADER := preload("res://assets/shaders/cutaway.gdshader")
 ## Nodes with this meta (true) are never fitted, nor anything under them.
 const SKIP := &"no_cutaway"
 
+## The copies made so far: a source material's instance id → [a WeakRef to it, its cutaway copy]. The
+## source is held weakly, so a floor's own materials and their copies go when the floor does (a strong key
+## kept every floor's, about 90 materials a floor); one that lives on (a static cache's) keeps its copy.
 static var _materials := {}
 
 
 ## The cutaway copy of `source` (a lit, opaque, one-sided StandardMaterial3D), shared by every user of
-## `source`; anything else comes back as it is.
+## `source` while it lives; anything else comes back as it is.
 static func material_for(source: Material) -> Material:
 	var base := source as BaseMaterial3D
 	if base == null or base.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED or base.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED \
 			or base.cull_mode != BaseMaterial3D.CULL_BACK:
 		return source
-	if _materials.has(source):
-		return _materials[source]
+	var made: Array = _materials.get(source.get_instance_id(), [])
+	if not made.is_empty() and (made[0] as WeakRef).get_ref() == source:
+		return made[1]
 	var material := ShaderMaterial.new()
 	material.shader = SHADER
 	material.set_shader_parameter("albedo", base.albedo_color)
@@ -43,8 +47,20 @@ static func material_for(source: Material) -> Material:
 		material.set_shader_parameter("emission", base.emission)
 		material.set_shader_parameter("emission_energy", base.emission_energy_multiplier)
 	material.resource_name = "%s (cutaway)" % source.resource_name
-	_materials[source] = material
+	for id: int in _materials.keys():  # Forget the copies of materials that are gone.
+		if (_materials[id][0] as WeakRef).get_ref() == null:
+			_materials.erase(id)
+	_materials[source.get_instance_id()] = [weakref(source), material]
 	return material
+
+
+## How many cutaway copies are kept (tests: it mustn't grow floor after floor).
+static func kept() -> int:
+	var alive := 0
+	for id: int in _materials:
+		if (_materials[id][0] as WeakRef).get_ref() != null:
+			alive += 1
+	return alive
 
 
 ## True if `mesh` reaches higher than tall_from above the floor (y 0).

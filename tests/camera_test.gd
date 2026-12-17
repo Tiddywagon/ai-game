@@ -49,6 +49,7 @@ func run() -> void:
 	var needed := ["room wall", "corridor wall", "door", "tall cover", "corner", "cracked wall", "tree line", "landmark"]
 	check(needed.all(func(kind: String) -> bool: return int(kinds.get(kind, 0)) > 0), "every kind of occluder was tried: %s" % [kinds])
 	await _no_fog()
+	await _no_build_up()
 	await _budget()
 
 
@@ -104,6 +105,27 @@ func _map(map_id: String, path: String) -> void:
 	for case in cases:
 		await _try(level, map_id, case)
 	await _free(level)
+
+
+## The cutaway's copies go with the floor whose materials they copy: the same floor built again and
+## again keeps no more of them, and leaves no more objects behind (the cache once held every floor's
+## materials and their copies, about 90 objects and 0.3 MB a floor, for good).
+func _no_build_up() -> void:
+	section("Nothing builds up floor after floor")
+	var kept: Array[int] = []
+	var objects: Array[int] = []
+	for i in 3:
+		gs.raid = {"seed": 3, "floor": 1, "floor_side": "pmc"}
+		var level: Node3D = load(FLOOR).instantiate()
+		root.add_child(level)
+		await frames(2)
+		_calm(level)
+		await _free(level)
+		kept.append(cutaway.kept())
+		objects.append(int(Performance.get_monitor(Performance.OBJECT_COUNT)))
+	print("    cutaway copies kept %s, objects %s" % [kept, objects])
+	check(kept[2] == kept[1], "the same floor built again keeps no more cutaway copies (%s after each build)" % [kept])
+	check(objects[2] - objects[1] < 30, "and leaves no more objects behind: %d more after the third build than the second (%s)" % [objects[2] - objects[1], objects])
 
 
 func _free(level: Node) -> void:
