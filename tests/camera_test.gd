@@ -128,6 +128,16 @@ func _no_build_up() -> void:
 	check(objects[2] - objects[1] < 30, "and leaves no more objects behind: %d more after the third build than the second (%s)" % [objects[2] - objects[1], objects])
 
 
+## The reference for the frame budget: the least a frame's look at an actor costs.
+func _reference_look(silhouette: Node, camera: Camera3D) -> void:
+	var actor: Node3D = silhouette.actor
+	if actor == null or not is_instance_valid(actor):
+		return
+	var _alive: bool = not actor.is_dead
+	var _far: float = actor.global_position.distance_squared_to(camera.global_position)
+	var _player: bool = actor.is_in_group(&"player")
+
+
 func _free(level: Node) -> void:
 	root.get_node("Projectiles").clear()
 	level.queue_free()
@@ -431,8 +441,9 @@ func _no_fog() -> void:
 # --- Budget ------------------------------------------------------------------------------------------
 
 ## The camera's work a frame: the cutaway's globals and every actor's silhouette check (all at once, the
-## worst case), within camera.json budget update_ms, on a floor with its enemies awake; the quietest of five
-## windows counts, as other timing checks do (a busy machine only ever adds time).
+## worst case), within camera.json budget update_ratio times a reference timed alongside it, on a floor with
+## its enemies awake; the quietest of the windows counts, as other timing checks do (a busy machine only ever
+## adds time).
 func _budget() -> void:
 	section("Frame budget")
 	gs.raid = {"seed": 5, "floor": 9, "floor_side": "pmc"}
@@ -446,19 +457,32 @@ func _budget() -> void:
 	var camera: Camera3D = level.get_viewport().get_camera_3d()
 	var player: Node3D = level.get_node("Player")
 	var silhouettes := level.find_children("Silhouette", "MeshInstance3D", true, false).filter(func(node: Node) -> bool: return node.get_script() == silhouette_script)
-	var windows: Array = []
-	for window in 5:  # The quietest of five windows counts: the machine's hiccups only ever add time.
+	# Timed against a reference timed alongside it (alternate windows), not a fixed number of
+	# milliseconds: this machine's speed swings by up to 70% from run to run, so a ratio holds on any
+	# machine. The reference is the least a frame's look at each actor costs: is it there and alive,
+	# where is it from the camera, is it the player.
+	var work: Array = []
+	var reference: Array = []
+	for window in BUDGET_WINDOWS * 2:
+		var plain := window % 2 == 1
 		var times: Array[int] = []
-		for i in 60:
+		for i in BUDGET_TICKS:
 			var started := Time.get_ticks_usec()
-			cutaway.update(camera, player)
-			for silhouette: Node in silhouettes:
-				silhouette._update()
+			if plain:
+				for silhouette: Node in silhouettes:
+					_reference_look(silhouette, camera)
+			else:
+				cutaway.update(camera, player)
+				for silhouette: Node in silhouettes:
+					silhouette._update()
 			times.append(Time.get_ticks_usec() - started)
-		windows.append(times)
-	var ms := quietest(windows, average_ms)
-	var budget: float = camera_config.number("budget", "update_ms", 0.25)
-	check(silhouettes.size() >= 10 and ms <= budget, "the cutaway and %d silhouettes take %.3f ms a frame (the quietest of %d windows; budget %.2f ms)" % [silhouettes.size(), ms, windows.size(), budget])
+		(reference if plain else work).append(times)
+	var ratio: float = camera_config.number("budget", "update_ratio", 8.0)
+	var on_average := quietest(work, average_ms) / maxf(quietest(reference, average_ms), 0.001)
+	var typical := quietest(work, ninth_ms) / maxf(quietest(reference, ninth_ms), 0.001)
+	check(silhouettes.size() >= 10 and on_average <= ratio and typical <= ratio,
+		"the cutaway and %d silhouettes cost %.2fx the reference look at each actor on average, %.2fx in 9 frames of 10; at most %.1fx (%.3f ms against %.3f ms a frame, the quietest of %d windows each)"
+		% [silhouettes.size(), on_average, typical, ratio, quietest(work, average_ms), quietest(reference, average_ms), BUDGET_WINDOWS])
 	var started_prepare := Time.get_ticks_usec()
 	cutaway.prepare(level)
 	check((Time.get_ticks_usec() - started_prepare) / 1000.0 < 100.0, "fitting a built floor's tall meshes again takes %.1f ms" % ((Time.get_ticks_usec() - started_prepare) / 1000.0))

@@ -103,8 +103,8 @@ static func problems_of(table: Dictionary) -> Array[String]:
 	var stims := float(table.get("stims", {}).get("vision_range_zoom", -1.0)) if table.get("stims") is Dictionary else -1.0
 	if stims < 0.0 or stims > 2.0:
 		found.append("camera.json: stims vision_range_zoom must be 0 to 2")
-	if not table.get("budget") is Dictionary or float(table.budget.get("update_ms", 0.0)) <= 0.0:
-		found.append("camera.json: budget needs update_ms above 0")
+	if not table.get("budget") is Dictionary or float(table.budget.get("update_ratio", 0.0)) < 1.0:
+		found.append("camera.json: budget needs update_ratio of 1 or more (a multiple of the reference timed alongside)")
 	var rooms: Variant = table.get("rooms", {})
 	if not rooms is Dictionary:
 		found.append("camera.json: no rooms")

@@ -16,6 +16,10 @@ const PLAYER_SCENE := "res://scenes/actors/player.tscn"
 const COVER_BOX := "res://scripts/world/cover_box.gd"
 
 var config: Resource
+## AI-vs-AI fights judged together, and the most the median of them may take (s): DESIGN §4.5's "about 5 s".
+const FIGHTS := 5
+const TYPICAL_FIGHT := 15.0
+
 var arena: Node3D
 var actor_script: GDScript
 ## A plain Actor that wears `gear` (armor tests).
@@ -921,12 +925,14 @@ func _pattern_shapes() -> void:
 
 ## An enemy of `profile_name` (data/bots/) at `at` with an AK and endless rounds, its AI off (the tests
 ## drive its gunner), aiming.
-func enemy(profile_name: String, at: Vector3, role := &"") -> Node:
+func enemy(profile_name: String, at: Vector3, role := &"", named := "") -> Node:
 	var bot: Node = load(BOT_SCENE).instantiate()
 	bot.profile = load("res://data/bots/%s.tres" % profile_name)
 	bot.position = at
 	bot.role = role
 	bot.ai_enabled = false
+	if named != "":
+		bot.name = named  # Its rolls are seeded from the raid's seed and its path: a fixed name, the same rolls.
 	arena.add_child(bot)
 	bot.equip_weapon("ak_74n", "ammo_545_ps", -1)
 	bot.has_aim = true
@@ -1220,11 +1226,36 @@ func nav_region() -> NavigationRegion3D:
 
 func _ai_fight() -> void:
 	section("A short fight: AI still fight and kill each other, through projectiles")
+	# DESIGN §4.5: AI-vs-AI damage is raised so a PMC and a Scav in the open settle it in about 5 s. One
+	# fight's length is a roll (spread, cover, flanking, and when the engine's physics and navigation
+	# threads land), from under 2 s to over 20 s in single fights, so a typical fight is judged: the median
+	# of FIGHTS, each seeded and with fixed names so it plays the same way as far as the engine lets it.
+	var lengths: Array[float] = []
+	var lines: Array[String] = []
+	var all_shot := true
+	for fight in FIGHTS:
+		var result: Dictionary = await _one_fight(fight)
+		lengths.append(float(result.seconds))
+		lines.append(str(result.line))
+		all_shot = all_shot and bool(result.shot)
+	check(all_shot, "a PMC and a Scav 12 m apart in the open fight it out, every time to a projectile's kill: %s" % ", ".join(lines))
+	var sorted_lengths := lengths.duplicate()
+	sorted_lengths.sort()
+	var median: float = sorted_lengths[sorted_lengths.size() / 2]
+	check(median < TYPICAL_FIGHT, "a typical AI-vs-AI fight (the median of %d) ends in under %.0f s: %.1f s (%s)" % [FIGHTS, TYPICAL_FIGHT, median,
+		", ".join(lengths.map(func(seconds: float) -> String: return "%.1f" % seconds))])
+
+
+## One PMC-against-Scav fight in the open (seeded by `fight`): {"seconds", "shot": ended by the winner's
+## projectile or its bleed, "line": what happened}.
+func _one_fight(fight: int) -> Dictionary:
 	await clear_arena()
 	var region := nav_region()
 	await frames(4)
-	var pmc: Node = enemy("pmc", Vector3(0.0, 0.0, 6.0))
-	var scav: Node = enemy("scav", Vector3(0.0, 0.0, -6.0))
+	gs.raid.seed = 4 + fight
+	seed(3131 + fight)
+	var pmc: Node = enemy("pmc", Vector3(0.0, 0.0, 6.0), &"", "FightPmc%d" % fight)
+	var scav: Node = enemy("scav", Vector3(0.0, 0.0, -6.0), &"", "FightScav%d" % fight)
 	for bot: Node in [pmc, scav]:
 		bot.ai_enabled = true
 	await physics_frame
@@ -1244,11 +1275,12 @@ func _ai_fight() -> void:
 	# A round's heavy bleed can finish the loser off between shots: still the winner's projectile.
 	var cause: Dictionary = (pmc if winner == scav else scav).health.death_cause
 	var bled: bool = cause.get("kind") == "bleed" and cause.get("source", {}).get("kind") == "shot"
-	check(took > 0 and ((not killing.is_empty() and killing[0].shooter == winner) or bled),
-		"a PMC and a Scav 12 m apart in the open: the %s wins in %.1f s, %d rounds flown, the kill a projectile%s" % ["PMC" if winner == pmc else "Scav", took / 60.0, projectiles.fired - fired, " (its bleed)" if bled else ""])
-	check(took > 0 and took < 60 * 20, "AI-vs-AI fights end in under 20 s (%.1f s)" % (took / 60.0))
+	var ended: bool = pmc.is_dead or scav.is_dead
+	var shot: bool = ended and ((not killing.is_empty() and killing[0].shooter == winner) or bled)
 	region.queue_free()
 	await clear_arena()
+	return {"seconds": took / 60.0 if ended else INF, "shot": shot,
+		"line": ("the %s in %.1f s, %d rounds%s" % ["PMC" if winner == pmc else "Scav", took / 60.0, projectiles.fired - fired, " (its bleed)" if bled else ""]) if ended else "no winner in 40 s"}
 
 
 func _map_cover() -> void:
