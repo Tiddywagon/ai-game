@@ -134,14 +134,23 @@ static func landmark_count(floor_number: int) -> int:
 
 ## A run's time of day and weather (DESIGN.md §5.3, §13.6): {"time": VisionConfig.TimeOfDay, "weather":
 ## VisionConfig.Weather}, each rolled by its weight in floors.json "conditions" from `run_seed` alone, so
-## every floor of the run (and a RESUME) has the same.
-static func conditions(run_seed: int) -> Dictionary:
+## every floor of the run (and a RESUME) has the same. On a floor of an indoor `theme` the weather goes
+## through conditions "indoor" (rain doesn't fall under a roof: a rainy run is clear there).
+static func conditions(run_seed: int, theme := "") -> Dictionary:
 	var table := PmcAi.dict(data().get("conditions"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([run_seed, "conditions"])
 	var time := _pick(rng, PmcAi.dict(table.get("time")), TIMES)
 	var weather := _pick(rng, PmcAi.dict(table.get("weather")), WEATHERS)
+	if is_indoor(theme):
+		weather = str(PmcAi.dict(table.get("indoor")).get(weather, weather))
 	return {"time": TIMES.find(time), "weather": WEATHERS.find(weather)}
+
+
+## True if `theme` is under a roof (floors.json themes "indoor"): the run's weather there goes through
+## conditions "indoor".
+static func is_indoor(theme: String) -> bool:
+	return bool(PmcAi.dict(PmcAi.dict(data().get("themes")).get(theme)).get("indoor", false))
 
 
 static func _pick(rng: RandomNumberGenerator, weights: Dictionary, names: Array[String]) -> String:
@@ -266,6 +275,10 @@ static func problems_of(table: Dictionary) -> Array[String]:
 			total += float(weights[name]) if str(name) in names and float(weights[name]) >= 0.0 else -1000.0
 		if total <= 0.0:
 			found.append("floors.json: conditions.%s must weigh %s (0 or more, some above 0)" % [key, ", ".join(names)])
+	var indoor_weather: Variant = conditions.get("indoor", {})
+	if not indoor_weather is Dictionary or (indoor_weather as Dictionary).keys().any(func(name: Variant) -> bool:
+			return not str(name) in WEATHERS or not str(indoor_weather[name]) in WEATHERS):
+		found.append("floors.json: conditions.indoor must turn weathers into weathers (%s)" % ", ".join(WEATHERS))
 	var landmark_count: Variant = PmcAi.dict(table.get("landmarks")).get("count")
 	if not landmark_count is Array or landmark_count.size() != 2 or int(landmark_count[0]) < 0 or int(landmark_count[1]) < int(landmark_count[0]):
 		found.append("floors.json: landmarks.count must be [floor 1, bottom floor], 0 or more, not falling")
@@ -321,6 +334,8 @@ static func problems_of(table: Dictionary) -> Array[String]:
 				found.append("floors.json: theme %s needs a colour %s [r, g, b]" % [theme, key])
 		if not str(entry.get("climate", "")) in CLIMATES:
 			found.append("floors.json: theme %s's climate must be Temperate, Hot or Cold" % theme)
+		if not entry.get("indoor", false) is bool:
+			found.append("floors.json: theme %s's indoor must be true or false" % theme)
 		for drain in ["energy_drain", "hydration_drain"]:
 			if PmcAi.number(entry, drain, 0.0) < 0.5 or PmcAi.number(entry, drain, 0.0) > 3.0:
 				found.append("floors.json: theme %s's %s must be 0.5 to 3" % [theme, drain])

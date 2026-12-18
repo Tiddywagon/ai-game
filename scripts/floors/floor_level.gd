@@ -83,8 +83,8 @@ func _enter_tree() -> void:
 	if builder.floor_exit:
 		builder.floor_exit.descend_requested.connect(_on_descend_requested)
 	var environment := get_node_or_null("RaidEnvironment") as RaidEnvironment
-	if environment:  # The run's time of day and weather, the same on every floor of it (FloorConfig.conditions()).
-		var conditions := FloorConfig.conditions(plan.run_seed)
+	if environment:  # The run's time of day and weather, the same on every floor of it, no rain indoors (FloorConfig.conditions()).
+		var conditions := FloorConfig.conditions(plan.run_seed, plan.theme)
 		environment.time_of_day = conditions.time
 		environment.weather = conditions.weather
 	generate_usec = Time.get_ticks_usec() - started

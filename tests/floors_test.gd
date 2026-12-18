@@ -716,7 +716,7 @@ func _fog_and_conditions() -> void:
 		"once its wall breaks, the hidden exit's ring and sign show")
 	await wait(1.0)
 	check(not is_instance_valid(cover) and secret.seen and hidden.found, "the lid has faded away, and with the exit on screen the room is seen and its exit found")
-	var conditions: Dictionary = config.conditions(run_seed)
+	var conditions: Dictionary = config.conditions(run_seed, str(level.plan.theme))
 	var environment: Node = level.get_node("RaidEnvironment")
 	var vision: Node = root.get_node("VisionSystem")
 	check(environment.time_of_day == conditions.time and environment.weather == conditions.weather and vision.time_of_day == conditions.time
@@ -733,6 +733,30 @@ func _fog_and_conditions() -> void:
 		if config.conditions(each) != rolled:
 			seen["unstable"] = true
 	check(seen.size() >= 6 and times.size() == 3 and not seen.has("unstable"), "time and weather vary from run to run (%d of 9 pairs over 60 seeds) and a seed always rolls the same: RESUME keeps them" % seen.size())
+	# No rain under a roof: an indoor theme's floors turn the run's rain into clear (floors.json conditions "indoor").
+	var indoor: Array[String] = []
+	var outdoor: Array[String] = []
+	for theme: String in ["customs", "foundry", "pinewood", "bayside", "megamall", "lab_zero"]:
+		(indoor if config.is_indoor(theme) else outdoor).append(theme)
+	check(indoor == ["foundry", "megamall", "lab_zero"], "the Foundry, the Megamall and Lab Zero are indoors; the Customs Yard, Pinewood and Bayside outside: %s indoors" % [indoor])
+	var rainy := 0
+	var wrong: Array[String] = []
+	for each in range(1, 61):
+		var rolled: Dictionary = config.conditions(each)
+		if rolled.weather == 2:
+			rainy += 1
+		for theme in indoor + outdoor:
+			var there: Dictionary = config.conditions(each, theme)
+			var expected: int = (0 if rolled.weather == 2 else rolled.weather) if theme in indoor else rolled.weather
+			if there.time != rolled.time or there.weather != expected:
+				wrong.append("seed %d %s: %s, the run's %s" % [each, theme, there, rolled])
+	check(rainy > 0 and wrong.is_empty(), "a rainy run (%d of 60 seeds) is clear on indoor floors and rainy outside; fog and the time of day are the same on every floor: %s" % [rainy, wrong.slice(0, 3)])
+	var no_roof: Dictionary = config.data().duplicate(true)
+	no_roof.themes.megamall.indoor = "yes"
+	var to_snow: Dictionary = config.data().duplicate(true)
+	to_snow.conditions.indoor = {"rain": "snow"}
+	check(not config.problems_of(no_roof).is_empty() and not config.problems_of(to_snow).is_empty(),
+		"a broken copy is caught (indoor not true or false; rain turned into a weather there isn't): %s" % [config.problems_of(no_roof) + config.problems_of(to_snow)])
 	# Flippable cover by theme: a seeded simulation over each theme's floors.
 	var rows := ["| Theme | Chance a spot gets one | Kinds | Flip spots a floor | Covers a floor (tables / crates) |", "|---|---|---|---|---|"]
 	var flip_data: Dictionary = load("res://scripts/world/flip_cover.gd").data()
@@ -1116,7 +1140,7 @@ func _descent() -> void:
 	var report_hud: Node = below.get_node("HUD")
 	check(str(report_hud._poi_title.text) == "SECURITY REPORT" and hideout.scouting_line(next_report) in str(report_hud._poi_detail.text),
 		"arriving, Security reports the floor on the HUD: %s" % report_hud._poi_detail.text)
-	var conditions: Dictionary = config.conditions(77)
+	var conditions: Dictionary = config.conditions(77, str(below.plan.theme))
 	var environment: Node = below.get_node("RaidEnvironment")
 	check(environment.time_of_day == conditions.time and environment.weather == conditions.weather, "the run's time of day and weather carry down: the same on floor 2")
 	gs.hideout["security"] = 0
